@@ -15,4 +15,3 @@ pgdata/
 qdrant_storage/
 *.log
 
-docs/
