@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+sqlalchemy>=2
+alembic
+psycopg[binary]
+argon2-cffi
+pyjwt
+python-multipart
+qdrant-client
+httpx
+pytest
+ruff
