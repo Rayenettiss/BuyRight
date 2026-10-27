@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+from app.routers import health
 
 app = FastAPI(title="BuyRight API", version="0.1.0")
 
@@ -18,7 +19,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-@app.get("/api/v1/health")
-def health() -> dict:
-    return {"status": "ok"}
+# Include health router
+app.include_router(health.router)
