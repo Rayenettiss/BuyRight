@@ -99,7 +99,7 @@ Design documents live in [`docs/`](docs/): API design, scraping, recommendation 
 
 ## Contributing
 
-Read [`docs/07-team-workflow-contributing.md`](docs/07-team-workflow-contributing.md) before your first PR. In short:
+Read [`docs/github-workflow.md`](docs/github-workflow.md) (Git, commits, PRs, releases) and [`docs/07-team-workflow-contributing.md`](docs/07-team-workflow-contributing.md) (code conventions) before your first PR.
 
 - Branch from `main`: `feature/BR-<issue>-<slug>`, `fix/...`, `chore/...`
 - Conventional Commits, for example `feat(scan): add per-shop progress polling`
