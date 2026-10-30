@@ -1,0 +1,20 @@
+import enum
+
+from sqlalchemy import Enum
+
+
+class UserStatus(enum.StrEnum):
+    STUDENT = "student"
+    EMPLOYEE = "employee"
+    FREELANCE = "freelance"
+    OTHER = "other"
+
+
+class UserRole(enum.StrEnum):
+    USER = "user"
+    ADMIN = "admin"
+
+
+def text_enum(enum_cls: type[enum.Enum], name: str) -> Enum:
+    """Stored as text with a check, instead of a native Postgres enum."""
+    return Enum(enum_cls, name=name, native_enum=False, create_constraint=True, length=20)
