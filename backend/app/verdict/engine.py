@@ -1,0 +1,280 @@
+"""
+Verdict engine — pure functions, no database, no side effects.
+
+Business rules implemented
+--------------------------
+======  ==============================================================
+Rule 6  Negative available → every product is **OVER_BUDGET**.
+Rule 9  Each product gets a verdict + one-sentence numbered reason.
+Rule 10 **IN_BUDGET** — price ≤ available AND price ≤ remaining limit.
+Rule 11 **STRETCH** — fails today but:
+        *(a)* passes after the next pay-day, OR
+        *(b)* has an instalment plan ≤ max instalment, OR
+        *(c)* price is within the small-overshoot tolerance (default 20 %).
+Rule 12 **OVER_BUDGET** — no plan works (with months-to-save estimate).
+Rule 16 Cash payment disabled when price > available.
+Rule 20 No budget configured → no verdict (``None``).
+======  ==============================================================
+"""
+
+from __future__ import annotations
+
+import math
+from decimal import Decimal
+
+from .types import (
+    FinancialContext,
+    InstalmentOption,
+    ProductCandidate,
+    Verdict,
+    VerdictResult,
+)
+
+# Proposed default: 20 % above the available amount / remaining limit.
+# See doc clarification for rule 11: "la proposition est 20 % au-dessus
+# du disponible".
+STRETCH_TOLERANCE = Decimal("0.20")
+
+
+# ── Public API ───────────────────────────────────────────────────────
+
+
+def compute_verdict(
+    ctx: FinancialContext,
+    product: ProductCandidate,
+    *,
+    stretch_tolerance: Decimal = STRETCH_TOLERANCE,
+) -> VerdictResult:
+    """Compute the verdict for a single product.
+
+    This is a **pure function**: same inputs always produce the same
+    output, with no database access or side effects.
+
+    Parameters
+    ----------
+    ctx:
+        The user's current financial snapshot.
+    product:
+        The product to evaluate.
+    stretch_tolerance:
+        Maximum relative overshoot (0.20 = 20 %) for the "small
+        overshoot" stretch sub-condition.  Override for testing or
+        future configuration.
+    """
+
+    # ── Rule 20: no budget → no verdict ─────────────────────────────
+    if not ctx.has_budget:
+        return VerdictResult(
+            verdict=None,
+            reason="Complétez votre budget pour obtenir un verdict.",
+            cash_allowed=True,
+        )
+
+    price = product.price
+
+    # ── Rule 16: cash payment check ─────────────────────────────────
+    cash_allowed = price <= ctx.available_amount
+
+    # ── Rule 6: negative available → forced OVER_BUDGET ─────────────
+    if ctx.available_amount < 0:
+        return VerdictResult(
+            verdict=Verdict.OVER_BUDGET,
+            reason=(
+                f"Votre disponible est négatif ({ctx.available_amount} DT). "
+                "Tous les achats sont hors budget."
+            ),
+            cash_allowed=False,
+            months_to_save=_months_to_save(
+                price, ctx.available_amount, ctx.monthly_remainder
+            ),
+        )
+
+    # ── Rule 10: IN_BUDGET ──────────────────────────────────────────
+    within_available = price <= ctx.available_amount
+    within_limit = (
+        ctx.monthly_limit_remaining is None
+        or price <= ctx.monthly_limit_remaining
+    )
+
+    if within_available and within_limit:
+        limit_part = ""
+        if ctx.monthly_limit_remaining is not None:
+            limit_part = (
+                f", limite restante : {ctx.monthly_limit_remaining} DT"
+            )
+        return VerdictResult(
+            verdict=Verdict.IN_BUDGET,
+            reason=(
+                f"Ce produit à {price} DT est dans votre budget "
+                f"(disponible : {ctx.available_amount} DT{limit_part})."
+            ),
+            cash_allowed=True,
+        )
+
+    # ── Rule 11: STRETCH — three OR sub-conditions ──────────────────
+    #
+    # (a) Passes after next pay-day — the available amount increases,
+    #     but the monthly limit must still be met because pay-day does
+    #     not reset the limit.
+    after_payday = (
+        price <= ctx.available_amount + ctx.next_payday_amount
+        and (
+            ctx.monthly_limit_remaining is None
+            or price <= ctx.monthly_limit_remaining
+        )
+    )
+
+    # (b) Feasible instalment plan
+    feasible = _best_feasible_instalment(
+        product.instalment_options, ctx.max_instalment
+    )
+
+    # (c) Small overshoot of available and/or limit
+    small_overshoot = _is_small_overshoot(price, ctx, stretch_tolerance)
+
+    if after_payday or feasible is not None or small_overshoot:
+        reason = _stretch_reason(
+            price, ctx, after_payday, feasible, small_overshoot
+        )
+        return VerdictResult(
+            verdict=Verdict.STRETCH,
+            reason=reason,
+            cash_allowed=cash_allowed,
+            feasible_instalment=feasible,
+        )
+
+    # ── Rule 12: OVER_BUDGET ────────────────────────────────────────
+    return VerdictResult(
+        verdict=Verdict.OVER_BUDGET,
+        reason=_over_budget_reason(price, ctx),
+        cash_allowed=False,
+        months_to_save=_months_to_save(
+            price, ctx.available_amount, ctx.monthly_remainder
+        ),
+    )
+
+
+# ── Internal helpers ─────────────────────────────────────────────────
+
+
+def _best_feasible_instalment(
+    options: tuple[InstalmentOption, ...],
+    max_instalment: Decimal,
+) -> InstalmentOption | None:
+    """Return the feasible instalment with the lowest monthly amount."""
+    feasible = [opt for opt in options if opt.monthly_amount <= max_instalment]
+    if not feasible:
+        return None
+    return min(feasible, key=lambda o: o.monthly_amount)
+
+
+def _is_small_overshoot(
+    price: Decimal,
+    ctx: FinancialContext,
+    tolerance: Decimal,
+) -> bool:
+    """True when the price exceeds available / limit by ≤ *tolerance*.
+
+    Both exceeded constraints must be within the tolerance band for the
+    overshoot to qualify.  If neither constraint is exceeded the product
+    would already be IN_BUDGET, so we return ``False``.
+    """
+    exceeds_available = price > ctx.available_amount
+    exceeds_limit = (
+        ctx.monthly_limit_remaining is not None
+        and price > ctx.monthly_limit_remaining
+    )
+
+    if not exceeds_available and not exceeds_limit:
+        return False  # nothing is exceeded — should have been IN_BUDGET
+
+    if exceeds_available:
+        ceiling = ctx.available_amount * (1 + tolerance)
+        if price > ceiling:
+            return False
+
+    if exceeds_limit:
+        assert ctx.monthly_limit_remaining is not None  # for type checker
+        ceiling = ctx.monthly_limit_remaining * (1 + tolerance)
+        if price > ceiling:
+            return False
+
+    return True
+
+
+def _months_to_save(
+    price: Decimal,
+    available: Decimal,
+    monthly_remainder: Decimal,
+) -> int | None:
+    """Estimate the months of saving needed to afford *price*.
+
+    Returns ``None`` when saving is impossible (non-positive monthly
+    remainder).  Returns ``0`` when the product is already affordable.
+    """
+    shortfall = price - available
+    if shortfall <= 0:
+        return 0
+    if monthly_remainder <= 0:
+        return None
+    return math.ceil(shortfall / monthly_remainder)
+
+
+def _stretch_reason(
+    price: Decimal,
+    ctx: FinancialContext,
+    after_payday: bool,
+    feasible: InstalmentOption | None,
+    small_overshoot: bool,
+) -> str:
+    """Build a one-sentence French reason for a STRETCH verdict (rule 9).
+
+    When several sub-conditions are true, the priority is:
+    after-payday > instalment > small overshoot.
+    """
+    if after_payday:
+        return (
+            f"Ce produit à {price} DT dépasse votre disponible "
+            f"({ctx.available_amount} DT) mais passera après votre "
+            f"prochain versement de {ctx.next_payday_amount} DT."
+        )
+
+    if feasible is not None:
+        return (
+            f"Ce produit à {price} DT est accessible en "
+            f"{feasible.num_months} × {feasible.monthly_amount} DT/mois "
+            f"(mensualité max : {ctx.max_instalment} DT)."
+        )
+
+    if small_overshoot:
+        if ctx.available_amount > 0:
+            pct = (
+                (price - ctx.available_amount)
+                / ctx.available_amount
+                * 100
+            ).quantize(Decimal(1))
+        else:
+            pct = Decimal(0)
+        return (
+            f"Ce produit à {price} DT dépasse légèrement votre "
+            f"disponible ({ctx.available_amount} DT, soit +{pct} %)."
+        )
+
+    # Fallback — should not happen if the caller checked the conditions.
+    return f"Ce produit à {price} DT demande un effort."
+
+
+def _over_budget_reason(price: Decimal, ctx: FinancialContext) -> str:
+    """Build a one-sentence French reason for OVER_BUDGET (rules 9+12)."""
+    months = _months_to_save(
+        price, ctx.available_amount, ctx.monthly_remainder
+    )
+    base = (
+        f"Ce produit à {price} DT dépasse votre budget "
+        f"(disponible : {ctx.available_amount} DT)."
+    )
+    if months is not None and months > 0:
+        return f"{base} Épargne nécessaire : environ {months} mois."
+    if months is None:
+        return f"{base} Épargne impossible avec le reste mensuel actuel."
+    return base

@@ -1,0 +1,124 @@
+"""
+Domain types for the verdict engine.
+
+All monetary values use ``Decimal`` to avoid floating-point rounding errors
+in financial calculations.  The types here are plain frozen dataclasses with
+no database or framework dependency so they can be imported everywhere.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+from enum import Enum
+
+# ── Verdict enum ─────────────────────────────────────────────────────
+
+
+class Verdict(str, Enum):
+    """The three possible verdicts for a product (rules 10-12).
+
+    Values are lower-case English identifiers used in the API; the
+    user-facing French labels are produced by :func:`verdict_label`.
+    """
+
+    IN_BUDGET = "in_budget"  # Dans votre budget
+    STRETCH = "stretch"  # Un effort
+    OVER_BUDGET = "over_budget"  # Hors budget
+
+
+#: French labels shown to the user.
+VERDICT_LABELS: dict[Verdict, str] = {
+    Verdict.IN_BUDGET: "Dans votre budget",
+    Verdict.STRETCH: "Un effort",
+    Verdict.OVER_BUDGET: "Hors budget",
+}
+
+
+def verdict_label(v: Verdict) -> str:
+    """Return the user-facing French label for a verdict."""
+    return VERDICT_LABELS[v]
+
+
+# ── Instalment plans ────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class InstalmentOption:
+    """One instalment plan offered by a shop for a product."""
+
+    monthly_amount: Decimal  # amount due each month
+    num_months: int  # plan duration
+    total: Decimal  # total cost over the plan's lifetime
+
+
+# ── Financial context (engine input) ────────────────────────────────
+
+
+@dataclass(frozen=True)
+class FinancialContext:
+    """Snapshot of the user's financial state.
+
+    Pre-computed from wallet and budget data by the calling layer.
+    The verdict engine treats this as a read-only input.
+
+    Attributes:
+        has_budget: ``False`` when the user has not configured any budget
+            yet → products are shown without a verdict (rule 20).
+        available_amount: Rule 2 — ``wallet − savings − upcoming
+            instalments before the next pay-day``.
+        monthly_limit_remaining: Rule 4 — ``monthly limit − purchases
+            already made this month``.  ``None`` when the user has not
+            set a monthly spending limit.
+        next_payday_amount: Amount arriving on the next pay-day.  ``0``
+            if no pay-day is configured.
+        max_instalment: Maximum monthly instalment the user accepts.
+        monthly_remainder: Rule 1 — ``income + other income − fixed
+            expenses − instalment obligations``.  Used to estimate the
+            number of months needed to save for an over-budget product.
+    """
+
+    has_budget: bool
+    available_amount: Decimal
+    monthly_limit_remaining: Decimal | None
+    next_payday_amount: Decimal
+    max_instalment: Decimal
+    monthly_remainder: Decimal
+
+
+# ── Product candidate (engine input) ────────────────────────────────
+
+
+@dataclass(frozen=True)
+class ProductCandidate:
+    """A product to evaluate against the user's financial context."""
+
+    price: Decimal
+    instalment_options: tuple[InstalmentOption, ...] = ()
+
+
+# ── Verdict result (engine output) ──────────────────────────────────
+
+
+@dataclass(frozen=True)
+class VerdictResult:
+    """The verdict engine's output for one product.
+
+    Attributes:
+        verdict: The verdict, or ``None`` when the user has no budget
+            configured (rule 20).
+        reason: One-sentence explanation with numbers (rule 9).
+        cash_allowed: Whether a cash payment is feasible for this
+            product (rule 16 — disabled when price > available).
+        months_to_save: For ``OVER_BUDGET``, how many months of saving
+            are needed to afford the product (rule 12).  ``None`` when
+            saving is impossible (non-positive monthly remainder).
+        feasible_instalment: The best fitting instalment option among
+            those under *max_instalment*, if any (rule 11-b).
+    """
+
+    verdict: Verdict | None
+    reason: str
+    cash_allowed: bool
+    months_to_save: int | None = None
+    feasible_instalment: InstalmentOption | None = None
