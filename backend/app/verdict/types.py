@@ -10,12 +10,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from enum import Enum
+from enum import StrEnum
 
 # ── Verdict enum ─────────────────────────────────────────────────────
 
 
-class Verdict(str, Enum):
+class Verdict(StrEnum):
     """The three possible verdicts for a product (rules 10-12).
 
     Values are lower-case English identifiers used in the API; the
