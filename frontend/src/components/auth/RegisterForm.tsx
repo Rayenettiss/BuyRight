@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth/useAuth";
 import { FormAlert } from "./FormAlert";
 import { PasswordField } from "./PasswordField";
 import { RememberMeCheckbox } from "./RememberMeCheckbox";
+import { SocialLogin } from "./SocialLogin";
 import { TextField } from "./TextField";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
@@ -52,39 +53,49 @@ export function RegisterForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
+    <form onSubmit={onSubmit} noValidate className="flex w-full flex-col gap-[25px]">
       {formError ? <FormAlert message={formError} /> : null}
-      <TextField
-        id="register-email"
-        label="Email"
-        type="email"
-        autoComplete="email"
-        placeholder="exemple@gmail.com"
-        error={errors.email?.message}
-        {...register("email")}
-      />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <PasswordField
-          id="register-password"
-          label="Password"
-          autoComplete="new-password"
-          placeholder="At least 8 characters"
-          error={errors.password?.message}
-          {...register("password")}
+      <div className="flex flex-col gap-[15px]">
+        <TextField
+          id="register-email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="exemple@gmail.com"
+          error={errors.email?.message}
+          {...register("email")}
         />
-        <PasswordField
-          id="register-confirm-password"
-          label="Confirm password"
-          autoComplete="new-password"
-          placeholder="Repeat your password"
-          error={errors.confirmPassword?.message}
-          {...register("confirmPassword")}
-        />
+        <div className="grid items-start gap-[15px] sm:grid-cols-2 sm:gap-[10px]">
+          <PasswordField
+            id="register-password"
+            label="Password"
+            compact
+            autoComplete="new-password"
+            placeholder="*****************"
+            error={errors.password?.message}
+            {...register("password")}
+          />
+          <PasswordField
+            id="register-confirm-password"
+            label="Confirm password"
+            compact
+            autoComplete="new-password"
+            placeholder="*****************"
+            error={errors.confirmPassword?.message}
+            {...register("confirmPassword")}
+          />
+        </div>
+        <RememberMeCheckbox {...register("remember")} />
       </div>
-      <RememberMeCheckbox {...register("remember")} />
-      <Button type="submit" loading={isSubmitting} loadingLabel="Creating account...">
+      <Button
+        type="submit"
+        variant="deep"
+        loading={isSubmitting}
+        loadingLabel="Creating account..."
+      >
         Register now
       </Button>
+      <SocialLogin />
     </form>
   );
 }

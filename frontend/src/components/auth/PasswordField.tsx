@@ -1,21 +1,33 @@
 "use client";
 
 import { useState, type InputHTMLAttributes, type Ref } from "react";
+import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
+import { FIELD_CLASS, LABEL_CLASS } from "./TextField";
 
 interface PasswordFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   label: string;
   error?: string;
+  /** Smaller eye icon, for two fields side by side (Figma register screen). */
+  compact?: boolean;
   ref?: Ref<HTMLInputElement>;
 }
 
-export function PasswordField({ label, error, id, ref, ...rest }: PasswordFieldProps) {
+export function PasswordField({
+  label,
+  error,
+  id,
+  compact = false,
+  ref,
+  ...rest
+}: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
   const errorId = `${id}-error`;
+  const Icon = visible ? EyeIcon : EyeOffIcon;
 
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-small font-medium text-ink">
+    <div className="flex min-w-0 flex-col gap-[5px]">
+      <label htmlFor={id} className={LABEL_CLASS}>
         {label}
       </label>
       <div className="relative">
@@ -25,7 +37,7 @@ export function PasswordField({ label, error, id, ref, ...rest }: PasswordFieldP
           type={visible ? "text" : "password"}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          className={`h-12 w-full rounded-sm border bg-surface pr-12 pl-4 text-body text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${error ? "border-ink" : "border-line"}`}
+          className={`${FIELD_CLASS} pr-11 ${error ? "border-ink" : "border-field-border"}`}
           {...rest}
         />
         <button
@@ -33,26 +45,13 @@ export function PasswordField({ label, error, id, ref, ...rest }: PasswordFieldP
           onClick={() => setVisible((current) => !current)}
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+          className="absolute inset-y-0 right-1 flex w-10 items-center justify-center rounded-sm text-eye focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="size-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-            <circle cx="12" cy="12" r="3" />
-            {visible ? null : <path d="M4 4l16 16" />}
-          </svg>
+          <Icon className={compact ? "size-[17px]" : "size-6"} />
         </button>
       </div>
       {error ? (
-        <p id={errorId} className="text-small font-medium text-ink">
+        <p id={errorId} role="alert" className="text-small font-medium text-ink">
           {error}
         </p>
       ) : null}

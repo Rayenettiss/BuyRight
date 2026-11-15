@@ -3,7 +3,21 @@ import type { ButtonHTMLAttributes } from "react";
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
   loadingLabel?: string;
+  /** "deep" is the Deep Blue 48px action button of the auth screens. */
+  variant?: "primary" | "deep";
 }
+
+const BASE =
+  "inline-flex h-12 w-full items-center justify-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60";
+
+const VARIANTS = {
+  primary:
+    "rounded-md bg-primary px-6 text-body font-semibold text-on-primary hover:bg-primary-hover",
+  deep: "rounded-md bg-primary-hover px-5 text-[20px] leading-5 font-semibold text-on-primary hover:bg-ink",
+} as const;
+
+/** Class names for a link that must look like the deep action button. */
+export const deepButtonClassName = `${BASE} ${VARIANTS.deep}`;
 
 export function Button({
   loading = false,
@@ -12,6 +26,7 @@ export function Button({
   children,
   className = "",
   type = "button",
+  variant = "primary",
   ...rest
 }: ButtonProps) {
   return (
@@ -19,7 +34,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading}
-      className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-md bg-primary px-6 text-body font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      className={`${BASE} ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {loading ? (

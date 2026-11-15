@@ -1,17 +1,23 @@
-import { BrandLogo } from "@/components/ui/BrandLogo";
-import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import Image from "next/image";
 
+/** Deep Blue panel of the login and register screens (desktop only). */
 export function AuthBrandPanel() {
   return (
-    <aside className="hidden flex-col justify-between gap-8 bg-primary-hover p-12 md:flex">
-      <div className="flex flex-col gap-4">
-        <BrandLogo tone="dark" />
-        <p className="max-w-xs font-display text-heading-2 text-on-primary">
-          Save with purpose. Spend with intention. Money is a tool. Use it wisely.
-        </p>
-      </div>
-      <Image src="/images/auth-illustration.png" alt="" width={480} height={600} className="h-auto w-full" loading="eager" />
+    <aside className="m-[25px] hidden flex-col items-center justify-center gap-[79px] rounded-[15px] bg-primary-hover px-[15px] py-8 lg:flex">
+      <p className="font-display text-display text-center text-on-primary">BuyRight</p>
+      <p className="max-w-[620px] text-center font-display text-heading-2 text-on-primary">
+        Save with purpose. Spend with intention.
+        <br />
+        Money is a tool. Use it wisely.
+      </p>
+      <Image
+        src="/images/auth-illustration.png"
+        alt=""
+        width={480}
+        height={404}
+        className="h-auto w-full max-w-[480px]"
+        priority
+      />
     </aside>
   );
 }

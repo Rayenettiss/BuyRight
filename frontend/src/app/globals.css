@@ -29,6 +29,14 @@
   --color-bg-surface: #ffffff;
   --color-icon-on-primary: #ffffff;
 
+  /* Auth screens (Figma "Login", "Sign up", "password", "reset") */
+  --color-bg-placeholder: #e9edf3;
+  --color-bg-field: rgba(55, 75, 148, 0.1);
+  --color-border-field: rgba(55, 75, 148, 0.1);
+  --color-bg-google: rgba(255, 255, 255, 0.75);
+  --color-bg-icon-circle: #7083b8;
+  --color-icon-eye: #080341;
+
   /* Verdict signals: reserved for the budget verdict, never for generic UI */
   --color-signal-fits-bg: #0a6b4b;
   --color-signal-fits-text: #0a6b4b;
@@ -106,6 +114,8 @@
   --radius-lg: 16px;
   --radius-pill: 999px;
   --shadow-raised: 0 8px 24px rgba(15, 26, 43, 0.12);
+  --shadow-card: 0 6px 10px #e9edf3;
+  --shadow-toggle: 0 4px 4px rgba(0, 0, 0, 0.25);
 }
 
 /* Tokens whose Tailwind name equals the Figma name. */
@@ -115,6 +125,8 @@
   --radius-lg: 16px;
   --radius-pill: 999px;
   --shadow-raised: 0 8px 24px rgba(15, 26, 43, 0.12);
+  --shadow-card: 0 6px 10px #e9edf3;
+  --shadow-toggle: 0 4px 4px rgba(0, 0, 0, 0.25);
 }
 
 /* Tokens exposed under shorter Tailwind names, resolved from :root. */
@@ -130,6 +142,12 @@
   --color-page: var(--color-bg-page);
   --color-surface: var(--color-bg-surface);
   --color-on-primary: var(--color-icon-on-primary);
+  --color-card: var(--color-bg-placeholder);
+  --color-field: var(--color-bg-field);
+  --color-field-border: var(--color-border-field);
+  --color-google: var(--color-bg-google);
+  --color-badge: var(--color-bg-icon-circle);
+  --color-eye: var(--color-icon-eye);
 
   --color-signal-fits: var(--color-signal-fits-bg);
   --color-signal-fits-tint: var(--color-signal-fits-bg-tint);

@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -11,6 +12,7 @@ import { useAuth } from "@/lib/auth/useAuth";
 import { FormAlert } from "./FormAlert";
 import { PasswordField } from "./PasswordField";
 import { RememberMeCheckbox } from "./RememberMeCheckbox";
+import { SocialLogin } from "./SocialLogin";
 import { TextField } from "./TextField";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
@@ -52,29 +54,45 @@ export function LoginForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
+    <form onSubmit={onSubmit} noValidate className="flex w-full flex-col gap-[25px]">
       {formError ? <FormAlert message={formError} /> : null}
-      <TextField
-        id="login-email"
-        label="Email"
-        type="email"
-        autoComplete="email"
-        placeholder="exemple@gmail.com"
-        error={errors.email?.message}
-        {...register("email")}
-      />
-      <PasswordField
-        id="login-password"
-        label="Password"
-        autoComplete="current-password"
-        placeholder="Enter your password"
-        error={errors.password?.message}
-        {...register("password")}
-      />
-      <RememberMeCheckbox {...register("remember")} />
-      <Button type="submit" loading={isSubmitting} loadingLabel="Logging in...">
+      <div className="flex flex-col gap-[15px]">
+        <TextField
+          id="login-email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="exemple@gmail.com"
+          error={errors.email?.message}
+          {...register("email")}
+        />
+        <PasswordField
+          id="login-password"
+          label="Password"
+          autoComplete="current-password"
+          placeholder="*****************"
+          error={errors.password?.message}
+          {...register("password")}
+        />
+        <div className="flex items-center justify-between gap-4">
+          <RememberMeCheckbox {...register("remember")} />
+          <Link
+            href="/forgot-password"
+            className="text-body text-primary-hover underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            Forget password?
+          </Link>
+        </div>
+      </div>
+      <Button
+        type="submit"
+        variant="deep"
+        loading={isSubmitting}
+        loadingLabel="Logging in..."
+      >
         Login
       </Button>
+      <SocialLogin />
     </form>
   );
 }
