@@ -37,7 +37,7 @@ export function PasswordField({
           type={visible ? "text" : "password"}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          className={`${FIELD_CLASS} pr-11 ${error ? "border-ink" : "border-field-border"}`}
+          className={`${FIELD_CLASS} pr-12 ${error ? "border-ink" : "border-field-border"}`}
           {...rest}
         />
         <button
@@ -45,7 +45,7 @@ export function PasswordField({
           onClick={() => setVisible((current) => !current)}
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-1 flex w-10 items-center justify-center rounded-sm text-eye focus-visible:outline-2 focus-visible:outline-focus"
+          className="absolute inset-y-0 right-0.5 flex w-11 items-center justify-center rounded-sm text-eye focus-visible:outline-2 focus-visible:outline-focus"
         >
           <Icon className={compact ? "size-[17px]" : "size-6"} />
         </button>

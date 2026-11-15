@@ -1,23 +1,28 @@
 import Image from "next/image";
 
-/** Deep Blue panel of the login and register screens (desktop only). */
+/**
+ * Deep Blue panel of the login and register screens. Shown from lg (1024px).
+ * It stretches to the height of the card; the illustration takes the leftover
+ * height (object-contain), so it shrinks on short viewports instead of overflowing.
+ */
 export function AuthBrandPanel() {
   return (
-    <aside className="m-[25px] hidden flex-col items-center justify-center gap-[79px] rounded-[15px] bg-primary-hover px-[15px] py-8 lg:flex">
-      <p className="font-display text-display text-center text-on-primary">BuyRight</p>
-      <p className="max-w-[620px] text-center font-display text-heading-2 text-on-primary">
-        Save with purpose. Spend with intention.
-        <br />
-        Money is a tool. Use it wisely.
+    <aside className="m-[clamp(0.75rem,1.8vw,1.5625rem)] hidden min-w-0 flex-col items-center justify-center gap-[clamp(1rem,4dvh,4.9375rem)] rounded-[15px] bg-primary-hover p-[clamp(0.75rem,1.2vw,0.9375rem)] py-[clamp(1.5rem,4dvh,2rem)] lg:flex">
+      <p className="font-display text-auth-title text-center text-on-primary">BuyRight</p>
+      <p className="max-w-[620px] text-center font-display text-auth-tagline text-on-primary">
+        <span className="block text-balance">Save with purpose. Spend with intention.</span>
+        <span className="block text-balance">Money is a tool. Use it wisely.</span>
       </p>
-      <Image
-        src="/images/auth-illustration.png"
-        alt=""
-        width={480}
-        height={404}
-        className="h-auto w-full max-w-[480px]"
-        priority
-      />
+      <div className="relative min-h-[clamp(9rem,28dvh,15rem)] w-full max-w-[480px] flex-1 basis-0 [max-height:404px]">
+        <Image
+          src="/images/auth-illustration.png"
+          alt=""
+          fill
+          sizes="(min-width: 1024px) 480px, 0px"
+          className="object-contain"
+          priority
+        />
+      </div>
     </aside>
   );
 }

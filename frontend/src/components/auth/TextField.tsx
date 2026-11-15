@@ -7,8 +7,8 @@ interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const FIELD_CLASS =
-  "h-[55px] w-full rounded-[10px] border bg-field px-[15px] text-body text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
-export const LABEL_CLASS = "text-heading-3 text-ink";
+  "h-(--height-field) w-full min-w-0 rounded-[10px] border bg-field px-[15px] text-body text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
+export const LABEL_CLASS = "text-auth-label text-ink";
 
 export function TextField({ label, error, id, className = "", ref, ...rest }: TextFieldProps) {
   const errorId = `${id}-error`;

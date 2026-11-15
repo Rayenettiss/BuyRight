@@ -54,9 +54,9 @@ export function LoginForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex w-full flex-col gap-[25px]">
+    <form onSubmit={onSubmit} noValidate className="flex w-full flex-col gap-(--gap-auth)">
       {formError ? <FormAlert message={formError} /> : null}
-      <div className="flex flex-col gap-[15px]">
+      <div className="flex flex-col gap-(--gap-auth-sm)">
         <TextField
           id="login-email"
           label="Email"
@@ -74,7 +74,7 @@ export function LoginForm() {
           error={errors.password?.message}
           {...register("password")}
         />
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <RememberMeCheckbox {...register("remember")} />
           <Link
             href="/forgot-password"

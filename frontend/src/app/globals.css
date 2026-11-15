@@ -191,10 +191,41 @@
   --text-label--line-height: var(--type-label-line-height);
   --text-label--font-weight: var(--type-label-font-weight);
   --text-label--letter-spacing: var(--type-label-letter-spacing);
+  /*
+   * Fluid auth-screen type: the Figma desktop size is the maximum, reached
+   * around xl (1280px), and it shrinks smoothly down to the mobile size.
+   * rem based, so browser zoom and font-size settings keep working.
+   */
+  --text-auth-title: clamp(2rem, 1.25rem + 2.8vw, 3.5rem);
+  --text-auth-title--line-height: 1.07;
+  --text-auth-title--font-weight: 700;
+  --text-auth-title--letter-spacing: -0.025em;
+  --text-auth-wordmark: clamp(1.75rem, 1.2rem + 1.4vw, 2.5rem);
+  --text-auth-wordmark--line-height: 1.1;
+  --text-auth-wordmark--font-weight: 700;
+  --text-auth-wordmark--letter-spacing: -0.02em;
+  --text-auth-tagline: clamp(1.25rem, 0.9rem + 1.1vw, 1.75rem);
+  --text-auth-tagline--line-height: 1.21;
+  --text-auth-tagline--font-weight: 600;
+  --text-auth-label: clamp(1rem, 0.85rem + 0.5vw, 1.25rem);
+  --text-auth-label--line-height: 1.4;
+  --text-auth-label--font-weight: 600;
+
   --text-figure: var(--type-figure-font-size);
   --text-figure--line-height: var(--type-figure-line-height);
   --text-figure--font-weight: var(--type-figure-font-weight);
   --text-figure--letter-spacing: var(--type-figure-letter-spacing);
+}
+
+/*
+ * Fluid vertical rhythm of the auth screens. Figma values (25px / 15px / 55px)
+ * are the maximums; on short viewports (dvh, so mobile browser bars count) the
+ * gaps and the field height shrink, never below 48px for touch targets.
+ */
+:root {
+  --gap-auth: clamp(0.75rem, 2.5dvh, 1.5625rem);
+  --gap-auth-sm: clamp(0.5rem, 1.6dvh, 0.9375rem);
+  --height-field: clamp(3rem, 6.5dvh, 3.4375rem);
 }
 
 body {

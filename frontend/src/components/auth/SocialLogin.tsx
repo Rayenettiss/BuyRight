@@ -14,9 +14,9 @@ export function SocialLogin() {
   return (
     <>
       <div className="flex items-center justify-center gap-[6px]" role="separator">
-        <span aria-hidden="true" className="h-px flex-1 bg-muted sm:w-40 sm:flex-none" />
+        <span aria-hidden="true" className="h-px max-w-40 flex-1 bg-muted" />
         <span className="text-body whitespace-nowrap text-muted">Or, Login With</span>
-        <span aria-hidden="true" className="h-px flex-1 bg-muted sm:w-40 sm:flex-none" />
+        <span aria-hidden="true" className="h-px max-w-40 flex-1 bg-muted" />
       </div>
       <button
         type="button"
