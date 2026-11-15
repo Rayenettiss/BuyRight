@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.routers import auth, health
+from app.routers import auth, health, oauth
 
 app = FastAPI(title="BuyRight API", version="0.1.0")
 
@@ -25,6 +25,7 @@ app.add_middleware(
 # Include health router
 app.include_router(health.router)
 app.include_router(auth.router)
+app.include_router(oauth.router)
 
 
 def _error_body(code: str, message: str, field: str | None = None) -> dict:
