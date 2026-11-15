@@ -76,9 +76,10 @@ class GoogleClient:
         if response.status_code != 200:
             raise GoogleError(f"token endpoint answered {response.status_code}")
         try:
-            token = response.json().get("access_token")
+            body = response.json()
         except ValueError:
-            token = None
+            body = None
+        token = body.get("access_token") if isinstance(body, dict) else None
         if not isinstance(token, str) or not token:
             raise GoogleError("token endpoint returned no access token")
         return token
@@ -161,7 +162,11 @@ def sign_in_with_google(db: Session, profile: GoogleProfile) -> User:
     if user.google_id is None:
         # Google verified this email, so the existing account is the same person
         user.google_id = profile.sub
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:  # this Google id got linked to someone else meanwhile
+            db.rollback()
+            raise GoogleError("could not link the google account") from None
         db.refresh(user)
     elif user.google_id != profile.sub:
         raise GoogleError("email belongs to an account linked to another google id")

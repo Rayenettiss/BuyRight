@@ -96,7 +96,9 @@ def google_callback(
     except OAuthStateError as exc:
         return _fail(str(exc))
     # Login-CSRF protection: the state must belong to this very browser
-    if not oauth_nonce or not secrets.compare_digest(state_nonce, oauth_nonce):
+    if not oauth_nonce or not secrets.compare_digest(
+        state_nonce.encode(), oauth_nonce.encode()
+    ):
         return _fail("nonce cookie missing or different from state")
 
     try:
@@ -105,6 +107,10 @@ def google_callback(
         user = oauth_service.sign_in_with_google(db, profile)
     except GoogleError as exc:
         return _fail(str(exc))
+    except Exception:  # never show the browser a 500 in the middle of a redirect flow
+        db.rollback()
+        logger.exception("Google sign-in crashed")
+        return _failure_redirect()
 
     tokens = auth_service.issue_tokens(user.id)
     # Tokens go in the URL fragment: it is never sent to a server or in Referer

@@ -1,4 +1,5 @@
 import re
+import ssl
 from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
@@ -302,8 +303,9 @@ class _FakeSMTP:
     instances: list["_FakeSMTP"] = []
     fail = False
 
-    def __init__(self, host, port, timeout=None):
+    def __init__(self, host, port, timeout=None, context=None):
         self.host, self.port, self.timeout = host, port, timeout
+        self.context = context
         self.calls: list[str] = []
         self.message = None
         _FakeSMTP.instances.append(self)
@@ -314,7 +316,8 @@ class _FakeSMTP:
     def __exit__(self, *exc):
         return False
 
-    def starttls(self):
+    def starttls(self, context=None):
+        self.context = context
         self.calls.append("starttls")
 
     def login(self, user, password):
@@ -348,6 +351,7 @@ def test_smtp_587_uses_starttls_and_login_when_a_user_is_set(fake_smtp, monkeypa
     smtp = fake_smtp.instances[0]
     assert (smtp.host, smtp.port, smtp.timeout) == ("smtp.test", 587, 10)
     assert smtp.calls == ["starttls", "login:mailer", "send"]
+    assert smtp.context is not None and smtp.context.verify_mode == ssl.CERT_REQUIRED
     assert smtp.message["To"] == "ada@example.com"
     assert smtp.message["From"] == settings.smtp_from
     assert smtp.message["Subject"] == "Hi"
@@ -360,7 +364,9 @@ def test_smtp_465_uses_ssl_without_starttls_and_skips_login_without_user(
 
     monkeypatch.setattr(settings, "smtp_port", 465)
     email_service.send_email("ada@example.com", "Hi", "Body")
-    assert fake_smtp.instances[0].calls == ["send"]
+    smtp = fake_smtp.instances[0]
+    assert smtp.calls == ["send"]
+    assert smtp.context is not None and smtp.context.verify_mode == ssl.CERT_REQUIRED
 
 
 def test_smtp_failure_is_logged_not_raised_and_hides_the_link(

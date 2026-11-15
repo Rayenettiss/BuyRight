@@ -1,5 +1,6 @@
 import logging
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from app.core.config import settings
@@ -34,9 +35,13 @@ def send_email(to: str, subject: str, text: str) -> None:
     message["Subject"] = subject
     message.set_content(text)
     try:
+        tls = ssl.create_default_context()  # verifies the server certificate
         if settings.smtp_port == 465:
             smtp: smtplib.SMTP = smtplib.SMTP_SSL(
-                settings.smtp_host, settings.smtp_port, timeout=SMTP_TIMEOUT_SECONDS
+                settings.smtp_host,
+                settings.smtp_port,
+                timeout=SMTP_TIMEOUT_SECONDS,
+                context=tls,
             )
         else:
             smtp = smtplib.SMTP(
@@ -44,7 +49,7 @@ def send_email(to: str, subject: str, text: str) -> None:
             )
         with smtp:
             if settings.smtp_port != 465:
-                smtp.starttls()
+                smtp.starttls(context=tls)
             if settings.smtp_user:
                 smtp.login(settings.smtp_user, settings.smtp_password)
             smtp.send_message(message)

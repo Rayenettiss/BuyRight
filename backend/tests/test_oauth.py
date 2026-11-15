@@ -309,6 +309,35 @@ def test_callback_without_the_cookie(client, google):
     assert google.codes == []
 
 
+def test_callback_with_a_non_ascii_nonce_cookie_does_not_crash(client, google):
+    state, _ = _start(client)
+    client.cookies.clear()
+    response = client.get(
+        CALLBACK,
+        params={"code": "c", "state": state},
+        headers={"cookie": "oauth_nonce=caf\u00e9".encode("latin-1")},
+        follow_redirects=False,
+    )
+    _assert_failure(response)
+
+
+def test_callback_survives_an_unexpected_crash(client, google):
+    def explode(code):
+        raise RuntimeError("boom")
+
+    google.exchange_code = explode
+    _assert_failure(_callback(client, code="c", state=_start(client)[0]))
+
+
+def test_google_client_rejects_a_token_body_that_is_not_an_object():
+    def handler(request):
+        return httpx.Response(200, json=["not", "an", "object"])
+
+    client = GoogleClient(transport=httpx.MockTransport(handler))
+    with pytest.raises(GoogleError, match="no access token"):
+        client.exchange_code("c")
+
+
 def test_callback_when_the_token_exchange_fails(client, google, caplog):
     google.fail_exchange = True
     state, _ = _start(client)
