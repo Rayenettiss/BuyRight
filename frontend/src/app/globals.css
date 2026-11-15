@@ -1,26 +1,392 @@
 @import "tailwindcss";
 
+/*
+ * BuyRight design tokens (Figma "Foundations" frame).
+ * The Figma variable names are kept as CSS variables in :root. The @theme
+ * blocks below expose them to Tailwind (bg-primary, text-ink, rounded-md,
+ * font-display, text-heading-1, ...). There is no dark theme in the design.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Palette aliases */
+  --blue-medina: #374b94;
+  --blue-deep: #0b1849;
+  --blue-sky-tint: #e4ecfd;
+  --neutral-ink: #0f1a2b;
+  --neutral-slate: #5a6780;
+  --neutral-white: #ffffff;
+  --amber-solid: #f2a31b;
+
+  /* Semantic colors */
+  --color-bg-primary: #374b94;
+  --color-bg-primary-hover: #0b1849;
+  --color-bg-selected: #e4ecfd;
+  --color-text-primary: #0f1a2b;
+  --color-text-secondary: #34425a;
+  --color-text-muted: #5a6780;
+  --color-border-default: #dbe1ea;
+  --color-border-primary: #1747c9;
+  --color-bg-page: #f3f5f9;
+  --color-bg-surface: #ffffff;
+  --color-icon-on-primary: #ffffff;
+
+  /* Auth screens (Figma "Login", "Sign up", "password", "reset") */
+  --color-bg-placeholder: #e9edf3;
+  --color-bg-field: rgba(55, 75, 148, 0.1);
+  --color-border-field: rgba(55, 75, 148, 0.1);
+  --color-bg-google: rgba(255, 255, 255, 0.75);
+  --color-bg-icon-circle: #7083b8;
+  --color-icon-eye: #080341;
+
+  /* Verdict signals: reserved for the budget verdict, never for generic UI */
+  --color-signal-fits-bg: #0a6b4b;
+  --color-signal-fits-text: #0a6b4b;
+  --color-signal-fits-bg-tint: #ddf3e9;
+  --color-signal-fits-on-bg: #ffffff;
+  --color-signal-stretch-bg: #f2a31b;
+  --color-signal-stretch-text: #7a4a00;
+  --color-signal-stretch-bg-tint: #fff0d2;
+  --color-signal-stretch-on-bg: #0f1a2b;
+  --color-signal-over-bg: #b3261e;
+  --color-signal-over-text: #b3261e;
+  --color-signal-over-bg-tint: #fce6e3;
+  --color-signal-over-on-bg: #ffffff;
+
+  /* Fonts, self-hosted through the @fontsource packages imported in layout.tsx */
+  --font-family-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", sans-serif;
+  --font-family-body: "IBM Plex Sans", sans-serif;
+  --font-family-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* Type scale: size / line-height, weight, letter-spacing */
+  --type-display-font-size: 56px;
+  --type-display-line-height: 60px;
+  --type-display-font-weight: 700;
+  --type-display-letter-spacing: -1.4px;
+  --type-heading-1-font-size: 40px;
+  --type-heading-1-line-height: 44px;
+  --type-heading-1-font-weight: 700;
+  --type-heading-1-letter-spacing: -0.8px;
+  --type-heading-2-font-size: 28px;
+  --type-heading-2-line-height: 34px;
+  --type-heading-2-font-weight: 600;
+  --type-heading-2-letter-spacing: 0px;
+  --type-heading-3-font-size: 20px;
+  --type-heading-3-line-height: 28px;
+  --type-heading-3-font-weight: 600;
+  --type-heading-3-letter-spacing: 0px;
+  --type-body-font-size: 16px;
+  --type-body-line-height: 24px;
+  --type-body-font-weight: 400;
+  --type-body-letter-spacing: 0px;
+  --type-small-font-size: 14px;
+  --type-small-line-height: 20px;
+  --type-small-font-weight: 400;
+  --type-small-letter-spacing: 0px;
+  --type-label-font-size: 12px;
+  --type-label-line-height: 16px;
+  --type-label-font-weight: 600;
+  --type-label-letter-spacing: 0.96px;
+  --type-figure-font-size: 24px;
+  --type-figure-line-height: 28px;
+  --type-figure-font-weight: 600;
+  --type-figure-letter-spacing: 0px;
+
+  /*
+   * Spacing, base 4px. Reference only: Tailwind's own scale already has a 4px
+   * base (p-1 = 4px, p-2 = 8px, p-3 = 12px, p-4 = 16px, p-6 = 24px, p-8 = 32px,
+   * p-12 = 48px, p-16 = 64px), so these are not registered in @theme.
+   */
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-48: 48px;
+  --spacing-64: 64px;
+
+  /* Strokes */
+  --stroke-default: 1px;
+  --stroke-strong: 1.5px;
+
+  /* Radius and elevation (flat = 1px border line, raised = shadow) */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-raised: 0 8px 24px rgba(15, 26, 43, 0.12);
+  --shadow-card: 0 6px 10px #e9edf3;
+  --shadow-toggle: 0 4px 4px rgba(0, 0, 0, 0.25);
 }
 
+/* Tokens whose Tailwind name equals the Figma name. */
+@theme static {
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-raised: 0 8px 24px rgba(15, 26, 43, 0.12);
+  --shadow-card: 0 6px 10px #e9edf3;
+  --shadow-toggle: 0 4px 4px rgba(0, 0, 0, 0.25);
+}
+
+/* Tokens exposed under shorter Tailwind names, resolved from :root. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-primary: var(--color-bg-primary);
+  --color-primary-hover: var(--color-bg-primary-hover);
+  --color-selected: var(--color-bg-selected);
+  --color-ink: var(--color-text-primary);
+  --color-ink-secondary: var(--color-text-secondary);
+  --color-muted: var(--color-text-muted);
+  --color-line: var(--color-border-default);
+  --color-focus: var(--color-border-primary);
+  --color-page: var(--color-bg-page);
+  --color-surface: var(--color-bg-surface);
+  --color-on-primary: var(--color-icon-on-primary);
+  --color-card: var(--color-bg-placeholder);
+  --color-field: var(--color-bg-field);
+  --color-field-border: var(--color-border-field);
+  --color-google: var(--color-bg-google);
+  --color-badge: var(--color-bg-icon-circle);
+  --color-eye: var(--color-icon-eye);
+
+  --color-signal-fits: var(--color-signal-fits-bg);
+  --color-signal-fits-tint: var(--color-signal-fits-bg-tint);
+  --color-signal-fits-on: var(--color-signal-fits-on-bg);
+  --color-signal-stretch: var(--color-signal-stretch-bg);
+  --color-signal-stretch-tint: var(--color-signal-stretch-bg-tint);
+  --color-signal-stretch-on: var(--color-signal-stretch-on-bg);
+  --color-signal-over: var(--color-signal-over-bg);
+  --color-signal-over-tint: var(--color-signal-over-bg-tint);
+  --color-signal-over-on: var(--color-signal-over-on-bg);
+
+  --font-display: var(--font-family-display);
+  --font-body: var(--font-family-body);
+  --font-mono: var(--font-family-mono);
+
+  --text-display: var(--type-display-font-size);
+  --text-display--line-height: var(--type-display-line-height);
+  --text-display--font-weight: var(--type-display-font-weight);
+  --text-display--letter-spacing: var(--type-display-letter-spacing);
+  --text-heading-1: var(--type-heading-1-font-size);
+  --text-heading-1--line-height: var(--type-heading-1-line-height);
+  --text-heading-1--font-weight: var(--type-heading-1-font-weight);
+  --text-heading-1--letter-spacing: var(--type-heading-1-letter-spacing);
+  --text-heading-2: var(--type-heading-2-font-size);
+  --text-heading-2--line-height: var(--type-heading-2-line-height);
+  --text-heading-2--font-weight: var(--type-heading-2-font-weight);
+  --text-heading-2--letter-spacing: var(--type-heading-2-letter-spacing);
+  --text-heading-3: var(--type-heading-3-font-size);
+  --text-heading-3--line-height: var(--type-heading-3-line-height);
+  --text-heading-3--font-weight: var(--type-heading-3-font-weight);
+  --text-heading-3--letter-spacing: var(--type-heading-3-letter-spacing);
+  --text-body: var(--type-body-font-size);
+  --text-body--line-height: var(--type-body-line-height);
+  --text-body--font-weight: var(--type-body-font-weight);
+  --text-body--letter-spacing: var(--type-body-letter-spacing);
+  --text-small: var(--type-small-font-size);
+  --text-small--line-height: var(--type-small-line-height);
+  --text-small--font-weight: var(--type-small-font-weight);
+  --text-small--letter-spacing: var(--type-small-letter-spacing);
+  --text-label: var(--type-label-font-size);
+  --text-label--line-height: var(--type-label-line-height);
+  --text-label--font-weight: var(--type-label-font-weight);
+  --text-label--letter-spacing: var(--type-label-letter-spacing);
+  /*
+   * Auth-screen type. Every size comes from the proportional scale in the
+   * "Auth scale" block below (Figma px x --u, with a readability floor).
+   */
+  --text-auth-title: var(--auth-title);
+  --text-auth-title--line-height: var(--auth-title-lh);
+  --text-auth-title--font-weight: 700;
+  --text-auth-title--letter-spacing: -0.025em;
+  --text-auth-wordmark: var(--auth-wordmark);
+  --text-auth-wordmark--line-height: 1.1;
+  --text-auth-wordmark--font-weight: 700;
+  --text-auth-wordmark--letter-spacing: -0.02em;
+  --text-auth-tagline: var(--auth-tagline);
+  --text-auth-tagline--line-height: 1.21;
+  --text-auth-tagline--font-weight: 600;
+  --text-auth-label: var(--auth-label);
+  --text-auth-label--line-height: 1.4;
+  --text-auth-label--font-weight: 600;
+  --text-auth-body: var(--auth-body);
+  --text-auth-body--line-height: 1.45;
+  --text-auth-action: var(--auth-action);
+  --text-auth-action--line-height: var(--auth-action-lh);
+  --text-auth-action--font-weight: 600;
+
+  --text-figure: var(--type-figure-font-size);
+  --text-figure--line-height: var(--type-figure-line-height);
+  --text-figure--font-weight: var(--type-figure-font-weight);
+  --text-figure--letter-spacing: var(--type-figure-letter-spacing);
 }
 
-@media (prefers-color-scheme: dark) {
+/*
+ * Auth scale. One proportional unit (--u) drives every dimension of the auth
+ * screens: size = Figma px x --u, never below a readability floor (rem, so
+ * browser zoom still enlarges text). --u is 1px on a viewport as big as the
+ * design and shrinks with the width OR the height, whichever is the tighter,
+ * so laptops (wide but short) and phones get a proportionally smaller page
+ * instead of a scrollbar. CSS only, no resize listeners.
+ *
+ *  - below lg (1024px): compact single column, designed at 430 x 800;
+ *  - lg and up: two panels, designed at 1440 x 1024 (the Figma frame).
+ */
+:root {
+  --auth-vh: 100vh;
+}
+@supports (height: 100dvh) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --auth-vh: 100dvh;
+  }
+}
+
+/* Compact scale (mobile and tablet) */
+:root {
+  --u: min(1px, calc(100vw / 430), calc(var(--auth-vh) / 800));
+
+  --auth-page-pad: max(0.75rem, calc(16 * var(--u)));
+  --auth-card-w: 27.5rem;
+  --auth-card-radius: max(0.75rem, calc(15 * var(--u)));
+  --auth-section-px: max(1rem, calc(20 * var(--u)));
+  --auth-section-py: max(1rem, calc(20 * var(--u)));
+  --auth-form-w: 25rem;
+
+  --auth-title: max(1.5rem, calc(28 * var(--u)));
+  --auth-title-lh: 1.15;
+  --auth-action-lh: 1.25;
+  --auth-pair-gap: max(0.5rem, calc(10 * var(--u)));
+  --auth-eye-icon-sm: max(0.875rem, calc(16 * var(--u)));
+  --auth-wordmark: max(1.25rem, calc(22 * var(--u)));
+  --auth-tagline: max(1.0625rem, calc(28 * var(--u)));
+  --auth-label: max(0.8125rem, calc(14 * var(--u)));
+  --auth-body: max(0.8125rem, calc(14 * var(--u)));
+  --auth-action: max(0.9375rem, calc(16 * var(--u)));
+
+  --auth-logo: max(1.75rem, calc(32 * var(--u)));
+  --auth-logo-gap: max(0.5rem, calc(10 * var(--u)));
+  --auth-toggle-w: max(9.5rem, calc(200 * var(--u)));
+  --auth-toggle-h: max(2.25rem, calc(42 * var(--u)));
+  --auth-toggle-pad: max(0.1875rem, calc(4 * var(--u)));
+
+  --auth-gap: max(0.625rem, calc(14 * var(--u)));
+  --auth-gap-sm: max(0.5rem, calc(12 * var(--u)));
+  --auth-gap-xs: max(0.1875rem, calc(4 * var(--u)));
+  --auth-title-gap: max(0.25rem, calc(6 * var(--u)));
+
+  --auth-field-h: max(2.5rem, calc(44 * var(--u)));
+  --auth-btn-h: max(2.5rem, calc(44 * var(--u)));
+  --auth-field-px: max(0.75rem, calc(12 * var(--u)));
+  --auth-field-radius: max(0.5rem, calc(10 * var(--u)));
+  --auth-btn-radius: max(0.5rem, calc(12 * var(--u)));
+  --auth-eye-w: max(2.25rem, calc(40 * var(--u)));
+  --auth-eye-icon: max(1rem, calc(20 * var(--u)));
+  --auth-check: max(1rem, calc(18 * var(--u)));
+  --auth-check-gap: max(0.5rem, calc(8 * var(--u)));
+  --auth-check-row: max(1.75rem, calc(30 * var(--u)));
+  --auth-icon: max(1.125rem, calc(20 * var(--u)));
+  --auth-icon-sm: max(0.875rem, calc(16 * var(--u)));
+  --auth-divider-gap: max(0.375rem, calc(6 * var(--u)));
+  --auth-divider-w: calc(160 * var(--u));
+
+  --auth-reset-w: 27.5rem;
+  --auth-reset-px: max(1rem, calc(20 * var(--u)));
+  --auth-reset-py: max(1.25rem, calc(24 * var(--u)));
+  --auth-badge: max(2.75rem, calc(56 * var(--u)));
+  --auth-badge-mb: max(0.75rem, calc(20 * var(--u)));
+}
+
+/* Desktop scale (two panels), Figma frame 1440 x 1024 */
+@media (min-width: 64rem) {
+  :root {
+    --u: min(1px, calc(100vw / 1440), calc(var(--auth-vh) / 1024));
+
+    --auth-page-pad: max(0.5rem, calc(40 * var(--u)));
+    --auth-card-w: max(calc(1300 * var(--u)), min(100%, 50rem));
+    --auth-card-h: calc(900 * var(--u));
+    --auth-card-radius: max(0.625rem, calc(15 * var(--u)));
+    --auth-section-px: max(1rem, calc(32 * var(--u)));
+    --auth-section-py: max(0.75rem, calc(36 * var(--u)));
+    --auth-form-w: max(calc(471 * var(--u)), min(100%, 22rem));
+
+    --auth-title: max(1.75rem, calc(56 * var(--u)));
+    --auth-title-lh: 1.07;
+    --auth-action-lh: 1;
+    --auth-pair-gap: max(0.5rem, calc(10 * var(--u)));
+    --auth-eye-icon-sm: max(0.875rem, calc(17 * var(--u)));
+    --auth-wordmark: max(1.375rem, calc(40 * var(--u)));
+    --auth-tagline: max(1.0625rem, calc(28 * var(--u)));
+    --auth-label: max(0.875rem, calc(20 * var(--u)));
+    --auth-body: max(0.8125rem, calc(16 * var(--u)));
+    --auth-action: max(0.9375rem, calc(20 * var(--u)));
+
+    --auth-logo: max(2.25rem, calc(56 * var(--u)));
+    --auth-logo-gap: max(0.5rem, calc(30 * var(--u)));
+    --auth-toggle-w: max(10.25rem, calc(245 * var(--u)));
+    --auth-toggle-h: max(2.5rem, calc(60 * var(--u)));
+    --auth-toggle-pad: max(0.1875rem, calc(5 * var(--u)));
+
+    --auth-gap: max(0.5rem, calc(25 * var(--u)));
+    --auth-gap-sm: max(0.5rem, calc(15 * var(--u)));
+    --auth-gap-xs: max(0.1875rem, calc(5 * var(--u)));
+    --auth-title-gap: max(0.375rem, calc(12 * var(--u)));
+
+    --auth-field-h: max(2.5rem, calc(55 * var(--u)));
+    --auth-btn-h: max(2.5rem, calc(48 * var(--u)));
+    --auth-field-px: max(0.625rem, calc(15 * var(--u)));
+    --auth-field-radius: max(0.5rem, calc(10 * var(--u)));
+    --auth-btn-radius: max(0.5rem, calc(12 * var(--u)));
+    --auth-eye-w: max(2rem, calc(44 * var(--u)));
+    --auth-eye-icon: max(1rem, calc(24 * var(--u)));
+    --auth-check: max(1.125rem, calc(24 * var(--u)));
+    --auth-check-gap: max(0.5rem, calc(10 * var(--u)));
+    --auth-check-row: max(1.5rem, calc(32 * var(--u)));
+    --auth-icon: max(1.125rem, calc(24 * var(--u)));
+    --auth-icon-sm: max(0.875rem, calc(20 * var(--u)));
+    --auth-divider-gap: max(0.375rem, calc(6 * var(--u)));
+    --auth-divider-w: calc(160 * var(--u));
+
+    --auth-panel-m: max(0.5rem, calc(25 * var(--u)));
+    --auth-panel-pad: max(0.5rem, calc(15 * var(--u)));
+    --auth-panel-gap: max(0.75rem, calc(79 * var(--u)));
+    --auth-illu-w: calc(480 * var(--u));
+    --auth-illu-h: calc(404 * var(--u));
+
+    --auth-reset-w: max(calc(700 * var(--u)), min(100%, 28rem));
+    --auth-reset-px: max(1.25rem, calc(114 * var(--u)));
+    --auth-reset-py: max(1.25rem, calc(50 * var(--u)));
+    --auth-badge: max(3rem, calc(80 * var(--u)));
+    --auth-badge-mb: max(0.75rem, calc(45 * var(--u)));
+  }
+}
+
+/*
+ * The card is exactly one viewport tall on laptops and desktops (a minimum,
+ * so a field error or an alert makes it grow and the page scroll instead of
+ * clipping). On a very short window it is simply as tall as its content.
+ */
+.auth-card {
+  width: 100%;
+  max-width: var(--auth-card-w);
+}
+@media (min-width: 64rem) {
+  .auth-card {
+    min-height: min(var(--auth-card-h), calc(var(--auth-vh) - 2 * var(--auth-page-pad)));
+  }
+}
+@media (min-width: 64rem) and (max-height: 560px) {
+  .auth-card {
+    min-height: 0;
+  }
+  .auth-illustration {
+    min-height: 9rem;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-body);
+  font-size: var(--type-body-font-size);
+  line-height: var(--type-body-line-height);
 }
