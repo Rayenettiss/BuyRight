@@ -11,3 +11,4 @@ qdrant-client
 httpx
 pytest
 ruff
+email-validator
