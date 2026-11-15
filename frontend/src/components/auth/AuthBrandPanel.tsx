@@ -1,5 +1,6 @@
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import Image from "next/image";
 
 export function AuthBrandPanel() {
   return (
@@ -10,7 +11,7 @@ export function AuthBrandPanel() {
           Save with purpose. Spend with intention. Money is a tool. Use it wisely.
         </p>
       </div>
-      <ImagePlaceholder fileName="auth-illustration.png" className="min-h-64 flex-1" />
+      <Image src="/images/auth-illustration.png" alt="" width={480} height={600} className="h-auto w-full" loading="eager" />
     </aside>
   );
 }
