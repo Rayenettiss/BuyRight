@@ -8,8 +8,6 @@ interface PasswordFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   label: string;
   error?: string;
-  /** Smaller eye icon, for two fields side by side (Figma register screen). */
-  compact?: boolean;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -17,7 +15,6 @@ export function PasswordField({
   label,
   error,
   id,
-  compact = false,
   ref,
   ...rest
 }: PasswordFieldProps) {
@@ -26,7 +23,7 @@ export function PasswordField({
   const Icon = visible ? EyeIcon : EyeOffIcon;
 
   return (
-    <div className="flex min-w-0 flex-col gap-[5px]">
+    <div className="flex min-w-0 flex-col gap-(--auth-gap-xs)">
       <label htmlFor={id} className={LABEL_CLASS}>
         {label}
       </label>
@@ -37,7 +34,7 @@ export function PasswordField({
           type={visible ? "text" : "password"}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          className={`${FIELD_CLASS} pr-12 ${error ? "border-ink" : "border-field-border"}`}
+          className={`${FIELD_CLASS} pr-(--auth-eye-w) ${error ? "border-ink" : "border-field-border"}`}
           {...rest}
         />
         <button
@@ -45,13 +42,13 @@ export function PasswordField({
           onClick={() => setVisible((current) => !current)}
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0.5 flex w-11 items-center justify-center rounded-sm text-eye focus-visible:outline-2 focus-visible:outline-focus"
+          className="absolute inset-y-0 right-0 flex w-(--auth-eye-w) items-center justify-center rounded-sm text-eye focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <Icon className={compact ? "size-[17px]" : "size-6"} />
+          <Icon className="size-(--auth-eye-icon)" />
         </button>
       </div>
       {error ? (
-        <p id={errorId} role="alert" className="text-small font-medium text-ink">
+        <p id={errorId} role="alert" className="text-auth-body font-medium text-ink">
           {error}
         </p>
       ) : null}

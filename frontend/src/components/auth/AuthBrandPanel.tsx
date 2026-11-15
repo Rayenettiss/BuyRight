@@ -7,13 +7,13 @@ import Image from "next/image";
  */
 export function AuthBrandPanel() {
   return (
-    <aside className="m-[clamp(0.75rem,1.8vw,1.5625rem)] hidden min-w-0 flex-col items-center justify-center gap-[clamp(1rem,4dvh,4.9375rem)] rounded-[15px] bg-primary-hover p-[clamp(0.75rem,1.2vw,0.9375rem)] py-[clamp(1.5rem,4dvh,2rem)] lg:flex">
+    <aside className="m-(--auth-panel-m) hidden min-h-0 min-w-0 flex-col items-center justify-center gap-(--auth-panel-gap) rounded-(--auth-card-radius) bg-primary-hover p-(--auth-panel-pad) lg:flex">
       <p className="font-display text-auth-title text-center text-on-primary">BuyRight</p>
-      <p className="max-w-[620px] text-center font-display text-auth-tagline text-on-primary">
+      <p className="text-center font-display text-auth-tagline text-on-primary">
         <span className="block text-balance">Save with purpose. Spend with intention.</span>
         <span className="block text-balance">Money is a tool. Use it wisely.</span>
       </p>
-      <div className="relative min-h-[clamp(9rem,28dvh,15rem)] w-full max-w-[480px] flex-1 basis-0 [max-height:404px]">
+      <div className="auth-illustration relative min-h-0 w-full max-w-(--auth-illu-w) max-h-(--auth-illu-h) flex-1 basis-0">
         <Image
           src="/images/auth-illustration.png"
           alt=""

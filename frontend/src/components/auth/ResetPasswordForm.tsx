@@ -95,9 +95,9 @@ export function ResetPasswordForm() {
       description="Your new password should be different from passwords previously used."
       hideReturnLink
     >
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-(--gap-auth)">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-(--auth-gap)">
         {formError ? <FormAlert message={formError} /> : null}
-        <div className="flex flex-col gap-(--gap-auth-sm)">
+        <div className="flex flex-col gap-(--auth-gap-sm)">
           <PasswordField
             id="reset-password"
             label="Password"

@@ -53,9 +53,9 @@ export function RegisterForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex w-full flex-col gap-(--gap-auth)">
+    <form onSubmit={onSubmit} noValidate className="flex w-full flex-col gap-(--auth-gap)">
       {formError ? <FormAlert message={formError} /> : null}
-      <div className="flex flex-col gap-(--gap-auth-sm)">
+      <div className="flex flex-col gap-(--auth-gap-sm)">
         <TextField
           id="register-email"
           label="Email"
@@ -65,11 +65,10 @@ export function RegisterForm() {
           error={errors.email?.message}
           {...register("email")}
         />
-        <div className="grid items-start gap-(--gap-auth-sm) sm:grid-cols-2 sm:gap-[10px]">
+        <div className="grid items-start gap-(--auth-gap-sm) sm:grid-cols-2">
           <PasswordField
             id="register-password"
             label="Password"
-            compact
             autoComplete="new-password"
             placeholder="*****************"
             error={errors.password?.message}
@@ -78,7 +77,6 @@ export function RegisterForm() {
           <PasswordField
             id="register-confirm-password"
             label="Confirm password"
-            compact
             autoComplete="new-password"
             placeholder="*****************"
             error={errors.confirmPassword?.message}

@@ -13,17 +13,17 @@ export function SocialLogin() {
 
   return (
     <>
-      <div className="flex items-center justify-center gap-[6px]" role="separator">
-        <span aria-hidden="true" className="h-px max-w-40 flex-1 bg-muted" />
-        <span className="text-body whitespace-nowrap text-muted">Or, Login With</span>
-        <span aria-hidden="true" className="h-px max-w-40 flex-1 bg-muted" />
+      <div className="flex items-center justify-center gap-(--auth-divider-gap)" role="separator">
+        <span aria-hidden="true" className="h-px max-w-(--auth-divider-w) flex-1 bg-muted" />
+        <span className="text-auth-body whitespace-nowrap text-muted">Or, Login With</span>
+        <span aria-hidden="true" className="h-px max-w-(--auth-divider-w) flex-1 bg-muted" />
       </div>
       <button
         type="button"
         onClick={goToGoogle}
-        className="flex h-12 w-full items-center justify-center gap-[10px] rounded-[10px] bg-google text-body text-ink transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="flex h-(--auth-btn-h) w-full items-center justify-center gap-(--auth-check-gap) rounded-(--auth-field-radius) bg-google text-auth-body text-ink transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
-        <GoogleIcon className="size-6" />
+        <GoogleIcon className="size-(--auth-icon)" />
         Continue with google
       </button>
     </>

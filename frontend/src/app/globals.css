@@ -192,24 +192,28 @@
   --text-label--font-weight: var(--type-label-font-weight);
   --text-label--letter-spacing: var(--type-label-letter-spacing);
   /*
-   * Fluid auth-screen type: the Figma desktop size is the maximum, reached
-   * around xl (1280px), and it shrinks smoothly down to the mobile size.
-   * rem based, so browser zoom and font-size settings keep working.
+   * Auth-screen type. Every size comes from the proportional scale in the
+   * "Auth scale" block below (Figma px x --u, with a readability floor).
    */
-  --text-auth-title: clamp(2rem, 1.25rem + 2.8vw, 3.5rem);
-  --text-auth-title--line-height: 1.07;
+  --text-auth-title: var(--auth-title);
+  --text-auth-title--line-height: 1.1;
   --text-auth-title--font-weight: 700;
   --text-auth-title--letter-spacing: -0.025em;
-  --text-auth-wordmark: clamp(1.75rem, 1.2rem + 1.4vw, 2.5rem);
+  --text-auth-wordmark: var(--auth-wordmark);
   --text-auth-wordmark--line-height: 1.1;
   --text-auth-wordmark--font-weight: 700;
   --text-auth-wordmark--letter-spacing: -0.02em;
-  --text-auth-tagline: clamp(1.25rem, 0.9rem + 1.1vw, 1.75rem);
+  --text-auth-tagline: var(--auth-tagline);
   --text-auth-tagline--line-height: 1.21;
   --text-auth-tagline--font-weight: 600;
-  --text-auth-label: clamp(1rem, 0.85rem + 0.5vw, 1.25rem);
+  --text-auth-label: var(--auth-label);
   --text-auth-label--line-height: 1.4;
   --text-auth-label--font-weight: 600;
+  --text-auth-body: var(--auth-body);
+  --text-auth-body--line-height: 1.45;
+  --text-auth-action: var(--auth-action);
+  --text-auth-action--line-height: 1.25;
+  --text-auth-action--font-weight: 600;
 
   --text-figure: var(--type-figure-font-size);
   --text-figure--line-height: var(--type-figure-line-height);
@@ -218,14 +222,157 @@
 }
 
 /*
- * Fluid vertical rhythm of the auth screens. Figma values (25px / 15px / 55px)
- * are the maximums; on short viewports (dvh, so mobile browser bars count) the
- * gaps and the field height shrink, never below 48px for touch targets.
+ * Auth scale. One proportional unit (--u) drives every dimension of the auth
+ * screens: size = Figma px x --u, never below a readability floor (rem, so
+ * browser zoom still enlarges text). --u is 1px on a viewport as big as the
+ * design and shrinks with the width OR the height, whichever is the tighter,
+ * so laptops (wide but short) and phones get a proportionally smaller page
+ * instead of a scrollbar. CSS only, no resize listeners.
+ *
+ *  - below lg (1024px): compact single column, designed at 430 x 800;
+ *  - lg and up: two panels, designed at 1440 x 1024 (the Figma frame).
  */
 :root {
-  --gap-auth: clamp(0.75rem, 2.5dvh, 1.5625rem);
-  --gap-auth-sm: clamp(0.5rem, 1.6dvh, 0.9375rem);
-  --height-field: clamp(3rem, 6.5dvh, 3.4375rem);
+  --auth-vh: 100vh;
+}
+@supports (height: 100dvh) {
+  :root {
+    --auth-vh: 100dvh;
+  }
+}
+
+/* Compact scale (mobile and tablet) */
+:root {
+  --u: min(1px, calc(100vw / 430), calc(var(--auth-vh) / 800));
+
+  --auth-page-pad: max(0.75rem, calc(16 * var(--u)));
+  --auth-card-w: 27.5rem;
+  --auth-card-radius: max(0.75rem, calc(15 * var(--u)));
+  --auth-section-px: max(1rem, calc(20 * var(--u)));
+  --auth-section-py: max(1rem, calc(20 * var(--u)));
+  --auth-form-w: 25rem;
+
+  --auth-title: max(1.5rem, calc(28 * var(--u)));
+  --auth-wordmark: max(1.25rem, calc(22 * var(--u)));
+  --auth-tagline: max(1.0625rem, calc(28 * var(--u)));
+  --auth-label: max(0.8125rem, calc(14 * var(--u)));
+  --auth-body: max(0.8125rem, calc(14 * var(--u)));
+  --auth-action: max(0.9375rem, calc(16 * var(--u)));
+
+  --auth-logo: max(1.75rem, calc(32 * var(--u)));
+  --auth-logo-gap: max(0.5rem, calc(10 * var(--u)));
+  --auth-toggle-w: max(9.5rem, calc(200 * var(--u)));
+  --auth-toggle-h: max(2.25rem, calc(42 * var(--u)));
+  --auth-toggle-pad: max(0.1875rem, calc(4 * var(--u)));
+
+  --auth-gap: max(0.625rem, calc(14 * var(--u)));
+  --auth-gap-sm: max(0.5rem, calc(12 * var(--u)));
+  --auth-gap-xs: max(0.1875rem, calc(4 * var(--u)));
+  --auth-title-gap: max(0.25rem, calc(6 * var(--u)));
+
+  --auth-field-h: max(2.5rem, calc(44 * var(--u)));
+  --auth-btn-h: max(2.5rem, calc(44 * var(--u)));
+  --auth-field-px: max(0.75rem, calc(12 * var(--u)));
+  --auth-field-radius: max(0.5rem, calc(10 * var(--u)));
+  --auth-btn-radius: max(0.5rem, calc(12 * var(--u)));
+  --auth-eye-w: max(2.25rem, calc(40 * var(--u)));
+  --auth-eye-icon: max(1rem, calc(20 * var(--u)));
+  --auth-check: max(1rem, calc(18 * var(--u)));
+  --auth-check-gap: max(0.5rem, calc(8 * var(--u)));
+  --auth-check-row: max(1.75rem, calc(30 * var(--u)));
+  --auth-icon: max(1.125rem, calc(20 * var(--u)));
+  --auth-icon-sm: max(0.875rem, calc(16 * var(--u)));
+  --auth-divider-gap: max(0.375rem, calc(6 * var(--u)));
+  --auth-divider-w: calc(160 * var(--u));
+
+  --auth-reset-w: 27.5rem;
+  --auth-reset-px: max(1rem, calc(20 * var(--u)));
+  --auth-reset-py: max(1.25rem, calc(24 * var(--u)));
+  --auth-badge: max(2.75rem, calc(56 * var(--u)));
+  --auth-badge-mb: max(0.75rem, calc(20 * var(--u)));
+}
+
+/* Desktop scale (two panels), Figma frame 1440 x 1024 */
+@media (min-width: 64rem) {
+  :root {
+    --u: min(1px, calc(100vw / 1440), calc(var(--auth-vh) / 1024));
+
+    --auth-page-pad: max(0.5rem, calc(40 * var(--u)));
+    --auth-card-w: calc(1300 * var(--u));
+    --auth-card-h: calc(900 * var(--u));
+    --auth-card-radius: max(0.625rem, calc(15 * var(--u)));
+    --auth-section-px: max(1rem, calc(32 * var(--u)));
+    --auth-section-py: max(0.75rem, calc(36 * var(--u)));
+    --auth-form-w: max(calc(471 * var(--u)), min(100%, 22rem));
+
+    --auth-title: max(1.75rem, calc(56 * var(--u)));
+    --auth-wordmark: max(1.375rem, calc(40 * var(--u)));
+    --auth-tagline: max(1.0625rem, calc(28 * var(--u)));
+    --auth-label: max(0.875rem, calc(20 * var(--u)));
+    --auth-body: max(0.8125rem, calc(16 * var(--u)));
+    --auth-action: max(0.9375rem, calc(20 * var(--u)));
+
+    --auth-logo: max(2.25rem, calc(56 * var(--u)));
+    --auth-logo-gap: max(0.5rem, calc(30 * var(--u)));
+    --auth-toggle-w: max(10.25rem, calc(245 * var(--u)));
+    --auth-toggle-h: max(2.5rem, calc(60 * var(--u)));
+    --auth-toggle-pad: max(0.1875rem, calc(5 * var(--u)));
+
+    --auth-gap: max(0.5rem, calc(25 * var(--u)));
+    --auth-gap-sm: max(0.5rem, calc(15 * var(--u)));
+    --auth-gap-xs: max(0.1875rem, calc(5 * var(--u)));
+    --auth-title-gap: max(0.375rem, calc(12 * var(--u)));
+
+    --auth-field-h: max(2.5rem, calc(55 * var(--u)));
+    --auth-btn-h: max(2.5rem, calc(48 * var(--u)));
+    --auth-field-px: max(0.625rem, calc(15 * var(--u)));
+    --auth-field-radius: max(0.5rem, calc(10 * var(--u)));
+    --auth-btn-radius: max(0.5rem, calc(12 * var(--u)));
+    --auth-eye-w: max(2rem, calc(44 * var(--u)));
+    --auth-eye-icon: max(1rem, calc(24 * var(--u)));
+    --auth-check: max(1.125rem, calc(24 * var(--u)));
+    --auth-check-gap: max(0.5rem, calc(10 * var(--u)));
+    --auth-check-row: max(1.5rem, calc(32 * var(--u)));
+    --auth-icon: max(1.125rem, calc(24 * var(--u)));
+    --auth-icon-sm: max(0.875rem, calc(20 * var(--u)));
+    --auth-divider-gap: max(0.375rem, calc(6 * var(--u)));
+    --auth-divider-w: calc(160 * var(--u));
+
+    --auth-panel-m: max(0.5rem, calc(25 * var(--u)));
+    --auth-panel-pad: max(0.5rem, calc(15 * var(--u)));
+    --auth-panel-gap: max(0.75rem, calc(70 * var(--u)));
+    --auth-illu-w: calc(480 * var(--u));
+    --auth-illu-h: calc(404 * var(--u));
+
+    --auth-reset-w: max(calc(700 * var(--u)), min(100%, 28rem));
+    --auth-reset-px: max(1.25rem, calc(114 * var(--u)));
+    --auth-reset-py: max(1.25rem, calc(50 * var(--u)));
+    --auth-badge: max(3rem, calc(80 * var(--u)));
+    --auth-badge-mb: max(0.75rem, calc(45 * var(--u)));
+  }
+}
+
+/*
+ * The card is exactly one viewport tall on laptops and desktops (a minimum,
+ * so a field error or an alert makes it grow and the page scroll instead of
+ * clipping). On a very short window it is simply as tall as its content.
+ */
+.auth-card {
+  width: 100%;
+  max-width: var(--auth-card-w);
+}
+@media (min-width: 64rem) {
+  .auth-card {
+    min-height: min(var(--auth-card-h), calc(var(--auth-vh) - 2 * var(--auth-page-pad)));
+  }
+}
+@media (min-width: 64rem) and (max-height: 560px) {
+  .auth-card {
+    min-height: 0;
+  }
+  .auth-illustration {
+    min-height: 9rem;
+  }
 }
 
 body {
