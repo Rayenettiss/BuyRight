@@ -8,6 +8,8 @@ interface PasswordFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   label: string;
   error?: string;
+  /** Smaller eye icon, for two fields side by side (Figma register screen). */
+  compact?: boolean;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -15,6 +17,7 @@ export function PasswordField({
   label,
   error,
   id,
+  compact = false,
   ref,
   ...rest
 }: PasswordFieldProps) {
@@ -44,7 +47,7 @@ export function PasswordField({
           aria-pressed={visible}
           className="absolute inset-y-0 right-0 flex w-(--auth-eye-w) items-center justify-center rounded-sm text-eye focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <Icon className="size-(--auth-eye-icon)" />
+          <Icon className={compact ? "size-(--auth-eye-icon-sm)" : "size-(--auth-eye-icon)"} />
         </button>
       </div>
       {error ? (

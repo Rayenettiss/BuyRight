@@ -65,10 +65,11 @@ export function RegisterForm() {
           error={errors.email?.message}
           {...register("email")}
         />
-        <div className="grid items-start gap-(--auth-gap-sm) sm:grid-cols-2">
+        <div className="grid items-start gap-(--auth-gap-sm) sm:grid-cols-2 sm:gap-(--auth-pair-gap)">
           <PasswordField
             id="register-password"
             label="Password"
+            compact
             autoComplete="new-password"
             placeholder="*****************"
             error={errors.password?.message}
@@ -77,6 +78,7 @@ export function RegisterForm() {
           <PasswordField
             id="register-confirm-password"
             label="Confirm password"
+            compact
             autoComplete="new-password"
             placeholder="*****************"
             error={errors.confirmPassword?.message}

@@ -196,7 +196,7 @@
    * "Auth scale" block below (Figma px x --u, with a readability floor).
    */
   --text-auth-title: var(--auth-title);
-  --text-auth-title--line-height: 1.1;
+  --text-auth-title--line-height: var(--auth-title-lh);
   --text-auth-title--font-weight: 700;
   --text-auth-title--letter-spacing: -0.025em;
   --text-auth-wordmark: var(--auth-wordmark);
@@ -212,7 +212,7 @@
   --text-auth-body: var(--auth-body);
   --text-auth-body--line-height: 1.45;
   --text-auth-action: var(--auth-action);
-  --text-auth-action--line-height: 1.25;
+  --text-auth-action--line-height: var(--auth-action-lh);
   --text-auth-action--font-weight: 600;
 
   --text-figure: var(--type-figure-font-size);
@@ -253,6 +253,10 @@
   --auth-form-w: 25rem;
 
   --auth-title: max(1.5rem, calc(28 * var(--u)));
+  --auth-title-lh: 1.15;
+  --auth-action-lh: 1.25;
+  --auth-pair-gap: max(0.5rem, calc(10 * var(--u)));
+  --auth-eye-icon-sm: max(0.875rem, calc(16 * var(--u)));
   --auth-wordmark: max(1.25rem, calc(22 * var(--u)));
   --auth-tagline: max(1.0625rem, calc(28 * var(--u)));
   --auth-label: max(0.8125rem, calc(14 * var(--u)));
@@ -298,7 +302,7 @@
     --u: min(1px, calc(100vw / 1440), calc(var(--auth-vh) / 1024));
 
     --auth-page-pad: max(0.5rem, calc(40 * var(--u)));
-    --auth-card-w: calc(1300 * var(--u));
+    --auth-card-w: max(calc(1300 * var(--u)), min(100%, 50rem));
     --auth-card-h: calc(900 * var(--u));
     --auth-card-radius: max(0.625rem, calc(15 * var(--u)));
     --auth-section-px: max(1rem, calc(32 * var(--u)));
@@ -306,6 +310,10 @@
     --auth-form-w: max(calc(471 * var(--u)), min(100%, 22rem));
 
     --auth-title: max(1.75rem, calc(56 * var(--u)));
+    --auth-title-lh: 1.07;
+    --auth-action-lh: 1;
+    --auth-pair-gap: max(0.5rem, calc(10 * var(--u)));
+    --auth-eye-icon-sm: max(0.875rem, calc(17 * var(--u)));
     --auth-wordmark: max(1.375rem, calc(40 * var(--u)));
     --auth-tagline: max(1.0625rem, calc(28 * var(--u)));
     --auth-label: max(0.875rem, calc(20 * var(--u)));
@@ -340,7 +348,7 @@
 
     --auth-panel-m: max(0.5rem, calc(25 * var(--u)));
     --auth-panel-pad: max(0.5rem, calc(15 * var(--u)));
-    --auth-panel-gap: max(0.75rem, calc(70 * var(--u)));
+    --auth-panel-gap: max(0.75rem, calc(79 * var(--u)));
     --auth-illu-w: calc(480 * var(--u));
     --auth-illu-h: calc(404 * var(--u));
 
