@@ -34,3 +34,16 @@ class UserRead(BaseModel):
 
 class AuthResponse(TokenPair):
     user: UserRead
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(max_length=2048)
+    password: str = Field(min_length=8, max_length=128)
