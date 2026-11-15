@@ -1,8 +1,11 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.core.config import settings
-from app.routers import health
+from app.core.errors import AppError
+from app.routers import auth, health
 
 app = FastAPI(title="BuyRight API", version="0.1.0")
 
@@ -21,3 +24,32 @@ app.add_middleware(
 
 # Include health router
 app.include_router(health.router)
+app.include_router(auth.router)
+
+
+def _error_body(code: str, message: str, field: str | None = None) -> dict:
+    error: dict = {"code": code, "message": message}
+    if field is not None:
+        error["field"] = field
+    return {"error": error}
+
+
+@app.exception_handler(AppError)
+async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=_error_body(exc.code, exc.message, exc.field),
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    first = exc.errors()[0]
+    # loc is ("body", "<field>", ...) for body fields
+    path = [str(p) for p in first["loc"] if p not in ("body", "query", "path")]
+    return JSONResponse(
+        status_code=422,
+        content=_error_body("VALIDATION_ERROR", first["msg"], ".".join(path) or None),
+    )
