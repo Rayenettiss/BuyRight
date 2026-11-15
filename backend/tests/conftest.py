@@ -5,7 +5,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
+from app.core.config import settings
 from app.core.db import Base, engine, get_db
+from app.core.rate_limit import limiter
 from app.main import app
 
 
@@ -42,3 +44,20 @@ def client(db: Session) -> Generator[TestClient, None, None]:
         yield TestClient(app)
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.fixture(autouse=True)
+def _rate_limit_off_by_default(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    """Most tests hit register/login many times: limiter off and empty by default.
+
+    Rate-limit tests switch it on with the `rate_limit_on` fixture.
+    """
+    monkeypatch.setattr(settings, "rate_limit_enabled", False)
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
+@pytest.fixture
+def rate_limit_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)

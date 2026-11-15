@@ -39,6 +39,7 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content=_error_body(exc.code, exc.message, exc.field),
+        headers=exc.headers,
     )
 
 
