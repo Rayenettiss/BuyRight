@@ -58,7 +58,7 @@ export function ForgotPasswordForm() {
       description="Enter your email to reset it"
       hideReturnLink
     >
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-[25px]">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-(--gap-auth)">
         {formError ? <FormAlert message={formError} /> : null}
         <TextField
           id="forgot-email"
