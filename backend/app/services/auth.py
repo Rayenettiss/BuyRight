@@ -2,12 +2,17 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import AppError
 from app.core.security import (
     create_access_token,
     create_refresh_token,
+    create_reset_token,
+    decode_reset_token,
     decode_token,
     hash_password,
+    invalid_reset_token,
+    reset_token_matches_password,
     verify_password,
 )
 from app.models.user import User
@@ -68,3 +73,28 @@ def refresh_tokens(db: Session, refresh_token: str) -> TokenPair:
     if db.get(User, user_id) is None:
         raise AppError(401, "INVALID_TOKEN", "Invalid token")
     return issue_tokens(user_id)
+
+
+def build_reset_link(user: User) -> str:
+    token = create_reset_token(user.id, user.password_hash)
+    return f"{settings.frontend_url}/reset-password?token={token}"
+
+
+def reset_password(db: Session, token: str, new_password: str) -> None:
+    """Set a new password from a reset token. The token dies with the old hash."""
+    user_id, pwd_claim = decode_reset_token(token)
+    # Lock the row so two concurrent uses of the same link cannot both win
+    user = db.get(User, user_id, with_for_update=True)
+    if user is None or not reset_token_matches_password(pwd_claim, user.password_hash):
+        raise invalid_reset_token()
+    if user.password_hash is not None and verify_password(
+        new_password, user.password_hash
+    ):
+        raise AppError(
+            422,
+            "PASSWORD_REUSED",
+            "Your new password should be different from your current password.",
+            field="password",
+        )
+    user.password_hash = hash_password(new_password)
+    db.commit()

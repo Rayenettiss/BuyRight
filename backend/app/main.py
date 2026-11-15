@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -5,7 +7,16 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.routers import auth, health
+from app.routers import auth, health, oauth
+
+# uvicorn only configures its own loggers: without this, our INFO logs (such as
+# the development reset link) would be dropped. Scoped to "app" so libraries stay quiet.
+_app_logger = logging.getLogger("app")
+if not _app_logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+    _app_logger.addHandler(_handler)
+_app_logger.setLevel(logging.INFO)
 
 app = FastAPI(title="BuyRight API", version="0.1.0")
 
@@ -25,6 +36,7 @@ app.add_middleware(
 # Include health router
 app.include_router(health.router)
 app.include_router(auth.router)
+app.include_router(oauth.router)
 
 
 def _error_body(code: str, message: str, field: str | None = None) -> dict:
@@ -39,6 +51,7 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content=_error_body(exc.code, exc.message, exc.field),
+        headers=exc.headers,
     )
 
 

@@ -13,5 +13,23 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str = ""
 
+    # Google OAuth: empty client id/secret means the feature is switched off
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://localhost:8000/api/v1/auth/oauth/google/callback"
+    frontend_url: str = "http://localhost:3000"
+
+    # Password reset and email. Empty smtp_host = dev mode (the email is only logged)
+    reset_token_minutes: int = 30
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "BuyRight <no-reply@buyright.local>"
+
+    # Rate limiting
+    trust_proxy_headers: bool = False
+    rate_limit_enabled: bool = True
+
 
 settings = Settings()

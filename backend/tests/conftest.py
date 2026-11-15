@@ -5,7 +5,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
+from app.core.config import settings
 from app.core.db import Base, engine, get_db
+from app.core.rate_limit import limiter
 from app.main import app
 
 
@@ -42,3 +44,39 @@ def client(db: Session) -> Generator[TestClient, None, None]:
         yield TestClient(app)
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.fixture(autouse=True)
+def _rate_limit_off_by_default(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    """Most tests hit register/login many times: limiter off and empty by default.
+
+    Rate-limit tests switch it on with the `rate_limit_on` fixture.
+    """
+    monkeypatch.setattr(settings, "rate_limit_enabled", False)
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
+@pytest.fixture
+def rate_limit_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)
+
+
+@pytest.fixture
+def google_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "google_client_id", "test-client-id")
+    monkeypatch.setattr(settings, "google_client_secret", "test-client-secret")
+    monkeypatch.setattr(settings, "frontend_url", "http://frontend.test")
+
+
+@pytest.fixture
+def sent_emails(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    """Capture every email instead of sending it (SMTP is never touched)."""
+    sent: list[dict] = []
+
+    def fake_send_email(to: str, subject: str, text: str) -> None:
+        sent.append({"to": to, "subject": subject, "text": text})
+
+    monkeypatch.setattr("app.services.email.send_email", fake_send_email)
+    return sent
