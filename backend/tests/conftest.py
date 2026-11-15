@@ -1,0 +1,44 @@
+from collections.abc import Generator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+import app.models  # noqa: F401  (registers every table on Base.metadata)
+from app.core.db import Base, engine, get_db
+from app.main import app
+
+
+@pytest.fixture(scope="session")
+def _schema() -> Generator[None, None, None]:
+    """Real Postgres schema, built from the models (CI never runs alembic)."""
+    Base.metadata.create_all(engine)
+    yield
+
+
+@pytest.fixture
+def db(_schema: None) -> Generator[Session, None, None]:
+    """One transaction per test, rolled back at the end. Commits become savepoints."""
+    connection = engine.connect()
+    transaction = connection.begin()
+    session = Session(
+        bind=connection,
+        autoflush=False,
+        expire_on_commit=False,
+        join_transaction_mode="create_savepoint",
+    )
+    try:
+        yield session
+    finally:
+        session.close()
+        transaction.rollback()
+        connection.close()
+
+
+@pytest.fixture
+def client(db: Session) -> Generator[TestClient, None, None]:
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.pop(get_db, None)
