@@ -52,7 +52,7 @@ export function GoogleCallback() {
   }
 
   return (
-    <p role="status" className="text-body text-muted">
+    <p role="status" className="text-auth-body text-muted">
       Signing you in...
     </p>
   );
