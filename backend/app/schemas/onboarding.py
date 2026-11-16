@@ -20,6 +20,7 @@ class ConfirmStepRequest(BaseModel):
 
 class OnboardingStepStatus(BaseModel):
     key: OnboardingStepKey
+    label: str
     completed: bool
 
 
@@ -28,3 +29,8 @@ class OnboardingProgressResponse(BaseModel):
     progress_percentage: float
     next_step: OnboardingStepKey | None
     steps: list[OnboardingStepStatus]
+    # Compatibility fields used by the BR-15 frontend contract.
+    completed_steps: int
+    total_steps: int
+    percentage: int
+    is_complete: bool

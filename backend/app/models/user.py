@@ -25,7 +25,8 @@ class User(TimestampMixin, Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint(
-            "password_hash IS NOT NULL OR google_id IS NOT NULL", name="has_login_method"
+            "password_hash IS NOT NULL OR google_id IS NOT NULL",
+            name="has_login_method",
         ),
     )
 
@@ -44,7 +45,9 @@ class User(TimestampMixin, Base):
     full_name: Mapped[str | None] = mapped_column(String(120))
     city: Mapped[str | None] = mapped_column(String(80))
     phone: Mapped[str | None] = mapped_column(String(20))
-    status: Mapped[UserStatus | None] = mapped_column(text_enum(UserStatus, "user_status"))
+    status: Mapped[UserStatus | None] = mapped_column(
+        text_enum(UserStatus, "user_status")
+    )
     photo_url: Mapped[str | None] = mapped_column(String(500))
     setup_completed: Mapped[bool] = mapped_column(server_default="false")
 

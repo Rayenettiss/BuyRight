@@ -26,6 +26,14 @@ from app.schemas.onboarding import (
 
 STEP_ORDER = tuple(OnboardingStepKey)
 ABSENCE_STEPS = {OnboardingStepKey.EXPENSES, OnboardingStepKey.INSTALMENTS}
+STEP_LABELS = {
+    OnboardingStepKey.PROFILE: "Complete profile",
+    OnboardingStepKey.INCOME: "Incomes",
+    OnboardingStepKey.BUDGET: "Budgeting",
+    OnboardingStepKey.PREFERENCES: "Shopping preferences",
+    OnboardingStepKey.EXPENSES: "Fixed expenses",
+    OnboardingStepKey.INSTALMENTS: "Instalments",
+}
 
 
 def _valid_positive(value: Decimal | None) -> bool:
@@ -52,20 +60,26 @@ def _evidence(
             "status": user.status.value if user.status else None,
         }
         return (
-            _nonempty(user.full_name) and _nonempty(user.city) and user.status is not None,
+            _nonempty(user.full_name)
+            and _nonempty(user.city)
+            and user.status is not None,
             data,
             any(data.values()),
         )
 
     if step is OnboardingStepKey.INCOME:
         incomes = list(
-            db.scalars(select(Income).where(Income.user_id == user.id).order_by(Income.id))
+            db.scalars(
+                select(Income).where(Income.user_id == user.id).order_by(Income.id)
+            )
         )
         data = [
             {"id": item.id, "label": item.label, "amount": str(item.amount)}
             for item in incomes
         ]
-        valid = any(_nonempty(item.label) and _valid_positive(item.amount) for item in incomes)
+        valid = any(
+            _nonempty(item.label) and _valid_positive(item.amount) for item in incomes
+        )
         return valid, data, bool(incomes)
 
     if step is OnboardingStepKey.BUDGET:
@@ -106,8 +120,7 @@ def _evidence(
             for item in expenses
         ]
         valid = bool(expenses) and all(
-            _nonempty(item.label) and _valid_positive(item.amount)
-            for item in expenses
+            _nonempty(item.label) and _valid_positive(item.amount) for item in expenses
         )
         return valid, data, bool(expenses)
 
@@ -178,7 +191,9 @@ def _evaluate_progress(
             row.confirmed_at = None
             row.source_signature = None
             changed = True
-        statuses.append(OnboardingStepStatus(key=step, completed=complete))
+        statuses.append(
+            OnboardingStepStatus(key=step, label=STEP_LABELS[step], completed=complete)
+        )
 
     completed_count = sum(status.completed for status in statuses)
     completed = completed_count == len(STEP_ORDER)
@@ -189,8 +204,14 @@ def _evaluate_progress(
     response = OnboardingProgressResponse(
         completed=completed,
         progress_percentage=round(completed_count / len(STEP_ORDER) * 100, 2),
-        next_step=next((status.key for status in statuses if not status.completed), None),
+        next_step=next(
+            (status.key for status in statuses if not status.completed), None
+        ),
         steps=statuses,
+        completed_steps=completed_count,
+        total_steps=len(STEP_ORDER),
+        percentage=round(completed_count / len(STEP_ORDER) * 100),
+        is_complete=completed,
     )
     return response, changed
 

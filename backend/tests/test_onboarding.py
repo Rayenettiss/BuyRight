@@ -31,9 +31,18 @@ def _user(db, email: str, *, profile_complete: bool = False):
 
 
 def _confirm(client, headers, step: str, body: dict | None = None):
+    return client.post(f"{PROGRESS_URL}/{step}/confirm", headers=headers, json=body)
+
+
+def _register(client, email: str):
     return client.post(
-        f"{PROGRESS_URL}/{step}/confirm", headers=headers, json=body
+        "/api/v1/auth/register",
+        json={"email": email, "password": "correct-horse"},
     )
+
+
+def _bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
 
 
 def test_new_user_starts_with_empty_progress(client, db):
@@ -46,13 +55,21 @@ def test_new_user_starts_with_empty_progress(client, db):
         "completed": False,
         "progress_percentage": 0.0,
         "next_step": "profile",
+        "completed_steps": 0,
+        "total_steps": 6,
+        "percentage": 0,
+        "is_complete": False,
         "steps": [
-            {"key": "profile", "completed": False},
-            {"key": "income", "completed": False},
-            {"key": "budget", "completed": False},
-            {"key": "preferences", "completed": False},
-            {"key": "expenses", "completed": False},
-            {"key": "instalments", "completed": False},
+            {"key": "profile", "label": "Complete profile", "completed": False},
+            {"key": "income", "label": "Incomes", "completed": False},
+            {"key": "budget", "label": "Budgeting", "completed": False},
+            {
+                "key": "preferences",
+                "label": "Shopping preferences",
+                "completed": False,
+            },
+            {"key": "expenses", "label": "Fixed expenses", "completed": False},
+            {"key": "instalments", "label": "Instalments", "completed": False},
         ],
     }
 
@@ -68,12 +85,15 @@ def test_data_backed_steps_cannot_be_confirmed_when_incomplete(client, db, step)
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "ONBOARDING_STEP_INCOMPLETE"
-    assert db.scalar(
-        select(OnboardingProgress.id).where(
-            OnboardingProgress.user_id == user.id,
-            OnboardingProgress.step_key == step,
+    assert (
+        db.scalar(
+            select(OnboardingProgress.id).where(
+                OnboardingProgress.user_id == user.id,
+                OnboardingProgress.step_key == step,
+            )
         )
-    ) is None
+        is None
+    )
 
 
 def test_zero_income_is_not_valid_completion_evidence(client, db):
@@ -100,9 +120,7 @@ def test_valid_data_steps_confirm_and_progress_is_persisted(client, db):
                 payday_amount=Decimal("2500.000"),
                 payday_day=1,
             ),
-            FixedExpense(
-                user_id=user.id, label="Rent", amount=Decimal("700.000")
-            ),
+            FixedExpense(user_id=user.id, label="Rent", amount=Decimal("700.000")),
             Instalment(
                 user_id=user.id,
                 label="Car loan",
@@ -117,7 +135,14 @@ def test_valid_data_steps_confirm_and_progress_is_persisted(client, db):
     db.flush()
 
     response = None
-    for step in ("profile", "income", "budget", "preferences", "expenses", "instalments"):
+    for step in (
+        "profile",
+        "income",
+        "budget",
+        "preferences",
+        "expenses",
+        "instalments",
+    ):
         response = _confirm(client, headers, step)
         assert response.status_code == 200, response.text
 
@@ -175,7 +200,9 @@ def test_adding_expense_invalidates_explicit_absence(client, db):
     response = client.get(PROGRESS_URL, headers=headers)
 
     assert response.status_code == 200
-    expenses = next(item for item in response.json()["steps"] if item["key"] == "expenses")
+    expenses = next(
+        item for item in response.json()["steps"] if item["key"] == "expenses"
+    )
     assert expenses["completed"] is False
     row = db.scalar(
         select(OnboardingProgress).where(
@@ -187,7 +214,9 @@ def test_adding_expense_invalidates_explicit_absence(client, db):
 
 
 def test_source_data_change_invalidates_confirmation_and_setup_flag(client, db):
-    user, headers = _user(db, "onboarding-invalidated@example.com", profile_complete=True)
+    user, headers = _user(
+        db, "onboarding-invalidated@example.com", profile_complete=True
+    )
     confirmed = _confirm(client, headers, "profile")
     assert confirmed.status_code == 200
     assert confirmed.json()["steps"][0]["completed"] is True
@@ -264,7 +293,11 @@ def test_confirmation_survives_a_new_database_session():
         with TestClient(app) as reconnected_client:
             progress = reconnected_client.get(PROGRESS_URL, headers=headers)
             assert progress.status_code == 200
-            assert progress.json()["steps"][0] == {"key": "profile", "completed": True}
+            assert progress.json()["steps"][0] == {
+                "key": "profile",
+                "label": "Complete profile",
+                "completed": True,
+            }
     finally:
         if previous_override is None:
             app.dependency_overrides.pop(get_db, None)
@@ -278,7 +311,9 @@ def test_confirmation_survives_a_new_database_session():
 
 
 def test_progress_is_isolated_between_users(client, db):
-    first, first_headers = _user(db, "onboarding-first@example.com", profile_complete=True)
+    first, first_headers = _user(
+        db, "onboarding-first@example.com", profile_complete=True
+    )
     _, second_headers = _user(db, "onboarding-second@example.com")
     assert _confirm(client, first_headers, "profile").status_code == 200
 
@@ -287,11 +322,14 @@ def test_progress_is_isolated_between_users(client, db):
 
     assert first_progress["steps"][0]["completed"] is True
     assert second_progress["steps"][0]["completed"] is False
-    assert db.scalar(
-        select(OnboardingProgress.user_id).where(
-            OnboardingProgress.step_key == "profile"
+    assert (
+        db.scalar(
+            select(OnboardingProgress.user_id).where(
+                OnboardingProgress.step_key == "profile"
+            )
         )
-    ) == first.id
+        == first.id
+    )
 
 
 @pytest.mark.parametrize("method", ["get", "post"])
@@ -303,3 +341,154 @@ def test_progress_requires_authentication(client, method):
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "NOT_AUTHENTICATED"
+
+
+def test_save_profile(client):
+    registration = _register(client, "profile@example.com")
+    assert registration.status_code == 201, registration.text
+
+    headers = _bearer(registration.json()["access_token"])
+
+    response = client.put(
+        "/api/v1/profile",
+        headers=headers,
+        json={
+            "full_name": "Ali",
+            "city": "Tunis",
+            "phone": "22123456",
+            "status": "student",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+    progress = client.get(
+        "/api/v1/onboarding/progress",
+        headers=headers,
+    )
+
+    assert progress.status_code == 200
+    assert progress.json()["steps"][0]["completed"] is False
+    assert _confirm(client, headers, "profile").status_code == 200
+
+
+def test_profile_setup_endpoint_invalidates_profile_confirmation(client, db):
+    user, headers = _user(
+        db, "profile-edit-invalidates@example.com", profile_complete=True
+    )
+    assert _confirm(client, headers, "profile").status_code == 200
+
+    response = client.put(
+        "/api/v1/profile",
+        headers=headers,
+        json={"full_name": "Updated User", "city": "Sfax", "status": "student"},
+    )
+
+    assert response.status_code == 200
+    progress = client.get(PROGRESS_URL, headers=headers).json()
+    assert progress["steps"][0]["completed"] is False
+    row = db.scalar(
+        select(OnboardingProgress).where(
+            OnboardingProgress.user_id == user.id,
+            OnboardingProgress.step_key == "profile",
+        )
+    )
+    assert row.is_confirmed is False
+
+
+def test_save_finances(client):
+    registration = _register(client, "finances@example.com")
+    assert registration.status_code == 201, registration.text
+
+    headers = _bearer(registration.json()["access_token"])
+
+    response = client.put(
+        "/api/v1/finances",
+        headers=headers,
+        json={
+            "incomes": [{"label": "Salary", "amount": 1500}],
+            "expenses": [{"label": "Rent", "amount": 400}],
+            "instalments": [],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+    progress = client.get(
+        "/api/v1/onboarding/progress",
+        headers=headers,
+    )
+
+    assert progress.status_code == 200
+    assert progress.json()["steps"][1]["completed"] is False
+    assert _confirm(client, headers, "income").status_code == 200
+    progress = client.get("/api/v1/onboarding/progress", headers=headers)
+    assert progress.json()["steps"][1]["completed"] is True
+
+
+def test_save_budget(client):
+    registration = _register(client, "budget@example.com")
+    assert registration.status_code == 201, registration.text
+
+    headers = _bearer(registration.json()["access_token"])
+
+    response = client.put(
+        "/api/v1/budget",
+        headers=headers,
+        json={
+            "starting_balance": 1000,
+            "payday_amount": 1500,
+            "payday_day": 1,
+            "savings": 200,
+            "monthly_purchase_limit": 500,
+            "max_instalment": 300,
+            "payment_methods": ["cash", "card"],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+    progress = client.get(
+        "/api/v1/onboarding/progress",
+        headers=headers,
+    )
+
+    assert progress.status_code == 200
+    assert progress.json()["steps"][2]["completed"] is False
+    assert _confirm(client, headers, "budget").status_code == 200
+    progress = client.get("/api/v1/onboarding/progress", headers=headers)
+    assert progress.json()["steps"][2]["completed"] is True
+
+
+def test_setup_endpoints_require_authentication(client):
+    profile = client.put(
+        "/api/v1/profile",
+        json={
+            "full_name": "Ali",
+            "city": "Tunis",
+            "phone": None,
+            "status": "student",
+        },
+    )
+
+    finances = client.put(
+        "/api/v1/finances",
+        json={"incomes": [{"label": "Salary", "amount": 1500}]},
+    )
+
+    budget = client.put(
+        "/api/v1/budget",
+        json={
+            "starting_balance": 1000,
+            "payday_amount": 1500,
+            "payday_day": 1,
+            "savings": 200,
+            "monthly_purchase_limit": 500,
+            "max_instalment": 300,
+            "payment_methods": [],
+        },
+    )
+
+    assert profile.status_code == 401
+    assert finances.status_code == 401
+    assert budget.status_code == 401
