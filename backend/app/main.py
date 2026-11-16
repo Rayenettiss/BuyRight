@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.routers import auth, health, oauth, financial
+from app.routers import auth, financial, health, oauth
 
 # uvicorn only configures its own loggers: without this, our INFO logs (such as
 # the development reset link) would be dropped. Scoped to "app" so libraries stay quiet.
