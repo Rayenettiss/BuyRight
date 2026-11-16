@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource/ibm-plex-sans/latin-400.css";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
     "BuyRight is a financially-aware product discovery app. See at a glance whether a product fits your budget, is a stretch or is over budget.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"

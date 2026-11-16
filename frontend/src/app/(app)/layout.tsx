@@ -1,5 +1,5 @@
 import { AuthGuard } from "@/components/app/AuthGuard";
-
-export default function AppLayout({ children }: LayoutProps<"/">) {
+import type { ReactNode } from "react";
+export default function AppLayout({ children }: { children: ReactNode }) {
   return <AuthGuard>{children}</AuthGuard>;
 }
