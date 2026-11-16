@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.routers import auth, health, oauth
+from app.routers import auth, catalog, health, oauth, onboarding, preferences
 
 # uvicorn only configures its own loggers: without this, our INFO logs (such as
 # the development reset link) would be dropped. Scoped to "app" so libraries stay quiet.
@@ -37,6 +37,9 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(oauth.router)
+app.include_router(catalog.router)
+app.include_router(preferences.router)
+app.include_router(onboarding.router)
 
 
 def _error_body(code: str, message: str, field: str | None = None) -> dict:

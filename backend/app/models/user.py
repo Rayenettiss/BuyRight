@@ -15,6 +15,7 @@ if TYPE_CHECKING:
         FixedExpense,
         Income,
         Instalment,
+        OnboardingProgress,
         PastPurchase,
         WantedProduct,
     )
@@ -67,3 +68,6 @@ class User(TimestampMixin, Base):
         back_populates="user", cascade="all, delete-orphan"
     )
     categories: Mapped[list[Category]] = relationship(secondary="user_categories")
+    onboarding_progress: Mapped[list[OnboardingProgress]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )

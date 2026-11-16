@@ -1,3 +1,5 @@
+from app.models.catalog import Product, ProductOffer, Shop
+from app.models.onboarding import OnboardingProgress
 from app.models.profile import (
     Budget,
     Category,
@@ -16,7 +18,11 @@ __all__ = [
     "FixedExpense",
     "Income",
     "Instalment",
+    "OnboardingProgress",
     "PastPurchase",
+    "Product",
+    "ProductOffer",
+    "Shop",
     "User",
     "WantedProduct",
     "user_categories",
