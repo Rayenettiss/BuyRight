@@ -1,0 +1,118 @@
+"""Pydantic schemas for the financial-profile endpoints (M4-03).
+
+PUT  /me/financial-profile  → FinancialProfileIn
+GET  /me/financial-summary  → FinancialSummaryOut
+
+Business rules implemented:
+  Rule 1  — monthly_remainder = incomes + other_incomes − fixed_expenses − instalments
+  Rule 2  — available = wallet_balance − savings − instalments_due_before_next_payday
+  Rule 6  — if available < 0 → warning flag
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+from pydantic import BaseModel, Field
+
+# ── Nested sub-schemas ────────────────────────────────────────────────
+
+class IncomeIn(BaseModel):
+    label: str = Field(..., max_length=100, examples=["Salary"])
+    amount: Decimal = Field(..., ge=0, examples=[1800])
+    is_variable: bool = False
+    monthly_history: list[Decimal] = Field(default_factory=list)
+
+
+class FixedExpenseIn(BaseModel):
+    label: str = Field(..., max_length=100, examples=["Rent"])
+    amount: Decimal = Field(..., ge=0, examples=[450])
+
+
+class InstalmentIn(BaseModel):
+    label: str = Field(..., max_length=100, examples=["Phone plan"])
+    monthly_amount: Decimal = Field(..., ge=0, examples=[150])
+    debit_day: int = Field(..., ge=1, le=31, examples=[5])
+    months_count: int = Field(..., ge=1, examples=[12])
+    start_date: date = Field(..., examples=["2026-09-05"])
+
+
+class BudgetIn(BaseModel):
+    starting_balance: Decimal = Field(Decimal("0"), examples=[500])
+    payday_amount: Decimal | None = Field(None, ge=0, examples=[1800])
+    payday_day: int | None = Field(None, ge=1, le=31, examples=[25])
+    savings: Decimal = Field(Decimal("0"), ge=0, examples=[200])
+    monthly_purchase_limit: Decimal | None = Field(None, ge=0, examples=[600])
+    max_instalment: Decimal | None = Field(None, ge=0, examples=[280])
+    payment_methods: list[str] = Field(default_factory=list, examples=[["cash", "card"]])
+
+
+# ── Top-level request body ────────────────────────────────────────────
+
+class FinancialProfileIn(BaseModel):
+    """Full financial profile payload for PUT /me/financial-profile.
+
+    Every section is optional so the user can complete the profile
+    incrementally (feature 7 — skip for now).
+    """
+
+    incomes: list[IncomeIn] | None = None
+    fixed_expenses: list[FixedExpenseIn] | None = None
+    instalments: list[InstalmentIn] | None = None
+    budget: BudgetIn | None = None
+
+
+# ── Response schemas ──────────────────────────────────────────────────
+
+class IncomeOut(IncomeIn):
+    id: int
+
+
+class FixedExpenseOut(FixedExpenseIn):
+    id: int
+
+
+class InstalmentOut(InstalmentIn):
+    id: int
+    months_remaining: int
+
+
+class BudgetOut(BudgetIn):
+    id: int
+
+
+class FinancialProfileOut(BaseModel):
+    """Returned after a successful PUT."""
+
+    incomes: list[IncomeOut]
+    fixed_expenses: list[FixedExpenseOut]
+    instalments: list[InstalmentOut]
+    budget: BudgetOut | None
+
+
+class FinancialSummaryOut(BaseModel):
+    """GET /me/financial-summary — the numbers the user sees at a glance.
+
+    Rules:
+      1  monthly_remainder = total_incomes − total_fixed_expenses − total_instalments
+      2  available = wallet_balance − savings − instalments_before_next_payday
+      6  negative_available_warning is True when available < 0
+    """
+
+    total_incomes: Decimal
+    total_fixed_expenses: Decimal
+    total_instalments: Decimal
+    monthly_remainder: Decimal          # rule 1
+
+    wallet_balance: Decimal
+    savings: Decimal
+    instalments_before_next_payday: Decimal
+    available: Decimal                  # rule 2
+
+    monthly_purchase_limit: Decimal | None
+    monthly_purchase_used: Decimal      # placeholder — filled by the wallet later
+    monthly_purchase_remaining: Decimal | None
+
+    negative_available_warning: bool    # rule 6
+    payday_exceeds_remainder: bool      # rule 7
