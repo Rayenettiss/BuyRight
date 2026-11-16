@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
-from app.models.profile import Income
+from app.models.profile import Budget, FixedExpense, Income, Instalment
 from app.models.user import User
 from app.schemas.financial import (
     BudgetOut,
@@ -38,7 +38,6 @@ from app.services.financial import (
     total_income,
     total_instalment_payments,
 )
-from app.services.financial_profile import apply_financial_profile
 
 router = APIRouter(prefix="/api/v1/me", tags=["financial-profile"])
 
@@ -46,7 +45,6 @@ ZERO = Decimal("0")
 
 
 # ── PUT /me/financial-profile ─────────────────────────────────────────
-
 
 @router.put("/financial-profile", response_model=FinancialProfileOut)
 def upsert_financial_profile(
@@ -61,12 +59,46 @@ def upsert_financial_profile(
     unchanged — this lets the onboarding wizard save one step at a time.
     """
     today = date.today()
-    apply_financial_profile(db, user, body)
+
+    # ── Incomes ───────────────────────────────────────────────────────
+    if body.incomes is not None:
+        # delete-and-recreate: simple, correct, and the list is small
+        db.query(Income).filter(Income.user_id == user.id).delete()
+        for item in body.incomes:
+            db.add(Income(user_id=user.id, **item.model_dump()))
+
+    # ── Fixed expenses ────────────────────────────────────────────────
+    if body.fixed_expenses is not None:
+        db.query(FixedExpense).filter(FixedExpense.user_id == user.id).delete()
+        for item in body.fixed_expenses:
+            db.add(FixedExpense(user_id=user.id, **item.model_dump()))
+
+    # ── Instalments ───────────────────────────────────────────────────
+    if body.instalments is not None:
+        db.query(Instalment).filter(Instalment.user_id == user.id).delete()
+        for item in body.instalments:
+            db.add(Instalment(user_id=user.id, **item.model_dump()))
+
+    # ── Budget (one per user → upsert) ───────────────────────────────
+    if body.budget is not None:
+        budget = db.query(Budget).filter(Budget.user_id == user.id).first()
+        data = body.budget.model_dump()
+        if budget is None:
+            budget = Budget(user_id=user.id, **data)
+            db.add(budget)
+        else:
+            for key, val in data.items():
+                setattr(budget, key, val)
+
+    db.commit()
+
+    # Refresh so relationships are up-to-date
+    db.refresh(user)
+
     return _profile_response(user, today)
 
 
 # ── GET /me/financial-summary ─────────────────────────────────────────
-
 
 @router.get("/financial-summary", response_model=FinancialSummaryOut)
 def get_financial_summary(
@@ -83,9 +115,7 @@ def get_financial_summary(
         IncomeData(
             amount=i.amount,
             is_variable=i.is_variable,
-            monthly_history=[Decimal(str(v)) for v in i.monthly_history]
-            if i.monthly_history
-            else [],
+            monthly_history=[Decimal(str(v)) for v in i.monthly_history] if i.monthly_history else [],
         )
         for i in user.incomes
     ]
@@ -116,9 +146,7 @@ def get_financial_summary(
     avail = available_to_spend(budget_data, instalment_data, today)
 
     # Recompute the component so the response is transparent
-    inst_before_payday = instalments_before_next_payday(
-        instalment_data, today, budget_data.payday_day
-    )
+    inst_before_payday = instalments_before_next_payday(instalment_data, today, budget_data.payday_day)
 
     limit = budget_data.monthly_purchase_limit
     used = ZERO  # will be filled when wallet transactions land
@@ -144,7 +172,6 @@ def get_financial_summary(
 
 
 # ── Helpers ───────────────────────────────────────────────────────────
-
 
 def _profile_response(user: User, today: date) -> FinancialProfileOut:
     return FinancialProfileOut(
@@ -187,7 +214,5 @@ def _income_dict(i: Income) -> dict:
         "label": i.label,
         "amount": i.amount,
         "is_variable": i.is_variable,
-        "monthly_history": [Decimal(str(v)) for v in i.monthly_history]
-        if i.monthly_history
-        else [],
+        "monthly_history": [Decimal(str(v)) for v in i.monthly_history] if i.monthly_history else [],
     }

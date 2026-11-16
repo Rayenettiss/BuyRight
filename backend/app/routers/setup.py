@@ -1,28 +1,27 @@
+
 from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator, model_validator
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
 from app.models.enums import UserStatus
+from app.models.profile import Budget, FixedExpense, Income, Instalment
 from app.models.user import User
-from app.schemas.financial import BudgetIn as FinancialBudgetIn
-from app.schemas.financial import FinancialProfileIn
-from app.services.financial_profile import apply_financial_profile, save_profile_fields
 
 router = APIRouter(tags=["setup"])
 
 
 # ---------- Profile ----------
 
-
 class ProfileIn(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
-    city: str = Field(min_length=1, max_length=80)
-    phone: str | None = Field(default=None, max_length=20)
+    city: str = Field(min_length=1, max_length=120)
+    phone: str | None = Field(default=None, max_length=30)
     status: UserStatus
 
     @field_validator("full_name", "city")
@@ -40,21 +39,16 @@ def save_profile(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    save_profile_fields(
-        db,
-        user,
-        {
-            "full_name": body.full_name,
-            "city": body.city,
-            "phone": body.phone,
-            "status": body.status,
-        },
-    )
+    user.full_name = body.full_name
+    user.city = body.city
+    user.phone = body.phone
+    user.status = body.status
+
+    db.commit()
     return {"ok": True}
 
 
 # ---------- Incomes / expenses / instalments ----------
-
 
 class LineIn(BaseModel):
     label: str = Field(min_length=1, max_length=100)
@@ -97,20 +91,39 @@ def save_finances(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    apply_financial_profile(
-        db,
-        user,
-        FinancialProfileIn(
-            incomes=[item.model_dump() for item in body.incomes],
-            fixed_expenses=[item.model_dump() for item in body.expenses],
-            instalments=[item.model_dump() for item in body.instalments],
-        ),
-    )
+    # Delete the previous records belonging to this user.
+    db.execute(delete(Income).where(Income.user_id == user.id))
+    db.execute(delete(FixedExpense).where(FixedExpense.user_id == user.id))
+    db.execute(delete(Instalment).where(Instalment.user_id == user.id))
+
+    # Insert the new records.
+    db.add_all([
+        Income(user_id=user.id, label=item.label, amount=item.amount)
+        for item in body.incomes
+    ])
+
+    db.add_all([
+        FixedExpense(user_id=user.id, label=item.label, amount=item.amount)
+        for item in body.expenses
+    ])
+
+    db.add_all([
+        Instalment(
+            user_id=user.id,
+            label=item.label,
+            monthly_amount=item.monthly_amount,
+            debit_day=item.debit_day,
+            months_count=item.months_count,
+            start_date=item.start_date,
+        )
+        for item in body.instalments
+    ])
+
+    db.commit()
     return {"ok": True}
 
 
 # ---------- Budget ----------
-
 
 class BudgetIn(BaseModel):
     starting_balance: Decimal = Field(ge=0)
@@ -134,9 +147,14 @@ def save_budget(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    apply_financial_profile(
-        db,
-        user,
-        FinancialProfileIn(budget=FinancialBudgetIn(**body.model_dump())),
-    )
+    budget = user.budget
+
+    if budget is None:
+        budget = Budget(user_id=user.id)
+        db.add(budget)
+
+    for field, value in body.model_dump().items():
+        setattr(budget, field, value)
+
+    db.commit()
     return {"ok": True}
