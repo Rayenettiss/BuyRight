@@ -91,7 +91,7 @@ export function ScanScreen() {
     } finally {
       setIsStarting(false);
     }
-  }, [pollJob, router]);
+  }, [pollJob]);
 
   // Initial resume from storage or recent jobs (Progress survives leaving the page)
   useEffect(() => {
