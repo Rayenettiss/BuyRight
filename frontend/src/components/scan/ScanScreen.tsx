@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { clearTokens } from "@/lib/auth/storage";
 import {
   createFirstScrape,
   getJob,
@@ -62,7 +63,7 @@ export function ScanScreen() {
       localStorage.setItem(STORAGE_ACTIVE_JOB, String(created.id));
       await pollJob(created.id);
     } catch (err: unknown) {
-      const apiErr = err as { code?: string; message?: string };
+      const apiErr = err as { code?: string; message?: string; status?: number };
       if (apiErr?.code === "JOB_ALREADY_RUNNING") {
         const jobs = await listJobs();
         const active = jobs.find((j) => j.status === "running" || j.status === "pending");
@@ -70,13 +71,20 @@ export function ScanScreen() {
           localStorage.setItem(STORAGE_ACTIVE_JOB, String(active.id));
           setJob(active);
         }
+      } else if (
+        apiErr?.code === "INVALID_TOKEN" ||
+        apiErr?.message?.toLowerCase().includes("token") ||
+        apiErr?.status === 401
+      ) {
+        clearTokens();
+        router.replace("/login");
       } else {
         setErrorNotice(apiErr?.message || "Failed to start shop scan.");
       }
     } finally {
       setIsStarting(false);
     }
-  }, [pollJob]);
+  }, [pollJob, router]);
 
   // Initial resume from storage or recent jobs (Progress survives leaving the page)
   useEffect(() => {
@@ -136,7 +144,7 @@ export function ScanScreen() {
     };
   }, []);
 
-  // --- LIVE FAKE TEST SIMULATION (Starts Mytek -> then Tunisianet -> Wiki) ---
+  // --- LIVE FAKE TEST SIMULATION ---
   const runFakeScanSimulation = useCallback(async () => {
     setIsSimulating(true);
     setErrorNotice(null);
@@ -146,12 +154,31 @@ export function ScanScreen() {
       simulateJob(job.id).catch(() => {});
     }
 
-    const initialTasks: ShopTask[] = [
-      { id: 1, shop_id: 1, shop_name: "Mytek", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-      { id: 2, shop_id: 2, shop_name: "Tunisianet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-      { id: 3, shop_id: 3, shop_name: "Wiki", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-    ];
-    const productCounts = [214, 96, 150];
+    const activeSelectedShops = availableShops.filter((s) =>
+      selectedShopIds.length > 0 ? selectedShopIds.includes(s.id) : true
+    );
+    const initialTasks: ShopTask[] =
+      activeSelectedShops.length > 0
+        ? activeSelectedShops.map((s) => ({
+            id: s.id,
+            shop_id: s.id,
+            shop_name: s.name,
+            status: "pending" as const,
+            products_found: 0,
+            error_message: null,
+            started_at: null,
+            finished_at: null,
+          }))
+        : [
+            { id: 1, shop_id: 1, shop_name: "Mytek", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+            { id: 2, shop_id: 2, shop_name: "Tunisianet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+            { id: 3, shop_id: 3, shop_name: "Wiki", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+            { id: 53, shop_id: 53, shop_name: "SpaceNet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+            { id: 54, shop_id: 54, shop_name: "Electro Tounes", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+          ];
+
+    const sampleCounts = [214, 96, 150, 180, 115, 230];
+    const productCounts = initialTasks.map((_, idx) => sampleCounts[idx % sampleCounts.length]);
 
     // Reset to initial 0% state exactly like the design mockup
     setJob({
@@ -215,17 +242,36 @@ export function ScanScreen() {
     }
 
     setIsSimulating(false);
-  }, [job]);
+  }, [job, availableShops, selectedShopIds]);
 
   // Calculations for UI
   const tasks: ShopTask[] = job?.shop_tasks || [];
-  const defaultFallbackTasks: ShopTask[] = [
-    { id: 1, shop_id: 1, shop_name: "Mytek", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-    { id: 2, shop_id: 2, shop_name: "Tunisianet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-    { id: 3, shop_id: 3, shop_name: "Wiki", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-  ];
+  const fallbackTasks: ShopTask[] = useMemo(() => {
+    const activeSelectedShops = availableShops.filter((s) =>
+      selectedShopIds.length > 0 ? selectedShopIds.includes(s.id) : true
+    );
+    if (activeSelectedShops.length > 0) {
+      return activeSelectedShops.map((s) => ({
+        id: s.id,
+        shop_id: s.id,
+        shop_name: s.name,
+        status: "pending" as const,
+        products_found: 0,
+        error_message: null,
+        started_at: null,
+        finished_at: null,
+      }));
+    }
+    return [
+      { id: 1, shop_id: 1, shop_name: "Mytek", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+      { id: 2, shop_id: 2, shop_name: "Tunisianet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+      { id: 3, shop_id: 3, shop_name: "Wiki", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+      { id: 53, shop_id: 53, shop_name: "SpaceNet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+      { id: 54, shop_id: 54, shop_name: "Electro Tounes", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+    ];
+  }, [availableShops, selectedShopIds]);
 
-  const displayTasks = tasks.length > 0 ? tasks : defaultFallbackTasks;
+  const displayTasks = tasks.length > 0 ? tasks : fallbackTasks;
   const totalTasks = displayTasks.length;
   const completedTasks = displayTasks.filter((t) => t.status === "completed").length;
   const failedTasks = displayTasks.filter((t) => t.status === "failed").length;

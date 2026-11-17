@@ -1,5 +1,6 @@
 import { API_URL } from "./config";
-import { getTokens } from "../auth/storage";
+import { clearTokens, getTokens } from "../auth/storage";
+import { refreshSession } from "../auth/refresh";
 import { networkError, toApiError } from "./errors";
 import type { FinancialSummary, ScrapeJob, ScrapeJobCreated, UserProfile } from "@/types/jobs";
 
@@ -14,18 +15,32 @@ function authHeaders(): HeadersInit {
   return headers;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, isRetry = false): Promise<T> {
+  const customHeaders = { ...(options.headers || {}) } as Record<string, string>;
+  delete customHeaders["Authorization"];
+  delete customHeaders["authorization"];
+
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...options,
       headers: {
         ...authHeaders(),
-        ...(options.headers || {}),
+        ...customHeaders,
       },
     });
   } catch {
     throw networkError();
+  }
+
+  if (response.status === 401 && !isRetry) {
+    const outcome = await refreshSession();
+    if (outcome === "refreshed") {
+      return request<T>(path, options, true);
+    }
+    if (outcome === "rejected") {
+      clearTokens();
+    }
   }
 
   if (response.ok) {
