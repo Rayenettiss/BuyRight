@@ -35,11 +35,14 @@ export function nextPayday(day: number, today = new Date()): Date {
   return clamp(today.getFullYear(), today.getMonth() + 1);
 }
 
-/** Months still to pay on an instalment that started on `startDate` (YYYY-MM-DD). */
-export function monthsLeft(monthsCount: number, startDate: string, today = new Date()): number | null {
-  if (!startDate || !Number.isFinite(monthsCount) || monthsCount <= 0) return null;
-  const [year, month] = startDate.split("-").map(Number);
-  if (!year || !month) return null;
-  const elapsed = (today.getFullYear() - year) * 12 + (today.getMonth() + 1 - month);
-  return Math.max(monthsCount - Math.max(elapsed, 0), 0);
+/**
+ * Month of the last payment of an instalment ("May 2027"), counting this
+ * month's payment if its day has not come yet (same rule as the server).
+ */
+export function lastPaymentMonth(debitDay: number, paymentsLeft: number, today = new Date()): string {
+  const daysThisMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const takenThisMonth = Math.min(debitDay, daysThisMonth) < today.getDate();
+  const offset = paymentsLeft - 1 + (takenThisMonth ? 1 : 0);
+  const last = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+  return last.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 }
