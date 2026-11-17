@@ -1,176 +1,148 @@
 "use client";
 
-import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuth } from "@/lib/auth/useAuth";
-import type { UserProfile } from "@/types/jobs";
+import { useState, type ComponentType, type SVGProps } from "react";
 
-interface AppSidebarProps {
-  userProfile?: UserProfile | null;
+import {
+  GridIcon,
+  HeartIcon,
+  LogOutIcon,
+  SearchIcon,
+  SettingsIcon,
+  WalletIcon,
+  XIcon,
+} from "@/components/ui/icons";
+import { STATUSES } from "@/lib/onboarding/schemas";
+import { useAuth } from "@/lib/auth/useAuth";
+import type { components } from "@/types/api";
+
+type Profile = components["schemas"]["ProfileOut"];
+
+const NAV: { label: string; href: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
+  { label: "Discover", href: "/", Icon: GridIcon },
+  { label: "Search", href: "/search", Icon: SearchIcon },
+  { label: "Wishlist", href: "/wishlist", Icon: HeartIcon },
+  { label: "Wallet", href: "/wallet", Icon: WalletIcon },
+  { label: "Settings", href: "/settings", Icon: SettingsIcon },
+];
+
+function isActive(pathname: string, href: string): boolean {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AppSidebar({ userProfile }: AppSidebarProps) {
-  const pathname = usePathname();
-  const { logout } = useAuth();
-
-  const navItems = [
-    {
-      name: "Discover",
-      href: "/",
-      icon: (
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.8}
-            d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"
-          />
-        </svg>
-      ),
-    },
-    {
-      name: "Search",
-      href: "/search",
-      icon: (
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.8}
-            d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"
-          />
-        </svg>
-      ),
-    },
-    {
-      name: "Wishlist",
-      href: "/wishlist",
-      icon: (
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.8}
-            d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-          />
-        </svg>
-      ),
-    },
-    {
-      name: "Wallet",
-      href: "/wallet",
-      icon: (
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.8}
-            d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-          />
-        </svg>
-      ),
-    },
-    {
-      name: "Settings",
-      href: "/settings",
-      icon: (
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.8}
-            d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
-          />
-        </svg>
-      ),
-    },
-  ];
-
-  const fullName = userProfile?.full_name || "Mohamed Rayen";
-  const statusLabel = userProfile?.status
-    ? userProfile.status.charAt(0).toUpperCase() + userProfile.status.slice(1)
-    : "Student";
-  const initials = fullName
-    .split(" ")
-    .map((p) => p[0])
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
     .join("")
     .slice(0, 2)
     .toUpperCase();
+}
+
+interface AppSidebarProps {
+  profile: Profile | null;
+  /** Drawer state below the md breakpoint; always visible from md up. */
+  open: boolean;
+  onClose: () => void;
+}
+
+export function AppSidebar({ profile, open, onClose }: AppSidebarProps) {
+  const pathname = usePathname();
+  const { logout } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const name = profile?.full_name?.trim() || "";
+  const status = STATUSES.find((item) => item.value === profile?.status)?.label ?? "";
+
+  async function handleLogout() {
+    setSigningOut(true);
+    await logout();
+  }
 
   return (
-    <aside className="w-56 h-screen border-r border-slate-200 bg-white flex flex-col justify-between shrink-0 select-none">
-      <div>
-        {/* Brand */}
-        <div className="h-16 px-6 flex items-center gap-2.5 border-b border-slate-100">
-          <div className="w-6 h-6 rounded-md bg-[#0b1849] flex items-center justify-center text-white shrink-0">
-            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-          <span className="font-display font-bold text-slate-900 tracking-tight text-base">BuyRight</span>
-        </div>
+    <>
+      {/* Backdrop of the mobile drawer */}
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={`fixed inset-0 z-30 bg-ink/40 md:hidden ${open ? "block" : "hidden"}`}
+      />
 
-        {/* Menu Section */}
-        <div className="px-4 py-6">
-          <div className="px-3 text-[11px] font-semibold tracking-wider uppercase text-slate-400 mb-3">
-            Menu
-          </div>
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const isActive = pathname === item.href || (item.href === "/" && pathname === "/");
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={`group relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all ${
-                    isActive
-                      ? "bg-blue-50/80 text-blue-800 font-semibold shadow-xs"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
-                >
-                  {isActive && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-blue-700 rounded-r-md" />
-                  )}
-                  <span className={`${isActive ? "text-blue-700" : "text-slate-400 group-hover:text-slate-600"}`}>
-                    {item.icon}
-                  </span>
-                  <span>{item.name}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-      </div>
-
-      {/* Bottom Profile Pill & Logout */}
-      <div className="p-4 border-t border-slate-100">
-        <div className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition-colors">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-[#0b1849] text-white flex items-center justify-center text-xs font-bold shrink-0">
-              {initials}
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="text-xs font-semibold text-slate-900 truncate">{fullName}</span>
-              <span className="text-[10px] text-slate-500 capitalize truncate">{statusLabel}</span>
-            </div>
-          </div>
+      <aside
+        aria-label="Main menu"
+        className={`fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-line bg-surface transition-transform md:static md:translate-x-0 ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex h-19 items-center justify-between px-5">
+          <Link href="/" className="flex items-center gap-2.5" aria-label="BuyRight, go to Discover">
+            <Image src="/images/logo.png" alt="" width={40} height={40} className="size-10" priority />
+            <span className="font-display text-heading-3 text-ink">BuyRight</span>
+          </Link>
           <button
-            onClick={() => logout()}
-            title="Sign out"
-            className="text-slate-400 hover:text-red-600 p-1 rounded transition-colors"
+            type="button"
+            onClick={onClose}
+            aria-label="Close menu"
+            className="rounded-md p-1.5 text-muted hover:bg-page md:hidden"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.8}
-                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-              />
-            </svg>
+            <XIcon className="size-5" />
           </button>
         </div>
-      </div>
-    </aside>
+
+        <nav className="flex-1 px-4 pt-6" aria-label="Pages">
+          <p className="px-3 pb-3 text-small font-semibold uppercase tracking-wide text-muted">Menu</p>
+          <ul className="flex flex-col gap-1">
+            {NAV.map(({ label, href, Icon }) => {
+              const active = isActive(pathname, href);
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative flex items-center gap-3 rounded-md px-3 py-2.5 text-body transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
+                      active
+                        ? "bg-selected font-semibold text-primary-hover"
+                        : "text-ink-secondary hover:bg-page hover:text-ink"
+                    }`}
+                  >
+                    {active ? (
+                      <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-0.5 rounded-pill bg-primary-hover" />
+                    ) : null}
+                    <Icon className="size-5 shrink-0" />
+                    {label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <div className="flex items-center gap-3 border-t border-line px-4 py-3">
+          <span
+            aria-hidden="true"
+            className="flex size-10 shrink-0 items-center justify-center rounded-pill bg-primary-hover text-small font-semibold text-on-primary"
+          >
+            {name ? initials(name) : "?"}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-small font-semibold text-ink">{name || "Your profile"}</p>
+            {status ? <p className="truncate text-small text-muted">{status}</p> : null}
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={signingOut}
+            aria-label="Sign out"
+            title="Sign out"
+            className="rounded-md p-2 text-muted transition-colors hover:bg-page hover:text-ink disabled:opacity-60"
+          >
+            <LogOutIcon className="size-5" />
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }
