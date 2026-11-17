@@ -412,6 +412,11 @@ export function ScanScreen() {
                     <div>
                       <p className="text-sm sm:text-base font-bold text-slate-900">{formattedName}</p>
                       <p className="text-xs text-slate-500 mt-0.5">{task.products_found} products found</p>
+                      {task.error_message ? (
+                        <p className="text-xs text-amber-700 mt-0.5" title={task.error_message}>
+                          Live read unavailable, showing the products already saved.
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                   <span className="text-xs sm:text-sm font-semibold text-[#0E7A53]">Done</span>
