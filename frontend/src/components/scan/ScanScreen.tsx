@@ -1,0 +1,568 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  createFirstScrape,
+  getJob,
+  listJobs,
+  listShops,
+  simulateJob,
+  type ShopItem,
+} from "@/lib/api/jobs";
+import type { ScrapeJob, ShopTask } from "@/types/jobs";
+
+const STORAGE_ACTIVE_JOB = "buyright.active_scan_job_id";
+
+// Formatter to guarantee shop names display as "Shop 1", "Shop 2", ... not "Shop one"
+function formatShopName(name: string, index: number): string {
+  if (!name) return `Shop ${index + 1}`;
+  const words: Record<string, string> = {
+    one: "1",
+    two: "2",
+    three: "3",
+    four: "4",
+    five: "5",
+    six: "6",
+  };
+  const trimmed = name.trim();
+  const lower = trimmed.toLowerCase();
+
+  for (const [w, n] of Object.entries(words)) {
+    if (lower === `shop ${w}` || lower === `shop_${w}` || lower === `shop-${w}`) {
+      return `Shop ${n}`;
+    }
+  }
+
+  // If the user's shops are named Shop one/two/etc or generic
+  if (lower.startsWith("shop ") && !/\d/.test(lower)) {
+    return `Shop ${index + 1}`;
+  }
+
+  return trimmed;
+}
+
+export function ScanScreen() {
+  const router = useRouter();
+  const [job, setJob] = useState<ScrapeJob | null>(null);
+  const [availableShops, setAvailableShops] = useState<ShopItem[]>([]);
+  const [selectedShopIds, setSelectedShopIds] = useState<number[]>([]);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
+
+  const simulationTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Load available shops for editing
+  useEffect(() => {
+    listShops().then((shops) => {
+      setAvailableShops(shops);
+      setSelectedShopIds(shops.filter((s) => s.is_active).map((s) => s.id));
+    });
+  }, []);
+
+  // Poll current job from backend
+  const pollJob = useCallback(async (jobId: number) => {
+    try {
+      const updated = await getJob(jobId);
+      setJob(updated);
+      if (updated.status === "completed" || updated.status === "partial" || updated.status === "failed") {
+        return false;
+      }
+      return true;
+    } catch (err: unknown) {
+      console.error("Error polling scan job:", err);
+      return false;
+    }
+  }, []);
+
+  // Trigger or resume scan
+  const startOrResumeScan = useCallback(async (customShopIds?: number[]) => {
+    setIsStarting(true);
+    setErrorNotice(null);
+    try {
+      const created = await createFirstScrape(customShopIds);
+      localStorage.setItem(STORAGE_ACTIVE_JOB, String(created.id));
+      await pollJob(created.id);
+    } catch (err: unknown) {
+      const apiErr = err as { code?: string; message?: string };
+      if (apiErr?.code === "JOB_ALREADY_RUNNING") {
+        const jobs = await listJobs();
+        const active = jobs.find((j) => j.status === "running" || j.status === "pending");
+        if (active) {
+          localStorage.setItem(STORAGE_ACTIVE_JOB, String(active.id));
+          setJob(active);
+        }
+      } else {
+        setErrorNotice(apiErr?.message || "Failed to start shop scan.");
+      }
+    } finally {
+      setIsStarting(false);
+    }
+  }, [pollJob]);
+
+  // Initial resume from storage or recent jobs (Progress survives leaving the page)
+  useEffect(() => {
+    const resume = async () => {
+      const storedId = localStorage.getItem(STORAGE_ACTIVE_JOB);
+      if (storedId) {
+        const idNum = parseInt(storedId, 10);
+        try {
+          const existing = await getJob(idNum);
+          setJob(existing);
+          if (existing.status === "running" || existing.status === "pending") {
+            return;
+          }
+        } catch {
+          localStorage.removeItem(STORAGE_ACTIVE_JOB);
+        }
+      }
+
+      // Check if user already has an active or recent job
+      try {
+        const jobs = await listJobs();
+        if (jobs.length > 0) {
+          const latest = jobs[0];
+          setJob(latest);
+          localStorage.setItem(STORAGE_ACTIVE_JOB, String(latest.id));
+        } else {
+          // If no job exists, start one
+          await startOrResumeScan();
+        }
+      } catch {
+        // Fallback for unauthenticated preview mode
+      }
+    };
+
+    resume();
+  }, [startOrResumeScan]);
+
+  // Periodic polling while scan is running on the server
+  useEffect(() => {
+    if (!job || isSimulating) return;
+    if (job.status !== "running" && job.status !== "pending") return;
+
+    const interval = setInterval(async () => {
+      const shouldContinue = await pollJob(job.id);
+      if (!shouldContinue) {
+        clearInterval(interval);
+      }
+    }, 1500);
+
+    return () => clearInterval(interval);
+  }, [job, pollJob, isSimulating]);
+
+  // Clean up timer on unmount
+  useEffect(() => {
+    return () => {
+      if (simulationTimerRef.current) clearTimeout(simulationTimerRef.current);
+    };
+  }, []);
+
+  // --- LIVE FAKE TEST SIMULATION (Starts Shop 1 -> then Shop 2 -> Shop 3 -> Shop 4) ---
+  const runFakeScanSimulation = useCallback(async () => {
+    setIsSimulating(true);
+    setErrorNotice(null);
+
+    // If a backend job exists, also trigger backend simulation
+    if (job?.id) {
+      simulateJob(job.id).catch(() => {});
+    }
+
+    const shopNames = ["Shop 1", "Shop 2", "Shop 3", "Shop 4"];
+    const productCounts = [214, 96, 150, 80];
+
+    const initialTasks: ShopTask[] = shopNames.map((name, i) => ({
+      id: i + 1,
+      shop_id: i + 1,
+      shop_name: name,
+      status: "pending",
+      products_found: 0,
+      error_message: null,
+      started_at: null,
+      finished_at: null,
+    }));
+
+    // Reset to initial 0% state
+    setJob({
+      id: job?.id || 999,
+      status: "running",
+      total_products: 0,
+      progress_pct: 0,
+      started_at: new Date().toISOString(),
+      finished_at: null,
+      shop_tasks: initialTasks,
+    });
+
+    const sleep = (ms: number) => new Promise((resolve) => {
+      simulationTimerRef.current = setTimeout(resolve, ms);
+    });
+
+    // Step through each shop sequentially
+    let accumulatedProducts = 0;
+    const currentTasks = [...initialTasks];
+
+    for (let i = 0; i < currentTasks.length; i++) {
+      // 1. Set current shop to Scanning
+      currentTasks[i] = {
+        ...currentTasks[i],
+        status: "running",
+        products_found: Math.floor(productCounts[i] / 2),
+      };
+      setJob((prev) => ({
+        id: prev?.id || 999,
+        status: "running",
+        total_products: accumulatedProducts,
+        progress_pct: Math.floor((i / currentTasks.length) * 100),
+        started_at: prev?.started_at || null,
+        finished_at: null,
+        shop_tasks: [...currentTasks],
+      }));
+
+      await sleep(1800);
+
+      // 2. Complete current shop
+      const count = productCounts[i];
+      accumulatedProducts += count;
+      currentTasks[i] = {
+        ...currentTasks[i],
+        status: "completed",
+        products_found: count,
+        finished_at: new Date().toISOString(),
+      };
+      const pct = Math.floor(((i + 1) / currentTasks.length) * 100);
+
+      setJob({
+        id: job?.id || 999,
+        status: i === currentTasks.length - 1 ? "completed" : "running",
+        total_products: accumulatedProducts,
+        progress_pct: pct,
+        started_at: new Date().toISOString(),
+        finished_at: i === currentTasks.length - 1 ? new Date().toISOString() : null,
+        shop_tasks: [...currentTasks],
+      });
+
+      await sleep(1000);
+    }
+
+    setIsSimulating(false);
+  }, [job]);
+
+  // Calculations for UI
+  const tasks: ShopTask[] = job?.shop_tasks || [];
+  const totalTasks = tasks.length || 4;
+  const completedTasks = tasks.filter((t) => t.status === "completed").length;
+  const failedTasks = tasks.filter((t) => t.status === "failed").length;
+  const isFinished = job?.status === "completed" || job?.status === "partial" || job?.status === "failed";
+  const isPartial = job?.status === "partial" || (isFinished && failedTasks > 0 && completedTasks > 0);
+  const progressPct = job ? job.progress_pct : 0;
+
+  // Default tasks showing "Shop 1", "Shop 2", "Shop 3", "Shop 4"
+  const defaultFallbackTasks: ShopTask[] = [
+    { id: 1, shop_id: 1, shop_name: "Shop 1", status: "completed", products_found: 214, error_message: null, started_at: null, finished_at: null },
+    { id: 2, shop_id: 2, shop_name: "Shop 2", status: "running", products_found: 96, error_message: null, started_at: null, finished_at: null },
+    { id: 3, shop_id: 3, shop_name: "Shop 3", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+    { id: 4, shop_id: 4, shop_name: "Shop 4", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+  ];
+
+  const displayTasks = tasks.length > 0 ? tasks : defaultFallbackTasks;
+
+  return (
+    <div className="flex-1 w-full bg-[#f8fafc] flex flex-col items-center justify-center p-6 md:p-10 overflow-y-auto">
+      <div className="w-full max-w-[620px] bg-white rounded-2xl border border-slate-200/80 shadow-xs p-8 md:p-10">
+        {/* Card Header with Quick Test Button */}
+        <div className="flex items-start justify-between gap-4 mb-6">
+          <div>
+            <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight">
+              Scanning your shops
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              This takes about a minute. We&apos;re finding products that fit your budget.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={runFakeScanSimulation}
+            disabled={isSimulating}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50/80 hover:bg-blue-100/80 text-blue-800 text-[11px] font-semibold transition-all shrink-0 cursor-pointer shadow-2xs"
+            title="Simulate scanning Shop 1, then Shop 2, Shop 3, Shop 4"
+          >
+            <svg
+              className={`w-3.5 h-3.5 text-blue-700 ${isSimulating ? "animate-spin" : ""}`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            {isSimulating ? "Testing..." : "Run fake test"}
+          </button>
+        </div>
+
+        {/* Partial or Error Notice */}
+        {isPartial && (
+          <div className="mb-6 p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-xs text-amber-900">
+            <svg className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <div>
+              <p className="font-semibold">Partial scan completed</p>
+              <p className="text-amber-800 text-[11px] mt-0.5">
+                Some shops could not be reached, but {job?.total_products ?? 0} products were successfully retrieved from reachable shops.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {errorNotice && (
+          <div className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3 text-xs text-red-900">
+            <svg className="w-4 h-4 text-red-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" strokeWidth={2} />
+              <path strokeLinecap="round" strokeWidth={2} d="M12 8v4m0 4h.01" />
+            </svg>
+            <p>{errorNotice}</p>
+          </div>
+        )}
+
+        {/* Progress Bar & Counter */}
+        <div className="mb-6">
+          <div className="flex items-center justify-between text-xs font-semibold mb-2">
+            <span className="text-slate-800">
+              {isFinished
+                ? `Scanned ${completedTasks} of ${totalTasks} shops`
+                : `Scanning ${completedTasks + (displayTasks.some((t) => t.status === "running") ? 1 : 0)} of ${totalTasks} shops`}
+            </span>
+            <span className="text-slate-900 font-bold">{progressPct}%</span>
+          </div>
+          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-[#0b1849] rounded-full transition-all duration-500 ease-out"
+              style={{ width: `${Math.max(progressPct, 4)}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Stack of Shop Tasks (Shop 1, Shop 2, Shop 3, ...) */}
+        <div className="space-y-3 mb-8">
+          {displayTasks.map((task, idx) => {
+            const formattedName = formatShopName(task.shop_name, idx);
+
+            if (task.status === "completed") {
+              return (
+                <div
+                  key={task.id || idx}
+                  className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200/80 bg-white transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-6 h-6 rounded-full bg-emerald-700 text-white flex items-center justify-center shrink-0">
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">{formattedName}</p>
+                      <p className="text-[11px] text-slate-500">{task.products_found} products found</p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-700">Done</span>
+                </div>
+              );
+            }
+
+            if (task.status === "running") {
+              return (
+                <div
+                  key={task.id || idx}
+                  className="flex items-center justify-between p-3.5 rounded-xl border-2 border-blue-600 bg-blue-50/40 shadow-xs transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-6 h-6 rounded-full border-2 border-blue-600 border-t-transparent animate-spin shrink-0" />
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">{formattedName}</p>
+                      <p className="text-[11px] text-slate-600">
+                        {task.products_found > 0
+                          ? `Reading prices... ${task.products_found} found so far`
+                          : "Reading prices... scanning catalog"}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-blue-600">Scanning</span>
+                </div>
+              );
+            }
+
+            if (task.status === "failed") {
+              return (
+                <div
+                  key={task.id || idx}
+                  className="flex items-center justify-between p-3.5 rounded-xl border border-red-200 bg-red-50/30 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-6 h-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">{formattedName}</p>
+                      <p className="text-[11px] text-red-600">{task.error_message || "Connection failed"}</p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-red-600">Failed</span>
+                </div>
+              );
+            }
+
+            // Pending state
+            return (
+              <div
+                key={task.id || idx}
+                className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200/80 bg-white opacity-85 transition-all"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-6 h-6 rounded-full border border-dashed border-slate-300 flex items-center justify-center shrink-0 text-slate-400" />
+                  <div>
+                    <p className="text-xs font-semibold text-slate-700">{formattedName}</p>
+                    <p className="text-[11px] text-slate-400">Waiting to start</p>
+                  </div>
+                </div>
+                <span className="text-xs font-medium text-slate-400">Next</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* What happens next */}
+        <div className="mb-6 pt-4 border-t border-slate-100">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3">
+            What happens next
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="flex items-center gap-2">
+              <div className="w-5 h-5 rounded-full bg-emerald-700 text-white flex items-center justify-center text-[10px] shrink-0 font-bold">
+                ✓
+              </div>
+              <span className="text-xs font-medium text-slate-800">Read prices and details</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-5 h-5 rounded-full bg-[#0b1849] text-white flex items-center justify-center text-[10px] shrink-0 font-bold">
+                2
+              </div>
+              <span className="text-xs font-medium text-slate-800">Check against your budget</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[10px] shrink-0 font-bold">
+                3
+              </div>
+              <span className="text-xs font-medium text-slate-500">Rank by how well they fit</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Info callout */}
+        <div className="mb-8 p-3.5 bg-blue-50/70 border border-blue-100 rounded-xl flex items-start gap-3">
+          <div className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
+            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <p className="text-xs text-blue-900 leading-relaxed">
+            You can leave this page. We&apos;ll keep scanning and tell you when your first results are ready.
+          </p>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center justify-between gap-4 pt-2">
+          <button
+            type="button"
+            onClick={() => setIsEditModalOpen(true)}
+            className="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            Edit my shops
+          </button>
+
+          <button
+            type="button"
+            disabled={!isFinished && (job?.total_products || 0) === 0}
+            onClick={() => {
+              router.push("/search");
+            }}
+            className={`px-6 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              isFinished || (job?.total_products || 0) > 0
+                ? "bg-[#0b1849] hover:bg-[#12246b] text-white shadow-xs cursor-pointer"
+                : "bg-slate-400 text-slate-200 cursor-not-allowed"
+            }`}
+          >
+            See my results
+          </button>
+        </div>
+      </div>
+
+      {/* Edit Shops Modal */}
+      {isEditModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6 border border-slate-200">
+            <h2 className="text-base font-bold text-slate-900 mb-1">Select shops to scan</h2>
+            <p className="text-xs text-slate-500 mb-4">
+              Choose which shops BuyRight will scan for matching products.
+            </p>
+
+            <div className="space-y-2.5 mb-6 max-h-60 overflow-y-auto">
+              {availableShops.map((shop, idx) => {
+                const isChecked = selectedShopIds.includes(shop.id);
+                const displayName = formatShopName(shop.name, idx);
+                return (
+                  <label
+                    key={shop.id}
+                    className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedShopIds([...selectedShopIds, shop.id]);
+                          } else {
+                            setSelectedShopIds(selectedShopIds.filter((id) => id !== shop.id));
+                          }
+                        }}
+                        className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
+                      />
+                      <span className="text-xs font-semibold text-slate-900">{displayName}</span>
+                    </div>
+                    <span className="text-[11px] text-slate-400">{shop.base_url.replace(/^https?:\/\//, "")}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsEditModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isStarting || selectedShopIds.length === 0}
+                onClick={async () => {
+                  setIsEditModalOpen(false);
+                  await startOrResumeScan(selectedShopIds);
+                }}
+                className="px-5 py-2 text-xs font-semibold bg-[#0b1849] hover:bg-blue-950 text-white rounded-lg transition-colors cursor-pointer"
+              >
+                {isStarting ? "Starting..." : "Rescan selected shops"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
