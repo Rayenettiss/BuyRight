@@ -160,7 +160,7 @@ export function ScanScreen() {
     };
   }, []);
 
-  // --- LIVE FAKE TEST SIMULATION (Starts Shop 1 -> then Shop 2 -> Shop 3 -> Shop 4) ---
+  // --- LIVE FAKE TEST SIMULATION (Starts Mytek -> then Tunisianet -> Wiki) ---
   const runFakeScanSimulation = useCallback(async () => {
     setIsSimulating(true);
     setErrorNotice(null);
@@ -170,21 +170,14 @@ export function ScanScreen() {
       simulateJob(job.id).catch(() => {});
     }
 
-    const shopNames = ["Shop 1", "Shop 2", "Shop 3", "Shop 4"];
-    const productCounts = [214, 96, 150, 80];
+    const initialTasks: ShopTask[] = [
+      { id: 1, shop_id: 1, shop_name: "Mytek", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+      { id: 2, shop_id: 2, shop_name: "Tunisianet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+      { id: 3, shop_id: 3, shop_name: "Wiki", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+    ];
+    const productCounts = [214, 96, 150];
 
-    const initialTasks: ShopTask[] = shopNames.map((name, i) => ({
-      id: i + 1,
-      shop_id: i + 1,
-      shop_name: name,
-      status: "pending",
-      products_found: 0,
-      error_message: null,
-      started_at: null,
-      finished_at: null,
-    }));
-
-    // Reset to initial 0% state
+    // Reset to initial 0% state exactly like the design mockup
     setJob({
       id: job?.id || 999,
       status: "running",
@@ -199,7 +192,6 @@ export function ScanScreen() {
       simulationTimerRef.current = setTimeout(resolve, ms);
     });
 
-    // Step through each shop sequentially
     let accumulatedProducts = 0;
     const currentTasks = [...initialTasks];
 
@@ -251,22 +243,19 @@ export function ScanScreen() {
 
   // Calculations for UI
   const tasks: ShopTask[] = job?.shop_tasks || [];
-  const totalTasks = tasks.length || 4;
-  const completedTasks = tasks.filter((t) => t.status === "completed").length;
-  const failedTasks = tasks.filter((t) => t.status === "failed").length;
-  const isFinished = job?.status === "completed" || job?.status === "partial" || job?.status === "failed";
-  const isPartial = job?.status === "partial" || (isFinished && failedTasks > 0 && completedTasks > 0);
-  const progressPct = job ? job.progress_pct : 0;
-
-  // Default tasks showing "Shop 1", "Shop 2", "Shop 3", "Shop 4"
   const defaultFallbackTasks: ShopTask[] = [
-    { id: 1, shop_id: 1, shop_name: "Shop 1", status: "completed", products_found: 214, error_message: null, started_at: null, finished_at: null },
-    { id: 2, shop_id: 2, shop_name: "Shop 2", status: "running", products_found: 96, error_message: null, started_at: null, finished_at: null },
-    { id: 3, shop_id: 3, shop_name: "Shop 3", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-    { id: 4, shop_id: 4, shop_name: "Shop 4", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+    { id: 1, shop_id: 1, shop_name: "Mytek", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+    { id: 2, shop_id: 2, shop_name: "Tunisianet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+    { id: 3, shop_id: 3, shop_name: "Wiki", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
   ];
 
   const displayTasks = tasks.length > 0 ? tasks : defaultFallbackTasks;
+  const totalTasks = displayTasks.length;
+  const completedTasks = displayTasks.filter((t) => t.status === "completed").length;
+  const failedTasks = displayTasks.filter((t) => t.status === "failed").length;
+  const isFinished = job?.status === "completed" || job?.status === "partial" || job?.status === "failed";
+  const isPartial = job?.status === "partial" || (isFinished && failedTasks > 0 && completedTasks > 0);
+  const progressPct = job ? job.progress_pct : 0;
 
   return (
     <div className="flex-1 w-full bg-[#f8fafc] flex flex-col items-center justify-center p-6 md:p-10 overflow-y-auto">
@@ -345,8 +334,8 @@ export function ScanScreen() {
           </div>
         </div>
 
-        {/* Stack of Shop Tasks (Shop 1, Shop 2, Shop 3, ...) */}
-        <div className="space-y-3 mb-8">
+        {/* Stack of Shop Tasks (Mytek, Tunisianet, Wiki, ...) */}
+        <div className="space-y-3.5 mb-8">
           {displayTasks.map((task, idx) => {
             const formattedName = formatShopName(task.shop_name, idx);
 
@@ -354,20 +343,20 @@ export function ScanScreen() {
               return (
                 <div
                   key={task.id || idx}
-                  className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200/80 bg-white transition-all"
+                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-2xl border border-slate-200/90 bg-white transition-all shadow-2xs"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-emerald-700 text-white flex items-center justify-center shrink-0">
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-7 h-7 rounded-full bg-[#0E7A53] text-white flex items-center justify-center shrink-0">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-slate-900">{formattedName}</p>
-                      <p className="text-[11px] text-slate-500">{task.products_found} products found</p>
+                      <p className="text-sm sm:text-base font-bold text-slate-900">{formattedName}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{task.products_found} products found</p>
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-emerald-700">Done</span>
+                  <span className="text-xs sm:text-sm font-semibold text-[#0E7A53]">Done</span>
                 </div>
               );
             }
@@ -376,20 +365,20 @@ export function ScanScreen() {
               return (
                 <div
                   key={task.id || idx}
-                  className="flex items-center justify-between p-3.5 rounded-xl border-2 border-blue-600 bg-blue-50/40 shadow-xs transition-all"
+                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-2xl border-2 border-blue-600 bg-white shadow-xs transition-all"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full border-2 border-blue-600 border-t-transparent animate-spin shrink-0" />
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-7 h-7 rounded-full border-2 border-blue-600 border-t-transparent animate-spin shrink-0" />
                     <div>
-                      <p className="text-xs font-bold text-slate-900">{formattedName}</p>
-                      <p className="text-[11px] text-slate-600">
+                      <p className="text-sm sm:text-base font-bold text-slate-900">{formattedName}</p>
+                      <p className="text-xs text-blue-600 mt-0.5">
                         {task.products_found > 0
                           ? `Reading prices... ${task.products_found} found so far`
                           : "Reading prices... scanning catalog"}
                       </p>
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-blue-600">Scanning</span>
+                  <span className="text-xs sm:text-sm font-semibold text-blue-600">Scanning</span>
                 </div>
               );
             }
@@ -398,78 +387,78 @@ export function ScanScreen() {
               return (
                 <div
                   key={task.id || idx}
-                  className="flex items-center justify-between p-3.5 rounded-xl border border-red-200 bg-red-50/30 transition-all"
+                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-2xl border border-red-200 bg-red-50/20 transition-all"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-7 h-7 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                       </svg>
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-slate-900">{formattedName}</p>
-                      <p className="text-[11px] text-red-600">{task.error_message || "Connection failed"}</p>
+                      <p className="text-sm sm:text-base font-bold text-slate-900">{formattedName}</p>
+                      <p className="text-xs text-red-600 mt-0.5">{task.error_message || "Connection failed"}</p>
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-red-600">Failed</span>
+                  <span className="text-xs sm:text-sm font-semibold text-red-600">Failed</span>
                 </div>
               );
             }
 
-            // Pending state
+            // Pending state (matches mockup)
             return (
               <div
                 key={task.id || idx}
-                className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200/80 bg-white opacity-85 transition-all"
+                className="flex items-center justify-between p-4 sm:p-4.5 rounded-2xl border border-slate-200/90 bg-white transition-all shadow-2xs"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-6 h-6 rounded-full border border-dashed border-slate-300 flex items-center justify-center shrink-0 text-slate-400" />
+                <div className="flex items-center gap-3.5">
+                  <div className="w-7 h-7 rounded-full border border-dashed border-slate-300 flex items-center justify-center shrink-0" />
                   <div>
-                    <p className="text-xs font-semibold text-slate-700">{formattedName}</p>
-                    <p className="text-[11px] text-slate-400">Waiting to start</p>
+                    <p className="text-sm sm:text-base font-bold text-slate-800">{formattedName}</p>
+                    <p className="text-xs sm:text-sm text-slate-400 mt-0.5">Waiting to start</p>
                   </div>
                 </div>
-                <span className="text-xs font-medium text-slate-400">Next</span>
+                <span className="text-xs sm:text-sm font-medium text-slate-400">Next</span>
               </div>
             );
           })}
         </div>
 
         {/* What happens next */}
-        <div className="mb-6 pt-4 border-t border-slate-100">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3">
-            What happens next
+        <div className="mb-6 pt-5 border-t border-slate-100">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">
+            WHAT HAPPENS NEXT
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="flex items-center gap-2">
-              <div className="w-5 h-5 rounded-full bg-emerald-700 text-white flex items-center justify-center text-[10px] shrink-0 font-bold">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-6 h-6 rounded-full bg-[#0E7A53] text-white flex items-center justify-center text-xs shrink-0 font-bold">
                 ✓
               </div>
-              <span className="text-xs font-medium text-slate-800">Read prices and details</span>
+              <span className="text-xs sm:text-sm font-medium text-slate-800">Read prices and details</span>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-5 h-5 rounded-full bg-[#0b1849] text-white flex items-center justify-center text-[10px] shrink-0 font-bold">
+            <div className="flex items-center gap-2.5">
+              <div className="w-6 h-6 rounded-full bg-[#0b1849] text-white flex items-center justify-center text-xs shrink-0 font-bold">
                 2
               </div>
-              <span className="text-xs font-medium text-slate-800">Check against your budget</span>
+              <span className="text-xs sm:text-sm font-medium text-slate-800 leading-snug">Check against your budget</span>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[10px] shrink-0 font-bold">
+            <div className="flex items-center gap-2.5">
+              <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-xs shrink-0 font-bold">
                 3
               </div>
-              <span className="text-xs font-medium text-slate-500">Rank by how well they fit</span>
+              <span className="text-xs sm:text-sm font-medium text-slate-400 leading-snug">Rank by how well they fit</span>
             </div>
           </div>
         </div>
 
         {/* Info callout */}
-        <div className="mb-8 p-3.5 bg-blue-50/70 border border-blue-100 rounded-xl flex items-start gap-3">
+        <div className="mb-8 p-4 bg-[#F0F6FF] border border-blue-100/90 rounded-2xl flex items-start gap-3">
           <div className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
-            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <p className="text-xs text-blue-900 leading-relaxed">
+          <p className="text-xs sm:text-sm text-blue-900 leading-relaxed">
             You can leave this page. We&apos;ll keep scanning and tell you when your first results are ready.
           </p>
         </div>
@@ -479,7 +468,7 @@ export function ScanScreen() {
           <button
             type="button"
             onClick={() => setIsEditModalOpen(true)}
-            className="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+            className="px-6 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
           >
             Edit my shops
           </button>
@@ -490,10 +479,10 @@ export function ScanScreen() {
             onClick={() => {
               router.push("/search");
             }}
-            className={`px-6 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+            className={`px-7 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
               isFinished || (job?.total_products || 0) > 0
                 ? "bg-[#0b1849] hover:bg-[#12246b] text-white shadow-xs cursor-pointer"
-                : "bg-slate-400 text-slate-200 cursor-not-allowed"
+                : "bg-[#8A9BAE] text-white cursor-not-allowed"
             }`}
           >
             See my results

@@ -268,6 +268,7 @@ def _maybe_finalize_job(db: Session, job_id: int) -> None:
 def simulate_job_progress(job_id: int) -> None:
     """Simulate sequential shop-by-shop scan execution for demonstration."""
     import time
+
     from app.core.db import SessionLocal
 
     db = SessionLocal()
