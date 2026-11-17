@@ -20,6 +20,7 @@ class OfferRead(BaseModel):
     shop_id: int
     external_id: str
     price: Decimal
+    currency: str
     product_url: str
     availability: str
     last_checked_at: datetime | None
@@ -35,6 +36,7 @@ class ProductRead(BaseModel):
     description: str | None
     category_id: int
     specifications: dict | None
+    image_url: str | None
     offers: list[OfferRead]
 
 
