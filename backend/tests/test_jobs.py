@@ -1,17 +1,24 @@
 import pytest
-from sqlalchemy import select
+from sqlalchemy import insert, select
 
 from app.core.security import hash_password
 from app.models.catalog import Shop
+from app.models.enums import UserStatus
+from app.models.profile import Category, user_categories, user_shops
 from app.models.user import User
 from app.services import jobs as jobs_service
 
 
 @pytest.fixture
 def test_user(db):
+    # A finished profile: the first scan needs it (plus a category and shops,
+    # added by the test_shops fixture).
     user = User(
         email="ada.lovelace@example.com",
         password_hash=hash_password("correct-horse"),
+        full_name="Ada Lovelace",
+        city="Tunis",
+        status=UserStatus.STUDENT,
     )
     db.add(user)
     db.flush()
@@ -51,11 +58,28 @@ def other_auth_headers(client, other_user):
     return {"Authorization": f"Bearer {token}"}
 
 
+def _select_for(db, user, shops):
+    """The shopping screen of the setup: one category and the given shops."""
+    category = db.scalar(select(Category).where(Category.name == "Jobs Test Category"))
+    if category is None:
+        category = Category(name="Jobs Test Category")
+        db.add(category)
+        db.flush()
+    db.execute(insert(user_categories).values(user_id=user.id, category_id=category.id))
+    db.execute(
+        insert(user_shops),
+        [{"user_id": user.id, "shop_id": shop.id} for shop in shops],
+    )
+    db.flush()
+
+
 @pytest.fixture
-def test_shops(db):
+def test_shops(db, test_user):
     existing = list(db.scalars(select(Shop).where(Shop.is_active.is_(True))).all())
     if len(existing) >= 3:
-        return existing[:3]
+        picked = existing[:3]
+        _select_for(db, test_user, picked)
+        return picked
     shops = [
         Shop(
             name="Shop One",
@@ -81,7 +105,9 @@ def test_shops(db):
     ]
     db.add_all(shops)
     db.flush()
-    return list(db.scalars(select(Shop).where(Shop.is_active.is_(True))).all())[:3]
+    picked = list(db.scalars(select(Shop).where(Shop.is_active.is_(True))).all())[:3]
+    _select_for(db, test_user, picked)
+    return picked
 
 
 def test_first_scrape_starts_job_with_task_per_shop(

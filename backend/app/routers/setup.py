@@ -1,3 +1,4 @@
+import calendar
 from datetime import date
 from decimal import Decimal
 from typing import Annotated
@@ -19,11 +20,14 @@ from app.core.deps import get_current_user
 from app.core.errors import AppError
 from app.models.catalog import Shop
 from app.models.enums import UserStatus
-from app.models.profile import Category, PastPurchase, user_shops
+from app.models.profile import Category, Instalment, PastPurchase, user_shops
 from app.models.user import User
 from app.schemas.financial import BudgetIn as FinancialBudgetIn
 from app.schemas.financial import FinancialProfileIn
+from app.schemas.preferences import PreferencesReplace, WantedProductInput
 from app.services.financial_profile import apply_financial_profile, save_profile_fields
+from app.services.onboarding import sync_setup_flag
+from app.services.preferences import apply_preferences, check_preferences
 
 router = APIRouter(tags=["setup"])
 
@@ -103,11 +107,13 @@ class LineIn(BaseModel):
 
 
 class InstalmentIn(BaseModel):
+    """What people know about an instalment: how much, which day, how many payments are left."""
+
     label: str = Field(min_length=1, max_length=100)
-    monthly_amount: Decimal = Field(ge=0)
+    monthly_amount: Decimal = Field(gt=0)
     debit_day: int = Field(ge=1, le=31)
-    months_count: int = Field(gt=0)
-    start_date: date
+    # Payments still to make, counting this month's if its day has not come yet.
+    months_left: int = Field(ge=1, le=600)
 
     @field_validator("label")
     @classmethod
@@ -122,6 +128,37 @@ class FinancesIn(BaseModel):
     incomes: list[LineIn] = Field(min_length=1)
     expenses: list[LineIn] = Field(default_factory=list)
     instalments: list[InstalmentIn] = Field(default_factory=list)
+    # Stored on the budget (payday_day); saved alone, the rest of the budget is untouched.
+    salary_day: int | None = Field(default=None, ge=1, le=31)
+
+
+def _debit_passed(debit_day: int, today: date) -> bool:
+    """This month's payment was already taken (day 31 counts as the month's last day)."""
+    last_day = calendar.monthrange(today.year, today.month)[1]
+    return min(debit_day, last_day) < today.day
+
+
+def instalment_from_months_left(item: InstalmentIn, today: date) -> dict:
+    """Store an instalment as start_date + months_count (the model's shape).
+
+    The plan starts this month; if this month's payment is already taken it is
+    counted too, so months_remaining() stays right in the coming months.
+    """
+    return {
+        "label": item.label,
+        "monthly_amount": item.monthly_amount,
+        "debit_day": item.debit_day,
+        "start_date": today.replace(day=1),
+        "months_count": item.months_left + (1 if _debit_passed(item.debit_day, today) else 0),
+    }
+
+
+def months_left(instalment: Instalment, today: date) -> int:
+    """Payments still to make: the inverse of instalment_from_months_left."""
+    remaining = instalment.months_remaining(today)
+    if remaining > 0 and _debit_passed(instalment.debit_day, today):
+        remaining -= 1
+    return remaining
 
 
 class SetupLineOut(BaseModel):
@@ -133,18 +170,32 @@ class SetupInstalmentOut(BaseModel):
     label: str
     monthly_amount: Decimal
     debit_day: int
-    months_count: int
-    start_date: date
+    months_left: int
 
 
 class SetupFinancesOut(BaseModel):
     incomes: list[SetupLineOut]
     expenses: list[SetupLineOut]
+    # Finished instalments (no payment left) are not returned; the next save drops them.
     instalments: list[SetupInstalmentOut]
+    salary_day: int | None
 
 
 @router.get("/finances", response_model=SetupFinancesOut)
 def get_finances(user: User = Depends(get_current_user)) -> SetupFinancesOut:
+    today = date.today()
+    instalments = []
+    for item in sorted(user.instalments, key=lambda item: item.id):
+        left = months_left(item, today)
+        if left > 0:
+            instalments.append(
+                SetupInstalmentOut(
+                    label=item.label,
+                    monthly_amount=item.monthly_amount,
+                    debit_day=item.debit_day,
+                    months_left=left,
+                )
+            )
     return SetupFinancesOut(
         incomes=[
             SetupLineOut(label=item.label, amount=item.amount)
@@ -154,16 +205,8 @@ def get_finances(user: User = Depends(get_current_user)) -> SetupFinancesOut:
             SetupLineOut(label=item.label, amount=item.amount)
             for item in sorted(user.fixed_expenses, key=lambda item: item.id)
         ],
-        instalments=[
-            SetupInstalmentOut(
-                label=item.label,
-                monthly_amount=item.monthly_amount,
-                debit_day=item.debit_day,
-                months_count=item.months_count,
-                start_date=item.start_date,
-            )
-            for item in sorted(user.instalments, key=lambda item: item.id)
-        ],
+        instalments=instalments,
+        salary_day=user.budget.payday_day if user.budget else None,
     )
 
 
@@ -173,13 +216,21 @@ def save_finances(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Incomes, fixed expenses, instalments and the salary day, in one transaction."""
+    today = date.today()
     apply_financial_profile(
         db,
         user,
         FinancialProfileIn(
             incomes=[item.model_dump() for item in body.incomes],
             fixed_expenses=[item.model_dump() for item in body.expenses],
-            instalments=[item.model_dump() for item in body.instalments],
+            instalments=[instalment_from_months_left(item, today) for item in body.instalments],
+            # Only payday_day is set, so the rest of the budget is left as it is.
+            budget=(
+                FinancialBudgetIn(payday_day=body.salary_day)
+                if body.salary_day is not None
+                else None
+            ),
         ),
     )
     return {"ok": True}
@@ -275,14 +326,9 @@ def get_my_shops(
     return MyShopsOut(shop_ids=_my_shop_ids(db, user))
 
 
-@router.put("/me/shops", response_model=MyShopsOut)
-def replace_my_shops(
-    body: MyShopsIn,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> MyShopsOut:
-    shop_ids = sorted(set(body.shop_ids))
-
+def check_shops(db: Session, shop_ids: list[int]) -> list[int]:
+    """Supported, active shops only (raises AppError); returns the sorted unique ids."""
+    shop_ids = sorted(set(shop_ids))
     if shop_ids:
         supported = set(
             db.scalars(
@@ -296,19 +342,34 @@ def replace_my_shops(
                 "One or more shops are not supported",
                 field="shop_ids",
             )
+    return shop_ids
 
+
+def apply_shops(db: Session, user: User, shop_ids: list[int]) -> None:
+    """Replace the user's shops with checked ids; flush, no commit."""
+    db.execute(delete(user_shops).where(user_shops.c.user_id == user.id))
+    if shop_ids:
+        db.execute(
+            insert(user_shops),
+            [{"user_id": user.id, "shop_id": shop_id} for shop_id in shop_ids],
+        )
+    db.flush()
+
+
+@router.put("/me/shops", response_model=MyShopsOut)
+def replace_my_shops(
+    body: MyShopsIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MyShopsOut:
+    shop_ids = check_shops(db, body.shop_ids)
     try:
-        db.execute(delete(user_shops).where(user_shops.c.user_id == user.id))
-        if shop_ids:
-            db.execute(
-                insert(user_shops),
-                [{"user_id": user.id, "shop_id": shop_id} for shop_id in shop_ids],
-            )
+        apply_shops(db, user, shop_ids)
+        sync_setup_flag(db, user)
         db.commit()
     except Exception:
         db.rollback()
         raise
-
     return MyShopsOut(shop_ids=shop_ids)
 
 
@@ -366,13 +427,9 @@ def get_past_purchases(
     )
 
 
-@router.put("/me/past-purchases", response_model=PastPurchasesOut)
-def replace_past_purchases(
-    body: PastPurchasesIn,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> PastPurchasesOut:
-    category_ids = {item.category_id for item in body.items if item.category_id}
+def check_past_purchases(db: Session, items: list[PastPurchaseIn]) -> None:
+    """Every category must exist (raises AppError)."""
+    category_ids = {item.category_id for item in items if item.category_id}
     if category_ids:
         existing = set(db.scalars(select(Category.id).where(Category.id.in_(category_ids))))
         if existing != category_ids:
@@ -383,20 +440,34 @@ def replace_past_purchases(
                 field="items",
             )
 
+
+def apply_past_purchases(db: Session, user: User, items: list[PastPurchaseIn]) -> None:
+    """Replace the user's past purchases with checked items; flush, no commit."""
+    db.execute(delete(PastPurchase).where(PastPurchase.user_id == user.id))
+    db.add_all(
+        [
+            PastPurchase(
+                user_id=user.id,
+                label=item.label,
+                category_id=item.category_id,
+                amount=item.amount,
+                purchase_date=item.purchase_date,
+            )
+            for item in items
+        ]
+    )
+    db.flush()
+
+
+@router.put("/me/past-purchases", response_model=PastPurchasesOut)
+def replace_past_purchases(
+    body: PastPurchasesIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PastPurchasesOut:
+    check_past_purchases(db, body.items)
     try:
-        db.execute(delete(PastPurchase).where(PastPurchase.user_id == user.id))
-        db.add_all(
-            [
-                PastPurchase(
-                    user_id=user.id,
-                    label=item.label,
-                    category_id=item.category_id,
-                    amount=item.amount,
-                    purchase_date=item.purchase_date,
-                )
-                for item in body.items
-            ]
-        )
+        apply_past_purchases(db, user, body.items)
         db.commit()
     except Exception:
         db.rollback()
@@ -405,3 +476,42 @@ def replace_past_purchases(
     return PastPurchasesOut(
         items=[PastPurchaseOut.model_validate(item) for item in _past_purchases(db, user)]
     )
+
+
+# ---------- Shopping screen (step 4), saved in one transaction ----------
+
+
+class ShoppingIn(BaseModel):
+    """Everything on the shopping screen. Either all of it is saved, or nothing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    categories: list[PositiveId]
+    wanted_products: list[WantedProductInput] = Field(default_factory=list)
+    shop_ids: list[PositiveId] = Field(default_factory=list)
+    past_purchases: list[PastPurchaseIn] = Field(default_factory=list)
+
+
+@router.put("/me/shopping")
+def save_shopping(
+    body: ShoppingIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Everything is checked before anything changes: all of it is saved, or nothing.
+    preferences = PreferencesReplace(
+        categories=body.categories, wanted_products=body.wanted_products
+    )
+    categories = check_preferences(db, preferences)
+    shop_ids = check_shops(db, body.shop_ids)
+    check_past_purchases(db, body.past_purchases)
+    try:
+        apply_preferences(db, user, preferences, categories)
+        apply_shops(db, user, shop_ids)
+        apply_past_purchases(db, user, body.past_purchases)
+        sync_setup_flag(db, user)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"ok": True}
