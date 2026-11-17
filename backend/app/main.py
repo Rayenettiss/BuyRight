@@ -12,7 +12,6 @@ from app.routers import (
     catalog,
     financial,
     health,
-    jobs,
     oauth,
     onboarding,
     preferences,
@@ -54,8 +53,6 @@ app.include_router(preferences.router)
 app.include_router(onboarding.router)
 app.include_router(setup.router, prefix="/api/v1")
 app.include_router(financial.router)
-app.include_router(jobs.router, prefix="/api/v1")
-app.include_router(jobs.router)
 
 
 def _error_body(code: str, message: str, field: str | None = None) -> dict:

@@ -73,11 +73,6 @@ def logout(_: User = Depends(get_current_user)) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/me", response_model=UserRead)
-def me(user: User = Depends(get_current_user)) -> UserRead:
-    return UserRead.model_validate(user)
-
-
 @router.post(
     "/forgot-password",
     status_code=status.HTTP_202_ACCEPTED,

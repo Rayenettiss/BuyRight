@@ -1,5 +1,4 @@
 from app.models.catalog import Product, ProductChunk, ProductOffer, Shop
-from app.models.jobs import ScrapeJob, ShopTask
 from app.models.onboarding import OnboardingProgress
 from app.models.profile import (
     Budget,
@@ -24,9 +23,7 @@ __all__ = [
     "Product",
     "ProductChunk",
     "ProductOffer",
-    "ScrapeJob",
     "Shop",
-    "ShopTask",
     "User",
     "WantedProduct",
     "user_categories",
