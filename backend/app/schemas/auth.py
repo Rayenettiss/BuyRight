@@ -30,8 +30,6 @@ class UserRead(BaseModel):
     email: str
     role: UserRole
     setup_completed: bool
-    full_name: str | None = None
-    status: str | None = None
 
 
 class AuthResponse(TokenPair):
