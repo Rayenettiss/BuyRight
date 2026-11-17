@@ -412,7 +412,7 @@ export function ScanScreen() {
             type="button"
             disabled={!isFinished && (job?.total_products || 0) === 0}
             onClick={() => {
-              router.push("/search");
+              router.push("/results");
             }}
             className={`px-7 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
               isFinished || (job?.total_products || 0) > 0
