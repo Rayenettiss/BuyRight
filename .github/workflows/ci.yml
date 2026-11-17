@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   pull_request:
@@ -51,7 +51,7 @@ jobs:
           fi
           psql -h localhost -U buyright -d postgres -c "CREATE DATABASE migrations_check"
           alembic upgrade head
-          alembic downgrade -1
+          alembic downgrade base
           alembic upgrade head
 
   frontend:
