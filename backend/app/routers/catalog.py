@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, Path, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.errors import AppError
-from app.schemas.catalog import ProductPage, ProductRead, ShopRead
+from app.models.profile import Category
+from app.schemas.catalog import CategoryRead, ProductPage, ProductRead, ShopRead
 from app.services import catalog
 
 router = APIRouter(prefix="/api/v1/catalog", tags=["catalog"])
@@ -32,3 +34,8 @@ def product(product_id: int = Path(gt=0), db: Session = Depends(get_db)):
 @router.get("/shops", response_model=list[ShopRead])
 def shops(db: Session = Depends(get_db)):
     return catalog.list_shops(db)
+
+
+@router.get("/categories", response_model=list[CategoryRead])
+def categories(db: Session = Depends(get_db)):
+    return list(db.scalars(select(Category).order_by(Category.name)))

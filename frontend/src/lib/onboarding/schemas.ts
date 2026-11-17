@@ -1,63 +1,144 @@
-
 import { z } from "zod";
 
+/* ---------- Shared fields ---------- */
+
+/** Required amount typed in an <input type="number"> (a string), 0 or more. */
 const amountField = z
   .string()
   .trim()
   .min(1, "This field is required.")
   .refine(
     (value) => Number.isFinite(Number(value)) && Number(value) >= 0,
-    "Enter a valid non-negative amount.",
+    "Enter an amount of 0 or more.",
   )
   .transform(Number);
 
+/** Required amount above 0 (the backend only counts these steps as done then). */
+const positiveAmountField = z
+  .string()
+  .trim()
+  .min(1, "This field is required.")
+  .refine(
+    (value) => Number.isFinite(Number(value)) && Number(value) > 0,
+    "Enter an amount above 0.",
+  )
+  .transform(Number);
+
+/** Optional amount: empty -> null. */
+const optionalAmountField = z
+  .string()
+  .trim()
+  .refine(
+    (value) => value === "" || (Number.isFinite(Number(value)) && Number(value) >= 0),
+    "Enter an amount of 0 or more.",
+  )
+  .transform((value) => (value === "" ? null : Number(value)));
+
+const dayField = z.coerce
+  .number({ message: "Pick a day." })
+  .int("Pick a day.")
+  .min(1, "Pick a day between 1 and 31.")
+  .max(31, "Pick a day between 1 and 31.");
+
+/* ---------- Step 1: profile ---------- */
+
+export const STATUSES = [
+  { value: "student", label: "Student" },
+  { value: "employee", label: "Employee" },
+  { value: "freelance", label: "Freelancer" },
+  { value: "other", label: "Other" },
+] as const;
+
 export const profileSchema = z.object({
-  full_name: z.string().trim().min(1, "Enter your full name."),
-  city: z.string().trim().min(1, "Enter your city."),
-  phone: z.string().trim().optional(),
+  first_name: z.string().trim().min(1, "Enter your first name.").max(60, "Keep it under 60 characters."),
+  last_name: z.string().trim().min(1, "Enter your last name.").max(59, "Keep it under 59 characters."),
+  city: z.string().trim().min(1, "Enter your city or governorate.").max(80, "Keep it under 80 characters."),
+  phone: z.string().trim().max(20, "Keep it under 20 characters."),
   status: z.enum(["student", "employee", "freelance", "other"]),
 });
 
-export const lineSchema = z.object({
-  label: z.string().trim().min(1, "Enter a label."),
-  amount: amountField,
+export type ProfileInput = z.input<typeof profileSchema>;
+export type ProfileValues = z.output<typeof profileSchema>;
+
+/* ---------- Step 2: incomes & expenses ---------- */
+
+export const expenseSchema = z.object({
+  label: z.string().trim().min(1, "Name this expense.").max(100, "Keep it under 100 characters."),
+  amount: positiveAmountField,
 });
 
 export const instalmentSchema = z.object({
-  label: z.string().trim().min(1, "Enter a label."),
-  monthly_amount: amountField,
-  debit_day: z.coerce.number().int().min(1).max(31),
-  months_count: z.coerce.number().int().positive(),
-  start_date: z.string().min(1, "Choose a start date."),
+  label: z.string().trim().min(1, "Name this instalment.").max(100, "Keep it under 100 characters."),
+  monthly_amount: positiveAmountField,
+  debit_day: dayField,
+  months_count: z.coerce.number({ message: "Enter a number of months." }).int().min(1, "At least 1 month."),
+  start_date: z.string().min(1, "Pick a start date."),
 });
 
 export const financesSchema = z.object({
-  incomes: z.array(lineSchema).min(1, "Add at least one income."),
-  expenses: z.array(lineSchema),
+  monthly_income: positiveAmountField,
+  other_income: optionalAmountField,
+  salary_day: dayField,
+  expenses: z.array(expenseSchema),
   instalments: z.array(instalmentSchema),
 });
+
+export type FinancesInput = z.input<typeof financesSchema>;
+export type FinancesValues = z.output<typeof financesSchema>;
+
+/* ---------- Step 3: budget ---------- */
+
+export const PAYMENT_METHODS = [
+  { value: "cash_on_delivery", label: "Cash on delivery" },
+  { value: "card", label: "Card" },
+  { value: "instalments", label: "Instalments" },
+] as const;
 
 export const budgetSchema = z
   .object({
     starting_balance: amountField,
-    payday_amount: amountField,
-    payday_day: z.coerce.number().int().min(1).max(31),
+    payday_amount: positiveAmountField,
+    payday_day: dayField,
     savings: amountField,
     monthly_purchase_limit: amountField,
     max_instalment: amountField,
     payment_methods: z.array(z.string()),
   })
+  .refine((values) => values.savings <= values.starting_balance + values.payday_amount, {
+    message: "Savings can't be more than your balance plus your salary.",
+    path: ["savings"],
+  });
+
+export type BudgetInput = z.input<typeof budgetSchema>;
+export type BudgetValues = z.output<typeof budgetSchema>;
+
+/* ---------- Step 4: shopping preferences ---------- */
+
+export const wantedProductSchema = z
+  .object({
+    label: z.string().trim().min(1, "Describe the product.").max(150, "Keep it under 150 characters."),
+    price_min: optionalAmountField,
+    price_max: optionalAmountField,
+  })
   .refine(
-    (values) =>
-      values.savings <= values.starting_balance + values.payday_amount,
-    {
-      message: "Savings cannot exceed your available balance.",
-      path: ["savings"],
-    },
+    (product) =>
+      product.price_min === null ||
+      product.price_max === null ||
+      product.price_min <= product.price_max,
+    { message: "The max price must be at least the min price.", path: ["price_max"] },
   );
 
-export type ProfileValues = z.infer<typeof profileSchema>;
-export type FinancesValues = z.infer<typeof financesSchema>;
-export type FinancesInput = z.input<typeof financesSchema>;
-export type BudgetValues = z.infer<typeof budgetSchema>;
-export type BudgetInput = z.input<typeof budgetSchema>;
+export const pastPurchaseSchema = z.object({
+  label: z.string().trim().min(1, "Describe the product.").max(150, "Keep it under 150 characters."),
+  amount: optionalAmountField,
+});
+
+export const preferencesSchema = z.object({
+  categories: z.array(z.number().int().positive()).min(1, "Pick at least one category."),
+  wanted_products: z.array(wantedProductSchema),
+  past_purchases: z.array(pastPurchaseSchema),
+  shop_ids: z.array(z.number().int().positive()).min(1, "Pick at least one shop to scan."),
+});
+
+export type PreferencesInput = z.input<typeof preferencesSchema>;
+export type PreferencesValues = z.output<typeof preferencesSchema>;

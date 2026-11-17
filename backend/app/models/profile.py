@@ -103,6 +103,15 @@ user_categories = Table(
 )
 
 
+# Shops the user buys from (step 4 of onboarding). The first scan reads these.
+user_shops = Table(
+    "user_shops",
+    Base.metadata,
+    Column("user_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("shop_id", ForeignKey("shops.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
 class Category(Base):
     __tablename__ = "categories"
 

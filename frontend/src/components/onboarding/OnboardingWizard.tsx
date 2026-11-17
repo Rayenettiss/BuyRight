@@ -1,89 +1,149 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { FormAlert } from "@/components/auth/FormAlert";
-import { ProfileStep } from "./steps/ProfileStep";
-import { FinancesStep } from "./steps/FinancesStep";
+import { confirmOnboardingStep, getOnboardingProgress } from "@/lib/api/onboarding";
+import { markOnboardingSeen } from "@/lib/onboarding/seen";
+import type {
+  OnboardingProgress,
+  OnboardingStepKey,
+  StepCompletion,
+  StepProps,
+} from "@/lib/onboarding/types";
+import { Stepper } from "./Stepper";
 import { BudgetStep } from "./steps/BudgetStep";
-import { getOnboardingProgress } from "@/lib/api/onboarding";
+import { FinancesStep } from "./steps/FinancesStep";
+import { PreferencesStep } from "./steps/PreferencesStep";
+import { ProfileStep } from "./steps/ProfileStep";
 
-const QUERY_KEY = ["onboarding-progress"];
+export const PROGRESS_KEY = ["onboarding-progress"];
 
-const STEPS = [
-  { key: "profile", label: "Profile" },
-  { key: "incomes_expenses", label: "Incomes & expenses" },
-  { key: "budget", label: "Budgeting" },
-  { key: "shopping_preferences", label: "Shopping preferences" },
+// The backend tracks 6 steps; the design shows 4 screens.
+// A screen is done when every backend step it covers is completed.
+const STEPS: {
+  label: string;
+  keys: OnboardingStepKey[];
+  Component: (props: StepProps) => ReactNode;
+  canSkip: boolean;
+}[] = [
+  { label: "Complete profile", keys: ["profile"], Component: ProfileStep, canSkip: false },
+  {
+    label: "Incomes & expenses",
+    keys: ["income", "expenses", "instalments"],
+    Component: FinancesStep,
+    canSkip: true,
+  },
+  { label: "Budgeting", keys: ["budget"], Component: BudgetStep, canSkip: true },
+  { label: "Shopping preferences", keys: ["preferences"], Component: PreferencesStep, canSkip: true },
 ];
+
+const LAST_STEP = STEPS.length - 1;
+
+function isStepDone(progress: OnboardingProgress, index: number): boolean {
+  const done = new Set(progress.steps.filter((step) => step.completed).map((step) => step.key));
+  return STEPS[index].keys.every((key) => done.has(key));
+}
+
+function firstIncompleteStep(progress: OnboardingProgress): number {
+  const index = STEPS.findIndex((_, i) => !isStepDone(progress, i));
+  return index >= 0 ? index : 0;
+}
+
+/** /onboarding?step=4 opens a given screen (used by "Edit my shops"). */
+function stepFromUrl(): number | null {
+  if (typeof window === "undefined") return null;
+  const step = Number(new URLSearchParams(window.location.search).get("step"));
+  return Number.isInteger(step) && step >= 1 && step <= STEPS.length ? step - 1 : null;
+}
+
+function confirmErrorMessage(error: unknown): string {
+  const message = (error as { error?: { message?: unknown } } | null)?.error?.message;
+  return typeof message === "string"
+    ? `Your information was saved, but this step isn't complete yet: ${message}`
+    : "Your information was saved, but we couldn't mark this step as complete. Please try again.";
+}
 
 export function OnboardingWizard() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const [selectedStep, setSelectedStep] = useState<number | null>(null);
+  // Read once: a step asked for in the URL means the user came back to edit.
+  const [requestedStep] = useState(stepFromUrl);
+  const [selectedStep, setSelectedStep] = useState<number | null>(requestedStep);
   const [progressError, setProgressError] = useState("");
+  const leaving = useRef(false);
 
-  const {
-    data: progress,
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: QUERY_KEY,
+  const { data: progress, isLoading, isError, refetch } = useQuery({
+    queryKey: PROGRESS_KEY,
     queryFn: getOnboardingProgress,
   });
 
+  // Someone who already finished everything has nothing to do here,
+  // unless they came back on purpose to edit a step.
   useEffect(() => {
-    if (progress?.is_complete) {
+    if (progress?.is_complete && requestedStep === null && !leaving.current) {
       router.replace("/");
     }
-  }, [progress, router]);
+  }, [progress, requestedStep, router]);
 
-  const nextIndex = progress
-    ? STEPS.findIndex((step) => step.key === progress.next_step)
-    : 0;
+  const activeStep = selectedStep ?? (progress ? firstIncompleteStep(progress) : 0);
 
-  const activeStep =
-    selectedStep ?? (nextIndex >= 0 ? nextIndex : 0);
-
-  function handleSkip() {
-    setSelectedStep(Math.min(activeStep + 1, STEPS.length - 1));
+  function goTo(index: number) {
+    setProgressError("");
+    setSelectedStep(index);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  async function handleComplete() {
-    setProgressError("");
+  function leaveTo(path: string) {
+    leaving.current = true;
+    markOnboardingSeen();
+    router.push(path);
+  }
 
-    try {
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-
-      const result = await refetch();
-
-      if (result.isError || !result.data) {
-        throw new Error("Unable to refresh onboarding progress.");
-      }
-
-      if (result.data.is_complete) {
-        router.replace("/");
-        return;
-      }
-
-      setSelectedStep(Math.min(activeStep + 1, STEPS.length - 1));
-    } catch {
-      setProgressError(
-        "Your information was saved, but progress could not be refreshed. Please try again.",
-      );
-      setSelectedStep(Math.min(activeStep + 1, STEPS.length - 1));
+  function handleSkip() {
+    // Skipping the last screen: into the app, no scan, steps stay incomplete.
+    if (activeStep === LAST_STEP) {
+      leaveTo("/");
+      return;
     }
+    goTo(activeStep + 1);
+  }
+
+  async function handleComplete(completion?: StepCompletion) {
+    setProgressError("");
+    const absent = new Set(completion?.absent ?? []);
+    let latest: OnboardingProgress | undefined;
+
+    // Saving is not enough: the backend counts a step only once it is confirmed.
+    try {
+      for (const key of STEPS[activeStep].keys) {
+        latest = await confirmOnboardingStep(key, absent.has(key));
+      }
+    } catch (error) {
+      setProgressError(confirmErrorMessage(error));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return; // stay on this step so the user can fix it
+    }
+
+    if (latest) queryClient.setQueryData(PROGRESS_KEY, latest);
+
+    // "Continue" on the last screen starts the first scan, even when earlier
+    // screens were skipped (they can be finished later from the home page).
+    if (activeStep === LAST_STEP) {
+      leaveTo("/scan");
+      return;
+    }
+
+    goTo(activeStep + 1);
   }
 
   if (isLoading || (!progress && !isError)) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-page p-6">
-        <p className="text-body text-muted">Loading your onboarding...</p>
+        <p className="text-body text-muted">Loading your onboarding…</p>
       </main>
     );
   }
@@ -105,130 +165,39 @@ export function OnboardingWizard() {
     );
   }
 
-  const visualProgress = ((activeStep + 1) / STEPS.length) * 100;
+  const { Component, canSkip } = STEPS[activeStep];
 
   return (
-    <main className="min-h-screen bg-page px-4 py-10 sm:px-6">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
-        <header className="flex flex-col gap-2 text-center">
-          <p className="text-sm font-semibold uppercase tracking-wider text-primary">
-            BuyRight
-          </p>
-          <h1 className="font-display text-heading-1 text-ink">
-            Set up your account
-          </h1>
-          <p className="text-body text-muted">
-            A few details will help us personalize your shopping experience.
-          </p>
-        </header>
+    <main className="min-h-screen bg-page px-3 py-4 sm:px-6 lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:py-3">
+      {/* Desktop: the card is exactly one screen tall, so the page never scrolls. */}
+      <div className="mx-auto flex w-full max-w-7xl flex-col rounded-lg bg-card px-5 py-6 sm:px-10 lg:min-h-0 lg:flex-1 lg:px-14 lg:py-6">
+        <Stepper
+          labels={STEPS.map((step) => step.label)}
+          activeIndex={activeStep}
+          isDone={(index) => isStepDone(progress, index)}
+        />
 
-        <section className="rounded-lg border border-line bg-surface p-5 shadow-card sm:p-8">
-          <div className="mb-6 flex items-center justify-between gap-4">
-            <p className="text-sm font-semibold text-ink">
-              Step {activeStep + 1} of {STEPS.length}
-            </p>
-            <p className="text-sm text-muted">
-              {progress.completed_steps} of {progress.total_steps} saved
-            </p>
-          </div>
+        <p className="sr-only" aria-live="polite">
+          Step {activeStep + 1} of {STEPS.length}: {STEPS[activeStep].label}
+        </p>
 
-          <div
-            className="mb-8 h-2 overflow-hidden rounded-pill bg-card"
-            role="progressbar"
-            aria-label="Onboarding progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(visualProgress)}
-          >
-            <div
-              className="h-full rounded-pill bg-primary transition-all"
-              style={{ width: `${visualProgress}%` }}
-            />
-          </div>
-
-          <nav
-            aria-label="Onboarding steps"
-            className="mb-8 grid grid-cols-4 gap-2"
-          >
-            {STEPS.map((step, index) => (
-              <div
-                key={step.key}
-                className={`border-t-2 pt-2 text-xs sm:text-sm ${
-                  index === activeStep
-                    ? "border-primary font-semibold text-primary"
-                    : progress.steps.find((item) => item.key === step.key)
-                          ?.completed
-                      ? "border-primary text-ink"
-                      : "border-line text-muted"
-                }`}
-              >
-                <span className="hidden sm:inline">{step.label}</span>
-                <span className="sm:hidden">{index + 1}</span>
-              </div>
-            ))}
-          </nav>
-
+        <div className="mt-6 flex flex-col lg:min-h-0 lg:flex-1">
           {progressError ? (
-            <div className="mb-6">
+            <div className="mb-4 shrink-0">
               <FormAlert message={progressError} />
             </div>
           ) : null}
 
-          {activeStep === 0 ? (
-            <ProfileStep
-              onComplete={() => void handleComplete()}
-              onSkip={handleSkip}
+          {/* lg:*:h-full lets the step's <form> fill the space left under the stepper. */}
+          <div className="lg:min-h-0 lg:flex-1 lg:*:h-full">
+            <Component
+              key={activeStep}
+              onComplete={(completion) => void handleComplete(completion)}
+              onBack={activeStep > 0 ? () => goTo(activeStep - 1) : undefined}
+              onSkip={canSkip ? handleSkip : undefined}
             />
-          ) : null}
-
-          {activeStep === 1 ? (
-            <FinancesStep
-              onComplete={() => void handleComplete()}
-              onSkip={handleSkip}
-            />
-          ) : null}
-
-          {activeStep === 2 ? (
-            <BudgetStep
-              onComplete={() => void handleComplete()}
-              onSkip={handleSkip}
-            />
-          ) : null}
-
-          {activeStep === 3 ? (
-            <div className="flex flex-col gap-5">
-              <div className="flex flex-col gap-2">
-                <h2 className="font-display text-heading-2 text-ink">
-                  Shopping preferences
-                </h2>
-                <p className="text-body text-muted">
-                  Choose the categories you are interested in and the products
-                  you would like to buy.
-                </p>
-              </div>
-
-              <FormAlert message="This step is waiting for the shopping preferences API to be available. Your previous information has been saved." />
-
-              <button
-                type="button"
-                onClick={() => setSelectedStep(2)}
-                className="text-body font-semibold text-primary hover:underline"
-              >
-                Go back
-              </button>
-            </div>
-          ) : null}
-
-          {activeStep > 0 && activeStep < 3 ? (
-            <button
-              type="button"
-              onClick={() => setSelectedStep(activeStep - 1)}
-              className="mt-6 text-body text-muted transition-colors hover:text-ink"
-            >
-              Back to previous step
-            </button>
-          ) : null}
-        </section>
+          </div>
+        </div>
       </div>
     </main>
   );
