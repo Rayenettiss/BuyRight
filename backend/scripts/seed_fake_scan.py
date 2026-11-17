@@ -23,6 +23,8 @@ DEMO_SHOPS = [
     {"name": "Mytek", "slug": "mytek", "base_url": "https://www.mytek.tn", "domain": "www.mytek.tn"},
     {"name": "Tunisianet", "slug": "tunisianet", "base_url": "https://www.tunisianet.com.tn", "domain": "www.tunisianet.com.tn"},
     {"name": "Wiki", "slug": "wiki", "base_url": "https://wiki.tn", "domain": "wiki.tn"},
+    {"name": "SpaceNet", "slug": "spacenet", "base_url": "https://spacenet.tn", "domain": "spacenet.tn"},
+    {"name": "Electro Tounes", "slug": "electro-tounes", "base_url": "https://et.com.tn", "domain": "et.com.tn"},
 ]
 
 
