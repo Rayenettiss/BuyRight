@@ -58,6 +58,12 @@ def _rate_limit_off_by_default(monkeypatch: pytest.MonkeyPatch) -> Generator[Non
     limiter.reset()
 
 
+@pytest.fixture(autouse=True)
+def _scan_never_reads_live_shops(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never reach the real shops: the scan only uses the saved products."""
+    monkeypatch.setattr(settings, "scan_mode", "catalog")
+
+
 @pytest.fixture
 def rate_limit_on(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "rate_limit_enabled", True)

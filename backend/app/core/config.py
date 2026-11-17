@@ -37,5 +37,11 @@ class Settings(BaseSettings):
     trust_proxy_headers: bool = False
     rate_limit_enabled: bool = True
 
+    # First scan: "live" reads each selected shop with its adapter and falls back to
+    # the products already saved for that shop; "catalog" only uses the saved products.
+    scan_mode: str = "live"
+    # Pages read per shop during a scan (SpaceNet waits 10 s between pages).
+    scan_max_pages: int = 3
+
 
 settings = Settings()

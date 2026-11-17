@@ -6,6 +6,7 @@ from app.core.deps import get_current_user
 from app.models.user import User
 from app.schemas.jobs import FirstScrapeRequest, ScrapeJobCreated, ScrapeJobRead
 from app.services import jobs
+from app.services.scan_runner import run_scan_job
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -21,6 +22,8 @@ def create_first_scrape(
     created = jobs.create_first_scrape(db, user, body.shop_ids if body else None)
     if body and body.simulate:
         background_tasks.add_task(jobs.simulate_job_progress, created.id)
+    else:
+        background_tasks.add_task(run_scan_job, created.id)
     return created
 
 
