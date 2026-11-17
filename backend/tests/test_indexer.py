@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 from qdrant_client import QdrantClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.core.config import settings
 from app.models.catalog import Product, ProductChunk, ProductOffer, Shop
@@ -21,6 +21,16 @@ DELL = "Dell Inspiron 15 3520"
 SAMSUNG = "Samsung Galaxy A35"
 TCL = "TCL QLED 55C655"
 BEKO = "Beko WTV 8744 XW"
+
+
+@pytest.fixture(autouse=True)
+def _empty_catalog(db):
+    """Tests count products: ignore any catalog already committed in the dev database.
+
+    Rolled back with the test transaction, like everything else done through `db`.
+    """
+    db.execute(delete(Product))
+    db.flush()
 
 
 @pytest.fixture

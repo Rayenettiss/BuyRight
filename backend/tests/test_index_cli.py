@@ -2,12 +2,22 @@ from contextlib import nullcontext
 
 import pytest
 from qdrant_client import QdrantClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
-from app.models.catalog import ProductChunk
+from app.models.catalog import Product, ProductChunk
 from app.services.embedder import FakeEmbedder
 from scripts import index_catalog
 from scripts.seed_catalog import seed
+
+
+@pytest.fixture(autouse=True)
+def _empty_catalog(db):
+    """Tests count products: ignore any catalog already committed in the dev database.
+
+    Rolled back with the test transaction, like everything else done through `db`.
+    """
+    db.execute(delete(Product))
+    db.flush()
 
 
 @pytest.fixture
