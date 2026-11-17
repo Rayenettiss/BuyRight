@@ -1,29 +1,31 @@
 import { api } from "./client";
 import type { components } from "@/types/api";
 
-type OnboardingStepKey = components["schemas"]["OnboardingStepKey"];
-type PreferencesReplace = components["schemas"]["PreferencesReplace"];
+type SetupSection = components["schemas"]["SetupSection"];
+type ShoppingIn = components["schemas"]["ShoppingIn"];
 type Money = number | string;
 
-/* ---------- Progress ---------- */
+/* ---------- Setup state ---------- */
 
-export async function getOnboardingProgress() {
-  const { data, error } = await api.GET("/api/v1/onboarding/progress");
+/** Each section's status, the next one, finished date and readiness. */
+export async function getSetup() {
+  const { data, error } = await api.GET("/api/v1/me/onboarding");
   if (error) throw error;
   return data;
 }
 
-export async function confirmOnboardingStep(
-  stepKey: OnboardingStepKey,
-  confirmAbsence = false,
-) {
-  const { data, error } = await api.POST(
-    "/api/v1/onboarding/progress/{step_key}/confirm",
-    {
-      params: { path: { step_key: stepKey } },
-      body: { confirm_absence: confirmAbsence },
-    },
-  );
+/** "Skip for now" (not allowed on the profile). */
+export async function skipSection(section: SetupSection) {
+  const { data, error } = await api.POST("/api/v1/me/onboarding/{section}/skip", {
+    params: { path: { section } },
+  });
+  if (error) throw error;
+  return data;
+}
+
+/** The user leaves the last screen (Continue or Skip). Needs the profile. */
+export async function finishSetup() {
+  const { data, error } = await api.POST("/api/v1/me/onboarding/finish");
   if (error) throw error;
   return data;
 }
@@ -58,13 +60,10 @@ export async function getFinances() {
 export async function saveFinances(body: {
   incomes: { label: string; amount: Money }[];
   expenses?: { label: string; amount: Money }[];
-  instalments?: {
-    label: string;
-    monthly_amount: Money;
-    debit_day: number;
-    months_count: number;
-    start_date: string;
-  }[];
+  /** Months left counts this month's payment if its day has not come yet. */
+  instalments?: { label: string; monthly_amount: Money; debit_day: number; months_left: number }[];
+  /** Stored on the budget; the rest of the budget is not touched. */
+  salary_day?: number | null;
 }) {
   const { data, error } = await api.PUT("/api/v1/finances", { body });
   if (error) throw error;
@@ -114,8 +113,9 @@ export async function getPreferences() {
   return data;
 }
 
-export async function savePreferences(body: PreferencesReplace) {
-  const { data, error } = await api.PUT("/api/v1/preferences", { body });
+/** Categories, wanted products, shops and past purchases: all saved, or nothing. */
+export async function saveShopping(body: ShoppingIn) {
+  const { data, error } = await api.PUT("/api/v1/me/shopping", { body });
   if (error) throw error;
   return data;
 }
@@ -134,26 +134,8 @@ export async function getMyShops() {
   return data;
 }
 
-export async function saveMyShops(shopIds: number[]) {
-  const { data, error } = await api.PUT("/api/v1/me/shops", {
-    body: { shop_ids: shopIds },
-  });
-  if (error) throw error;
-  return data;
-}
-
 export async function getPastPurchases() {
   const { data, error } = await api.GET("/api/v1/me/past-purchases");
-  if (error) throw error;
-  return data;
-}
-
-export async function savePastPurchases(
-  items: { label: string; amount?: Money | null }[],
-) {
-  const { data, error } = await api.PUT("/api/v1/me/past-purchases", {
-    body: { items },
-  });
   if (error) throw error;
   return data;
 }
