@@ -1,7 +1,7 @@
 """add scrape jobs and shop tasks (M5-01)
 
 Revision ID: e45b8109d201
-Revises: d04f860ae132
+Revises: e17a2d9bc481
 Create Date: 2026-11-17
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "e45b8109d201"
-down_revision: str | Sequence[str] | None = "d04f860ae132"
+down_revision: str | Sequence[str] | None = "e17a2d9bc481"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
