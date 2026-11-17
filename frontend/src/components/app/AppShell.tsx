@@ -1,30 +1,47 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { AppSidebar } from "./AppSidebar";
+import { useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+
+import { getFinancialSummary, getOnboardingProgress, getProfile } from "@/lib/api/onboarding";
 import { AppHeader } from "./AppHeader";
-import { getFinancialSummary, getProfile } from "@/lib/api/jobs";
-import type { FinancialSummary, UserProfile } from "@/types/jobs";
+import { AppSidebar } from "./AppSidebar";
 
-interface AppShellProps {
-  children: React.ReactNode;
-}
+/*
+ * Same query keys as the onboarding wizard, so a save in the wizard
+ * (which invalidates ["onboarding"]) refreshes the name, status and amount here.
+ */
+export const PROFILE_KEY = ["onboarding", "profile"];
+export const SUMMARY_KEY = ["onboarding", "financial-summary"];
+export const PROGRESS_KEY = ["onboarding-progress"];
 
-export function AppShell({ children }: AppShellProps) {
-  const [summary, setSummary] = useState<FinancialSummary | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+/** Figma "Template page": sidebar on the left, header on top, page content below. */
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  // The drawer (below md) closes on navigation: it remembers which page it was opened on.
+  const [drawerOpenedOn, setDrawerOpenedOn] = useState<string | null>(null);
+  const drawerOpen = drawerOpenedOn === pathname;
 
-  useEffect(() => {
-    getFinancialSummary().then(setSummary);
-    getProfile().then(setProfile);
-  }, []);
+  const profile = useQuery({ queryKey: PROFILE_KEY, queryFn: getProfile });
+  const progress = useQuery({ queryKey: PROGRESS_KEY, queryFn: getOnboardingProgress });
+  const summary = useQuery({ queryKey: SUMMARY_KEY, queryFn: getFinancialSummary });
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 font-body text-slate-900">
-      <AppSidebar userProfile={profile} />
-      <div className="flex flex-col flex-1 h-screen overflow-hidden">
-        <AppHeader financialSummary={summary} />
-        <main className="flex-1 flex overflow-hidden">{children}</main>
+    <div className="flex h-dvh overflow-hidden bg-page font-body text-ink">
+      <AppSidebar
+        profile={profile.data ?? null}
+        open={drawerOpen}
+        onClose={() => setDrawerOpenedOn(null)}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppHeader
+          onOpenMenu={() => setDrawerOpenedOn(pathname)}
+          progress={progress.data}
+          summary={summary.data}
+          summaryLoading={summary.isLoading || progress.isLoading}
+        />
+        <main className="flex flex-1 flex-col overflow-y-auto">{children}</main>
       </div>
     </div>
   );
