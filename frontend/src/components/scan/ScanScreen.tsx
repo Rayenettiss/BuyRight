@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clearTokens } from "@/lib/auth/storage";
+import { redirectTo } from "@/lib/navigation";
 import {
   createFirstScrape,
   getJob,
@@ -26,6 +28,8 @@ export function ScanScreen() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  // The server refuses a first scan until the profile and shopping screens are saved.
+  const [setupMissing, setSetupMissing] = useState(false);
 
   // Load available shops for editing
   useEffect(() => {
@@ -67,20 +71,23 @@ export function ScanScreen() {
           localStorage.setItem(STORAGE_ACTIVE_JOB, String(active.id));
           setJob(active);
         }
+      } else if (apiErr?.code === "SETUP_INCOMPLETE") {
+        setSetupMissing(true);
+        setErrorNotice(apiErr.message ?? "Finish your setup before scanning.");
       } else if (
         apiErr?.code === "INVALID_TOKEN" ||
         apiErr?.message?.toLowerCase().includes("token") ||
         apiErr?.status === 401
       ) {
         clearTokens();
-        router.replace("/login");
+        redirectTo("/login");
       } else {
         setErrorNotice(apiErr?.message || "Failed to start shop scan.");
       }
     } finally {
       setIsStarting(false);
     }
-  }, [pollJob, router]);
+  }, [pollJob]);
 
   // Initial resume from storage or recent jobs (Progress survives leaving the page)
   useEffect(() => {
@@ -133,8 +140,12 @@ export function ScanScreen() {
     return () => clearInterval(interval);
   }, [job, pollJob]);
 
-  // Calculations for UI
-  const tasks: ShopTask[] = job?.shop_tasks || [];
+  // Derive task states
+  const tasks: ShopTask[] = useMemo(() => {
+    return job?.shop_tasks || [];
+  }, [job]);
+
+  // Fallback visual mock if backend hasn't generated tasks yet
   const fallbackTasks: ShopTask[] = useMemo(() => {
     const activeSelectedShops = availableShops.filter((s) =>
       selectedShopIds.length > 0 ? selectedShopIds.includes(s.id) : true
@@ -167,6 +178,28 @@ export function ScanScreen() {
   const isFinished = job?.status === "completed" || job?.status === "partial" || job?.status === "failed";
   const isPartial = job?.status === "partial" || (isFinished && failedTasks > 0 && completedTasks > 0);
   const progressPct = job ? job.progress_pct : 0;
+
+  // No scan can start until the profile and shopping screens are saved: show only
+  // what is missing (not the placeholder shop list below).
+  if (setupMissing) {
+    return (
+      <div className="flex flex-1 items-start justify-center px-4 py-8 md:px-12 md:py-16">
+        <section className="w-full max-w-xl rounded-lg border border-line bg-surface p-6 shadow-card md:p-8">
+          <h1 className="font-display text-heading-2 text-ink">Pick your shops first</h1>
+          <p className="mt-2 text-body text-muted">
+            Choose at least one shop and one category you like. We only scan the shops you
+            choose.
+          </p>
+          <Link
+            href="/onboarding?step=4"
+            className="mt-6 inline-flex h-12 items-center justify-center rounded-md bg-primary px-6 text-body font-semibold text-on-primary hover:bg-primary-hover"
+          >
+            Pick your shops and categories
+          </Link>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 w-full bg-[#f8fafc] flex flex-col items-center justify-center p-6 md:p-10 overflow-y-auto">
@@ -202,7 +235,14 @@ export function ScanScreen() {
               <circle cx="12" cy="12" r="10" strokeWidth={2} />
               <path strokeLinecap="round" strokeWidth={2} d="M12 8v4m0 4h.01" />
             </svg>
-            <p>{errorNotice}</p>
+            <div className="flex flex-col gap-1">
+              <p>{errorNotice}</p>
+              {setupMissing ? (
+                <Link href="/onboarding?step=4" className="font-semibold underline">
+                  Pick your shops and categories
+                </Link>
+              ) : null}
+            </div>
           </div>
         )}
 

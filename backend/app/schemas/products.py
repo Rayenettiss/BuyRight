@@ -14,10 +14,24 @@ from app.verdict.types import Verdict
 
 
 class ProductSort(StrEnum):
-    VERDICT = "verdict"  # rule 13: verdict, then score, then price (default)
+    VERDICT = "verdict"  # rule 14: verdict, then score, then price (default)
     PRICE_ASC = "price_asc"
     PRICE_DESC = "price_desc"
-    SCORE = "score"  # highest score first; until scoring exists, falls back to verdict
+    SCORE = "score"  # highest score first, then the verdict order
+
+
+class ScoreBreakdownRead(BaseModel):
+    """The four equal criteria of the score (rule 15), each 0-100."""
+
+    need_match: int
+    payment_fit: int | None  # None without a budget (rule 20)
+    value_for_price: int
+    budget_fit: int | None  # None without a budget (rule 20)
+
+
+class ReasonRead(BaseModel):
+    code: str  # stable identifier, e.g. "within_budget"
+    text: str  # English sentence, shown as is
 
 
 class ProductListItem(BaseModel):
@@ -36,7 +50,9 @@ class ProductListItem(BaseModel):
     offers_count: int
     verdict: Verdict | None  # None when the user has no budget (rule 20)
     reason: str
-    score: int | None  # filled in by the scoring task; None until then
+    score: int | None  # 0-100 (rule 15)
+    score_breakdown: ScoreBreakdownRead | None
+    reasons: list[ReasonRead]  # up to 3, strongest first
 
 
 class ProductListPage(BaseModel):
@@ -70,5 +86,7 @@ class ProductDetail(BaseModel):
     cash_allowed: bool
     months_to_save: int | None
     feasible_instalment: InstalmentOptionRead | None
-    score: int | None
+    score: int | None  # None when no shop has the product available
+    score_breakdown: ScoreBreakdownRead | None
+    reasons: list[ReasonRead]  # [] when no shop has the product available
     has_budget: bool

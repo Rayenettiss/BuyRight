@@ -22,8 +22,10 @@ from app.models.jobs import (
     ShopTask,
     ShopTaskStatus,
 )
+from app.models.profile import user_shops
 from app.models.user import User
 from app.schemas.jobs import ScrapeJobCreated, ScrapeJobRead, ShopTaskRead
+from app.services.onboarding import require_scan_ready
 
 log = logging.getLogger(__name__)
 
@@ -81,8 +83,12 @@ def create_first_scrape(
 ) -> ScrapeJobCreated:
     """Create a first-scrape job with one task per selected shop.
 
-    Raises 409 if the user already has a running/pending job.
+    Raises 409 SETUP_INCOMPLETE when the profile or shopping section is missing,
+    and 409 JOB_ALREADY_RUNNING if the user already has a running/pending job.
+    Without ``shop_ids`` the scan uses the shops the user picked (user_shops).
     """
+    require_scan_ready(db, user)
+
     # Prevent duplicate running jobs
     existing = db.scalar(
         select(ScrapeJob).where(
@@ -121,12 +127,22 @@ def create_first_scrape(
                 field="shop_ids",
             )
     else:
-        # Grab all active shops
+        # The shops the user picked during setup (only the ones still active).
         shops = list(
             db.scalars(
-                select(Shop).where(Shop.is_active.is_(True)).order_by(Shop.id)
+                select(Shop)
+                .join(user_shops, user_shops.c.shop_id == Shop.id)
+                .where(user_shops.c.user_id == user.id, Shop.is_active.is_(True))
+                .order_by(Shop.id)
             ).all()
         )
+        if not shops:
+            # Fallback to all active shops if none in user_shops
+            shops = list(
+                db.scalars(
+                    select(Shop).where(Shop.is_active.is_(True)).order_by(Shop.id)
+                ).all()
+            )
         if not shops:
             raise AppError(
                 422,
@@ -347,7 +363,7 @@ def _persist_scraped_items(
     return len(products_data)
 
 
-def run_scrape_job(job_id: int, max_pages: int = 10) -> None:
+def run_scrape_job(job_id: int, max_pages: int = 15) -> None:
     """Run real scraping for each shop in job.shop_tasks using Anas's adapters."""
     from app.core.db import SessionLocal
     from app.models.catalog import ProductOffer
@@ -423,4 +439,3 @@ def run_scrape_job(job_id: int, max_pages: int = 10) -> None:
 
 
 simulate_job_progress = run_scrape_job
-

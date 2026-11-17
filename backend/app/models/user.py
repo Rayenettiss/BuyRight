@@ -1,15 +1,16 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, String
+from sqlalchemy import CheckConstraint, DateTime, String
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, TimestampMixin
 from app.models.enums import UserRole, UserStatus, text_enum
 
 if TYPE_CHECKING:
-    from app.models.onboarding import OnboardingProgress
     from app.models.profile import (
         Budget,
         Category,
@@ -50,6 +51,12 @@ class User(TimestampMixin, Base):
     )
     photo_url: Mapped[str | None] = mapped_column(String(500))
     setup_completed: Mapped[bool] = mapped_column(server_default="false")
+    # Onboarding wizard: when the user left its last screen, and which sections
+    # they skipped (see app/services/onboarding.py).
+    onboarding_finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    onboarding_skipped: Mapped[list[str]] = mapped_column(
+        ARRAY(String(20)), server_default="{}", default=list
+    )
 
     # Links to the other tables
     budget: Mapped[Budget | None] = relationship(
@@ -71,6 +78,3 @@ class User(TimestampMixin, Base):
         back_populates="user", cascade="all, delete-orphan"
     )
     categories: Mapped[list[Category]] = relationship(secondary="user_categories")
-    onboarding_progress: Mapped[list[OnboardingProgress]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )

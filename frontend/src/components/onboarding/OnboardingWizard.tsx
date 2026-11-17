@@ -1,158 +1,171 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { FormAlert } from "@/components/auth/FormAlert";
-import { confirmOnboardingStep, getOnboardingProgress } from "@/lib/api/onboarding";
-import { markOnboardingSeen } from "@/lib/onboarding/seen";
-import type {
-  OnboardingProgress,
-  OnboardingStepKey,
-  StepCompletion,
-  StepProps,
-} from "@/lib/onboarding/types";
+import { finishSetup, getSetup, skipSection } from "@/lib/api/onboarding";
+import { listJobs } from "@/lib/api/jobs";
+import { SETUP_KEY } from "@/lib/onboarding/keys";
+import { redirectTo } from "@/lib/navigation";
+import { SETUP_SCREENS, isSectionDone, stepOf } from "@/lib/onboarding/screens";
+import type { SetupSection, SetupState, StepProps } from "@/lib/onboarding/types";
 import { Stepper } from "./Stepper";
 import { BudgetStep } from "./steps/BudgetStep";
 import { FinancesStep } from "./steps/FinancesStep";
 import { PreferencesStep } from "./steps/PreferencesStep";
 import { ProfileStep } from "./steps/ProfileStep";
 
-export const PROGRESS_KEY = ["onboarding-progress"];
+const COMPONENTS: Record<SetupSection, (props: StepProps) => ReactNode> = {
+  profile: ProfileStep,
+  money: FinancesStep,
+  budget: BudgetStep,
+  shopping: PreferencesStep,
+};
 
-// The backend tracks 6 steps; the design shows 4 screens.
-// A screen is done when every backend step it covers is completed.
-const STEPS: {
-  label: string;
-  keys: OnboardingStepKey[];
-  Component: (props: StepProps) => ReactNode;
-  canSkip: boolean;
-}[] = [
-  { label: "Complete profile", keys: ["profile"], Component: ProfileStep, canSkip: false },
-  {
-    label: "Incomes & expenses",
-    keys: ["income", "expenses", "instalments"],
-    Component: FinancesStep,
-    canSkip: true,
-  },
-  { label: "Budgeting", keys: ["budget"], Component: BudgetStep, canSkip: true },
-  { label: "Shopping preferences", keys: ["preferences"], Component: PreferencesStep, canSkip: true },
-];
+const LAST_STEP = SETUP_SCREENS.length - 1;
 
-const LAST_STEP = STEPS.length - 1;
-
-function isStepDone(progress: OnboardingProgress, index: number): boolean {
-  const done = new Set(progress.steps.filter((step) => step.completed).map((step) => step.key));
-  return STEPS[index].keys.every((key) => done.has(key));
+/** /onboarding?step=2 opens a given screen ("Finish setup", "Set your budget", edits). */
+function parseStep(value: string | null): number | null {
+  const step = Number(value);
+  return value !== null && Number.isInteger(step) && step >= 1 && step <= SETUP_SCREENS.length
+    ? step - 1
+    : null;
 }
 
-function firstIncompleteStep(progress: OnboardingProgress): number {
-  const index = STEPS.findIndex((_, i) => !isStepDone(progress, i));
-  return index >= 0 ? index : 0;
-}
-
-/** /onboarding?step=4 opens a given screen (used by "Edit my shops"). */
-function stepFromUrl(): number | null {
-  if (typeof window === "undefined") return null;
-  const step = Number(new URLSearchParams(window.location.search).get("step"));
-  return Number.isInteger(step) && step >= 1 && step <= STEPS.length ? step - 1 : null;
-}
-
-function confirmErrorMessage(error: unknown): string {
+function errorMessage(error: unknown, fallback: string): string {
   const message = (error as { error?: { message?: unknown } } | null)?.error?.message;
-  return typeof message === "string"
-    ? `Your information was saved, but this step isn't complete yet: ${message}`
-    : "Your information was saved, but we couldn't mark this step as complete. Please try again.";
+  return typeof message === "string" ? message : fallback;
 }
 
+/**
+ * The 4-screen setup wizard. The server decides what is complete (from the saved
+ * data); the wizard only saves screens, records "Skip for now", and records
+ * leaving the last screen ("finish").
+ *
+ * - Step 1 (profile) is required: until it is saved, the other screens stay closed.
+ * - Continue on the last screen: finish, then the first scan if the setup allows it
+ *   (profile + shops + categories) and none was started yet; otherwise home.
+ * - Skip on the last screen: finish, then home (the home page shows "Finish setup").
+ * - Someone who already finished lands on home, unless they opened a given step.
+ */
 export function OnboardingWizard() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  // Read once: a step asked for in the URL means the user came back to edit.
-  const [requestedStep] = useState(stepFromUrl);
+  // Read from the router, not window.location: during a client navigation the
+  // wizard renders before the browser URL changes.
+  const searchParams = useSearchParams();
+  const [requestedStep] = useState(() => parseStep(searchParams.get("step")));
   const [selectedStep, setSelectedStep] = useState<number | null>(requestedStep);
-  const [progressError, setProgressError] = useState("");
-  const leaving = useRef(false);
+  const [actionError, setActionError] = useState("");
+  const [busy, setBusy] = useState(false);
+  // Set once the user leaves the last screen, so the "already finished" redirect
+  // below does not override the way out (/scan or home).
+  const [leaving, setLeaving] = useState(false);
 
-  const { data: progress, isLoading, isError, refetch } = useQuery({
-    queryKey: PROGRESS_KEY,
-    queryFn: getOnboardingProgress,
+  const { data: setup, isPending, isError, refetch } = useQuery({
+    queryKey: SETUP_KEY,
+    queryFn: getSetup,
   });
 
-  // Someone who already finished everything has nothing to do here,
-  // unless they came back on purpose to edit a step.
+  const finished = Boolean(setup?.finished_at);
+  // Already through the wizard and no screen asked for: home.
+  const sendHome = finished && requestedStep === null && !leaving;
   useEffect(() => {
-    if (progress?.is_complete && requestedStep === null && !leaving.current) {
-      router.replace("/");
-    }
-  }, [progress, requestedStep, router]);
+    if (sendHome) redirectTo("/");
+  }, [sendHome]);
 
-  const activeStep = selectedStep ?? (progress ? firstIncompleteStep(progress) : 0);
+  const profileDone = setup ? isSectionDone(setup, "profile") : false;
+  const firstToDo = setup?.next_section ? stepOf(setup.next_section) - 1 : 0;
+  // Nothing past step 1 until the profile is saved.
+  const activeStep = profileDone ? (selectedStep ?? firstToDo) : 0;
 
   function goTo(index: number) {
-    setProgressError("");
+    setActionError("");
     setSelectedStep(index);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function leaveTo(path: string) {
-    leaving.current = true;
-    markOnboardingSeen();
-    router.push(path);
+  /** Fresh state from the server after a save (the step already invalidated it). */
+  async function latestSetup(): Promise<SetupState | undefined> {
+    const result = await refetch();
+    return result.data;
   }
 
-  function handleSkip() {
-    // Skipping the last screen: into the app, no scan, steps stay incomplete.
-    if (activeStep === LAST_STEP) {
-      leaveTo("/");
-      return;
-    }
-    goTo(activeStep + 1);
-  }
-
-  async function handleComplete(completion?: StepCompletion) {
-    setProgressError("");
-    const absent = new Set(completion?.absent ?? []);
-    let latest: OnboardingProgress | undefined;
-
-    // Saving is not enough: the backend counts a step only once it is confirmed.
+  async function leave(afterContinue: boolean) {
+    setBusy(true);
+    setActionError("");
     try {
-      for (const key of STEPS[activeStep].keys) {
-        latest = await confirmOnboardingStep(key, absent.has(key));
+      setLeaving(true);
+      const state = await finishSetup();
+      queryClient.setQueryData(SETUP_KEY, state);
+
+      let target = "/";
+      if (afterContinue && state.readiness.can_scan) {
+        // The scan screen starts the first scan; a second one is never started from here.
+        const jobs = await listJobs().catch(() => []);
+        if (jobs.length === 0) target = "/scan";
       }
+      router.push(target);
     } catch (error) {
-      setProgressError(confirmErrorMessage(error));
+      setLeaving(false);
+      setActionError(errorMessage(error, "We couldn't finish your setup. Please try again."));
       window.scrollTo({ top: 0, behavior: "smooth" });
-      return; // stay on this step so the user can fix it
+    } finally {
+      setBusy(false);
     }
+  }
 
-    if (latest) queryClient.setQueryData(PROGRESS_KEY, latest);
-
-    // "Continue" on the last screen starts the first scan, even when earlier
-    // screens were skipped (they can be finished later from the home page).
-    if (activeStep === LAST_STEP) {
-      leaveTo("/scan");
+  async function handleComplete() {
+    const state = await latestSetup();
+    const section = SETUP_SCREENS[activeStep].section;
+    if (state && section === "profile" && !isSectionDone(state, "profile")) {
+      setActionError("Your profile is missing something: check the name, city and status.");
       return;
     }
-
+    if (activeStep === LAST_STEP) {
+      await leave(true);
+      return;
+    }
     goTo(activeStep + 1);
   }
 
-  if (isLoading || (!progress && !isError)) {
+  async function handleSkip() {
+    const section = SETUP_SCREENS[activeStep].section;
+    setBusy(true);
+    setActionError("");
+    try {
+      const state = await skipSection(section);
+      queryClient.setQueryData(SETUP_KEY, state);
+    } catch (error) {
+      setActionError(errorMessage(error, "We couldn't skip this step. Please try again."));
+      return;
+    } finally {
+      setBusy(false);
+    }
+    if (activeStep === LAST_STEP) {
+      await leave(false);
+      return;
+    }
+    goTo(activeStep + 1);
+  }
+
+  if (isPending || sendHome) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-page p-6">
-        <p className="text-body text-muted">Loading your onboarding…</p>
+        <p className="text-body text-muted">Loading your setup…</p>
       </main>
     );
   }
 
-  if (isError || !progress) {
+  if (isError) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-page p-6">
         <section className="w-full max-w-md rounded-lg border border-line bg-surface p-8">
-          <FormAlert message="Unable to load your onboarding progress." />
+          <FormAlert message="Unable to load your setup." />
           <button
             type="button"
             onClick={() => void refetch()}
@@ -165,36 +178,46 @@ export function OnboardingWizard() {
     );
   }
 
-  const { Component, canSkip } = STEPS[activeStep];
+  const screen = SETUP_SCREENS[activeStep];
+  const Component = COMPONENTS[screen.section];
+  const skippable = setup.sections.find((item) => item.key === screen.section)?.skippable ?? false;
 
   return (
     <main className="min-h-screen bg-page px-3 py-4 sm:px-6 lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:py-3">
       {/* Desktop: the card is exactly one screen tall, so the page never scrolls. */}
       <div className="mx-auto flex w-full max-w-7xl flex-col rounded-lg bg-card px-5 py-6 sm:px-10 lg:min-h-0 lg:flex-1 lg:px-14 lg:py-6">
+        {finished ? (
+          <Link href="/" className="mb-3 self-start text-small font-semibold text-primary hover:underline">
+            ← Back to home
+          </Link>
+        ) : null}
+
         <Stepper
-          labels={STEPS.map((step) => step.label)}
+          labels={SETUP_SCREENS.map((item) => item.label)}
           activeIndex={activeStep}
-          isDone={(index) => isStepDone(progress, index)}
+          isDone={(index) => isSectionDone(setup, SETUP_SCREENS[index].section)}
+          // Screens open once the profile is saved; the profile is always open.
+          onSelect={profileDone ? goTo : undefined}
         />
 
         <p className="sr-only" aria-live="polite">
-          Step {activeStep + 1} of {STEPS.length}: {STEPS[activeStep].label}
+          Step {activeStep + 1} of {SETUP_SCREENS.length}: {screen.label}
         </p>
 
         <div className="mt-6 flex flex-col lg:min-h-0 lg:flex-1">
-          {progressError ? (
+          {actionError ? (
             <div className="mb-4 shrink-0">
-              <FormAlert message={progressError} />
+              <FormAlert message={actionError} />
             </div>
           ) : null}
 
           {/* lg:*:h-full lets the step's <form> fill the space left under the stepper. */}
-          <div className="lg:min-h-0 lg:flex-1 lg:*:h-full">
+          <div className={`lg:min-h-0 lg:flex-1 lg:*:h-full ${busy ? "pointer-events-none opacity-60" : ""}`}>
             <Component
               key={activeStep}
-              onComplete={(completion) => void handleComplete(completion)}
+              onComplete={() => void handleComplete()}
               onBack={activeStep > 0 ? () => goTo(activeStep - 1) : undefined}
-              onSkip={canSkip ? handleSkip : undefined}
+              onSkip={skippable ? () => void handleSkip() : undefined}
             />
           </div>
         </div>
