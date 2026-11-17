@@ -71,6 +71,7 @@ python -m scripts.index_catalog            # only new or changed chunks are embe
 python -m scripts.index_catalog --dry-run  # show the counts, write nothing
 python -m scripts.index_catalog --recreate # rebuild both Qdrant collections (needed if the model's vector size changes)
 python -m scripts.index_catalog --query "pc portable" --limit 5  # debug search, not an API
+python -m scripts.benchmark_embeddings   # compare embedding models on a small test set, writes docs/embedding-benchmark.md
 ```
 
 Qdrant dashboard: http://localhost:6333/dashboard. The first run downloads the model from Hugging Face.
