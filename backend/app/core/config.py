@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str = ""
 
+    # Semantic search indexing (python -m scripts.index_catalog)
+    embedding_model: str = "intfloat/multilingual-e5-small"
+    embedding_batch_size: int = 32
+    qdrant_products_collection: str = "products"
+    qdrant_chunks_collection: str = "product_chunks"
+
     # Google OAuth: empty client id/secret means the feature is switched off
     google_client_id: str = ""
     google_client_secret: str = ""

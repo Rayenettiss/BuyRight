@@ -15,6 +15,12 @@ class UserRole(enum.StrEnum):
     ADMIN = "admin"
 
 
+class ChunkType(enum.StrEnum):
+    IDENTITY = "identity"
+    SPECS = "specs"
+    DESCRIPTION = "description"
+
+
 def text_enum(enum_cls: type[enum.Enum], name: str) -> Enum:
     """Stored as text with a check, instead of a native Postgres enum."""
     return Enum(

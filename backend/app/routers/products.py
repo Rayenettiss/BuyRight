@@ -1,0 +1,121 @@
+"""GET /products and GET /products/{id} (M5-04): the catalog with the
+logged-in user's verdict, filterable by category, shop and verdict, sortable
+by verdict (rule 13), price or score."""
+
+from fastapi import APIRouter, Depends, Path, Query
+from sqlalchemy.orm import Session
+
+from app.core.db import get_db
+from app.core.deps import get_current_user
+from app.core.errors import AppError
+from app.models.user import User
+from app.schemas.catalog import OfferRead, ShopRead
+from app.schemas.products import (
+    InstalmentOptionRead,
+    ProductDetail,
+    ProductListItem,
+    ProductListPage,
+    ProductSort,
+)
+from app.services import products as service
+from app.verdict.types import Verdict
+
+router = APIRouter(prefix="/api/v1/products", tags=["products"])
+
+
+def _list_item(item: service.RatedProduct) -> ProductListItem:
+    offer = item.best_offer
+    assert offer is not None  # the list only keeps products with a usable offer
+    product = item.product
+    return ProductListItem(
+        id=product.id,
+        name=product.name,
+        brand=product.brand,
+        category_id=product.category_id,
+        image_url=product.image_url,
+        price=offer.price,
+        currency=offer.currency,
+        offer_id=offer.id,
+        product_url=offer.product_url,
+        availability=offer.availability,
+        shop=ShopRead.model_validate(offer.shop),
+        offers_count=len(product.offers),
+        verdict=item.result.verdict,
+        reason=item.result.reason,
+        score=item.score,
+    )
+
+
+@router.get("", response_model=ProductListPage)
+def list_products(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    category_id: int | None = Query(None, gt=0),
+    shop_id: int | None = Query(None, gt=0),
+    verdict: list[Verdict] | None = Query(
+        None, description="Repeat to allow several: ?verdict=in_budget&verdict=stretch"
+    ),
+    search: str | None = Query(None, min_length=1),
+    sort: ProductSort = Query(ProductSort.VERDICT),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ProductListPage:
+    items, total, has_budget = service.list_products(
+        db,
+        user,
+        page=page,
+        page_size=page_size,
+        category_id=category_id,
+        shop_id=shop_id,
+        verdicts=verdict,
+        search=search,
+        sort=sort,
+    )
+    return ProductListPage(
+        items=[_list_item(item) for item in items],
+        total=total,
+        page=page,
+        page_size=page_size,
+        has_budget=has_budget,
+    )
+
+
+@router.get("/{product_id}", response_model=ProductDetail)
+def get_product(
+    product_id: int = Path(gt=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ProductDetail:
+    found = service.get_product(db, user, product_id)
+    if found is None:
+        raise AppError(404, "PRODUCT_NOT_FOUND", "Product not found")
+    item, has_budget = found
+    product, result = item.product, item.result
+    instalment = result.feasible_instalment
+    return ProductDetail(
+        id=product.id,
+        catalog_key=product.catalog_key,
+        name=product.name,
+        brand=product.brand,
+        description=product.description,
+        category_id=product.category_id,
+        specifications=product.specifications,
+        image_url=product.image_url,
+        offers=[OfferRead.model_validate(offer) for offer in product.offers],
+        best_offer=OfferRead.model_validate(item.best_offer) if item.best_offer else None,
+        verdict=result.verdict,
+        reason=result.reason,
+        cash_allowed=result.cash_allowed,
+        months_to_save=result.months_to_save,
+        feasible_instalment=(
+            InstalmentOptionRead(
+                monthly_amount=instalment.monthly_amount,
+                num_months=instalment.num_months,
+                total=instalment.total,
+            )
+            if instalment
+            else None
+        ),
+        score=item.score,
+        has_budget=has_budget,
+    )

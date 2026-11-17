@@ -126,3 +126,16 @@ def test_seed_marks_removed_demo_offers_unavailable(db, monkeypatch):
     assert offer is not None
     assert offer.availability == "unavailable"
     assert offer.last_checked_at is not None
+
+
+def test_catalog_api_lists_categories_sorted_by_name(client, db):
+    db.add_all([Category(name="Zz categories test"), Category(name="Aa categories test")])
+    db.flush()
+
+    response = client.get("/api/v1/catalog/categories")
+
+    assert response.status_code == 200
+    body = response.json()
+    names = [category["name"] for category in body]
+    assert names.index("Aa categories test") < names.index("Zz categories test")
+    assert all(set(category) == {"id", "name"} for category in body)

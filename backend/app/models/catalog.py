@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -83,3 +84,29 @@ class ProductOffer(TimestampMixin, Base):
 
     product: Mapped[Product] = relationship(back_populates="offers")
     shop: Mapped[Shop] = relationship(back_populates="offers")
+
+
+class ProductChunk(Base):
+    """One embeddable piece of text of a product (see app/services/chunking.py).
+
+    ``content_hash`` lets the indexer skip chunks whose text did not change.
+    ``embedded_at`` stays NULL until the vector is safely stored in Qdrant.
+    """
+
+    __tablename__ = "product_chunks"
+    __table_args__ = (
+        UniqueConstraint("product_id", "chunk_idx", name="uq_product_chunks_product_idx"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), index=True
+    )
+    chunk_idx: Mapped[int] = mapped_column(Integer)
+    chunk_type: Mapped[str] = mapped_column(String(20))  # a ChunkType value
+    text: Mapped[str] = mapped_column(Text)
+    content_hash: Mapped[str] = mapped_column(String(64))  # sha256 hex of text
+    embedding_model: Mapped[str | None] = mapped_column(String(200))
+    embedded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    product: Mapped[Product] = relationship()

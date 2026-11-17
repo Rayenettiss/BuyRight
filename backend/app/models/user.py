@@ -9,6 +9,7 @@ from app.core.db import Base, TimestampMixin
 from app.models.enums import UserRole, UserStatus, text_enum
 
 if TYPE_CHECKING:
+    from app.models.onboarding import OnboardingProgress
     from app.models.profile import (
         Budget,
         Category,

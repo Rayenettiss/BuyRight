@@ -45,3 +45,8 @@ class ProductPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+class CategoryRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str

@@ -1,0 +1,859 @@
+[
+  {
+    "key": "lap-hp-pavilion-i5-16-512",
+    "name": "Pavilion 15-eg3012nk",
+    "brand": "HP",
+    "category": "Laptops",
+    "description": "PC portable 15,6 pouces équilibré pour les études et le télétravail : processeur Intel Core i5-1335U, 16 Go de RAM et SSD de 512 Go. Écran Full HD IPS, clavier confortable et autonomie suffisante pour une journée de cours.",
+    "specifications": {
+      "processor": "Intel Core i5-1335U",
+      "ram_gb": 16,
+      "storage": "512 GB SSD",
+      "screen_inches": 15.6,
+      "resolution": "1920x1080",
+      "weight_kg": 1.75,
+      "os": "Windows 11"
+    }
+  },
+  {
+    "key": "lap-hp-15-i3-8-256",
+    "name": "15-fd0034nk",
+    "brand": "HP",
+    "category": "Laptops",
+    "description": "Ordinateur portable d'entrée de gamme pour la bureautique, la navigation web et la visioconférence. Processeur Intel Core i3-1315U, 8 Go de RAM, SSD de 256 Go.",
+    "specifications": {
+      "processor": "Intel Core i3-1315U",
+      "ram_gb": 8,
+      "storage": "256 GB SSD",
+      "screen_inches": 15.6,
+      "resolution": "1920x1080",
+      "weight_kg": 1.59,
+      "os": "Windows 11"
+    }
+  },
+  {
+    "key": "lap-lenovo-ideapad3-8-512",
+    "name": "IdeaPad Slim 3 15IAH8 (8 Go / 512 Go)",
+    "brand": "Lenovo",
+    "category": "Laptops",
+    "description": "PC portable fin et léger pour le travail quotidien. Intel Core i5-12450H, 8 Go de RAM DDR4 et SSD NVMe de 512 Go. Écran 15,6 pouces Full HD anti-reflets.",
+    "specifications": {
+      "processor": "Intel Core i5-12450H",
+      "ram_gb": 8,
+      "storage": "512 GB SSD",
+      "screen_inches": 15.6,
+      "resolution": "1920x1080",
+      "weight_kg": 1.62,
+      "os": "Windows 11"
+    }
+  },
+  {
+    "key": "lap-lenovo-ideapad3-16-1tb",
+    "name": "IdeaPad Slim 3 15IAH8 (16 Go / 1 To)",
+    "brand": "Lenovo",
+    "category": "Laptops",
+    "description": "Même châssis que l'IdeaPad Slim 3 15IAH8 mais avec 16 Go de RAM et un SSD de 1 To.\nIdéal pour un étudiant en informatique ou en ingénierie qui lance plusieurs outils en même temps : environnement de développement, machines virtuelles légères, navigateur chargé et suite bureautique. Le processeur Intel Core i5-12450H (8 cœurs) reste réactif en compilation et en multitâche, et la mémoire de 16 Go laisse de la marge pour Docker ou Android Studio.\nLe stockage de 1 To permet de garder les projets, les cours et les logiciels sur la machine sans carte externe. Le clavier avec pavé numérique, l'écran 15,6 pouces Full HD anti-reflets et le poids de 1,62 kg en font un compagnon correct pour le campus.\nLa connectique comprend deux ports USB-A, un USB-C, une sortie HDMI 1.4 et un lecteur de carte SD. Le Wi-Fi 6 assure une connexion stable dans les résidences universitaires où le réseau est souvent saturé aux heures de pointe, et la webcam avec obturateur physique protège la vie privée pendant les cours en ligne.\nLa batterie de 47 Wh tient une journée de cours légère ; pour les longues sessions de programmation, mieux vaut garder le chargeur dans le sac. Windows 11 Famille est préinstallé, et le SSD NVMe permet un démarrage en quelques secondes.\nCôté entretien, le SSD est accessible par une trappe, ce qui permet d'ajouter plus tard un second disque. Le châssis en plastique renforcé résiste bien au transport quotidien, et le clavier résistant aux éclaboussures supporte les accidents de cafétéria. La garantie constructeur est de deux ans et les pilotes sont mis à jour régulièrement par Lenovo Vantage.",
+    "specifications": {
+      "processor": "Intel Core i5-12450H",
+      "ram_gb": 16,
+      "storage": "1 TB SSD",
+      "screen_inches": 15.6,
+      "resolution": "1920x1080",
+      "weight_kg": 1.62,
+      "battery": "47 Wh",
+      "os": "Windows 11"
+    }
+  },
+  {
+    "key": "lap-asus-tuf-4050",
+    "name": "TUF Gaming F15 FX507ZU4 RTX 4050",
+    "brand": "ASUS",
+    "category": "Laptops",
+    "description": "PC portable gamer 15,6 pouces avec carte graphique NVIDIA GeForce RTX 4050 (6 Go), processeur Intel Core i5-12500H, 16 Go de RAM et SSD de 512 Go. Écran 144 Hz.\nLe TUF Gaming F15 est construit pour durer : châssis certifié MIL-STD-810H, clavier RGB à une zone et système de refroidissement à double ventilateur avec métal liquide en option sur certaines versions. La RTX 4050 fait tourner les jeux récents en Full HD avec des réglages élevés, et profite du DLSS 3 pour gagner en fluidité dans les titres compatibles.\nL'écran IPS de 15,6 pouces à 144 Hz offre un affichage fluide pour les jeux compétitifs comme Valorant, Fortnite ou Counter-Strike 2, et la dalle couvre bien l'espace sRGB pour un usage créatif léger. Le Wi-Fi 6, le Bluetooth 5.2, le port USB-C avec DisplayPort et la sortie HDMI 2.1 permettent de brancher un écran externe.\nLa batterie de 56 Wh suffit pour la bureautique mais pas pour jouer loin d'une prise : le laptop est pensé pour être branché pendant les sessions de jeu. Deux emplacements M.2 permettent d'ajouter un second SSD plus tard, et la RAM DDR5 est extensible jusqu'à 32 Go.\nLe poids de 2,2 kg et l'épaisseur de 24,9 mm restent raisonnables pour un laptop gaming, mais le chargeur de 150 W est volumineux. Un bon choix pour étudier la journée et jouer le soir.",
+    "specifications": {
+      "processor": "Intel Core i5-12500H",
+      "gpu": "NVIDIA GeForce RTX 4050 6GB",
+      "ram_gb": 16,
+      "storage": "512 GB SSD",
+      "screen_inches": 15.6,
+      "refresh_rate_hz": 144,
+      "weight_kg": 2.2,
+      "os": "Windows 11"
+    }
+  },
+  {
+    "key": "lap-asus-tuf-4060",
+    "name": "TUF Gaming F15 FX507ZV4 RTX 4060",
+    "brand": "ASUS",
+    "category": "Laptops",
+    "description": "Version plus puissante du TUF Gaming F15 : processeur Intel Core i7-12700H, carte graphique NVIDIA GeForce RTX 4060 (8 Go), 16 Go de RAM et SSD de 1 To. Écran Full HD 144 Hz. Pour jouer en détails élevés et pour le montage vidéo ou la 3D.",
+    "specifications": {
+      "processor": "Intel Core i7-12700H",
+      "gpu": "NVIDIA GeForce RTX 4060 8GB",
+      "ram_gb": 16,
+      "storage": "1 TB SSD",
+      "screen_inches": 15.6,
+      "refresh_rate_hz": 144,
+      "weight_kg": 2.2,
+      "os": "Windows 11"
+    }
+  },
+  {
+    "key": "lap-macbook-air-m2-8-256",
+    "name": "MacBook Air M2 (8 Go / 256 Go)",
+    "brand": "Apple",
+    "category": "Laptops",
+    "description": "Ultraportable Apple avec puce M2, 8 Go de mémoire unifiée et SSD de 256 Go. Écran Liquid Retina de 13,6 pouces, conception sans ventilateur, silencieux, jusqu'à 18 heures d'autonomie.",
+    "specifications": {
+      "processor": "Apple M2",
+      "ram_gb": 8,
+      "storage": "256 GB SSD",
+      "screen_inches": 13.6,
+      "weight_kg": 1.24,
+      "os": "macOS"
+    }
+  },
+  {
+    "key": "lap-macbook-air-m2-16-512",
+    "name": "MacBook Air M2 (16 Go / 512 Go)",
+    "brand": "Apple",
+    "category": "Laptops",
+    "description": "MacBook Air 13,6 pouces avec puce Apple M2, 16 Go de mémoire unifiée et SSD de 512 Go.\nLa mémoire de 16 Go fait une vraie différence pour le montage vidéo dans Final Cut Pro ou DaVinci Resolve, la retouche photo sous Lightroom et Photoshop, la création graphique dans Figma ou Illustrator et le développement iOS. La puce M2 avec 8 cœurs de processeur et 10 cœurs graphiques gère ces tâches sans ventilateur et sans bruit.\nL'écran Liquid Retina de 13,6 pouces affiche 500 nits et un large gamut colorimétrique P3, très apprécié des designers, des photographes et des monteurs vidéo. La webcam 1080p, les quatre haut-parleurs et le système de trois micros rendent les appels vidéo agréables.\nLa connectique se limite à deux ports Thunderbolt/USB 4, une prise casque et le port de charge MagSafe. Il faut un hub pour brancher des périphériques classiques ou un second écran. L'autonomie atteint environ 15 heures d'usage réel, et le poids de 1,24 kg se glisse dans n'importe quel sac.\nmacOS reçoit des mises à jour régulières pendant de nombreuses années, ce qui garantit une machine qui reste utilisable longtemps.\nPour les étudiants en design, en architecture ou en cinéma, c'est l'un des laptops les plus recommandés : le stockage de 512 Go contient plusieurs projets en cours, et la gestion de l'énergie de la puce M2 garde la machine fraîche même pendant un export vidéo. Les applications iPhone et iPad se lancent aussi directement sur le Mac, ce qui élargit encore les possibilités.",
+    "specifications": {
+      "processor": "Apple M2",
+      "ram_gb": 16,
+      "storage": "512 GB SSD",
+      "screen_inches": 13.6,
+      "weight_kg": 1.24,
+      "os": "macOS"
+    }
+  },
+  {
+    "key": "lap-dell-inspiron-15-3520",
+    "name": "Inspiron 15 3520",
+    "brand": "Dell",
+    "category": "Laptops",
+    "description": "Laptop 15,6 pouces polyvalent pour la famille et les études : Intel Core i5-1235U, 8 Go de RAM, SSD de 512 Go. Écran Full HD 120 Hz et clavier avec pavé numérique.",
+    "specifications": {
+      "processor": "Intel Core i5-1235U",
+      "ram_gb": 8,
+      "storage": "512 GB SSD",
+      "screen_inches": 15.6,
+      "refresh_rate_hz": 120,
+      "weight_kg": 1.65,
+      "os": "Windows 11"
+    }
+  },
+  {
+    "key": "lap-acer-aspire-3-ryzen5",
+    "name": "Aspire 3 A315-44P",
+    "brand": "Acer",
+    "category": "Laptops",
+    "description": "Laptop abordable avec processeur AMD Ryzen 5 5500U, 8 Go de RAM et SSD de 512 Go. Écran 15,6 pouces Full HD. Convient pour la bureautique, les cours en ligne et le multimédia.",
+    "specifications": {
+      "processor": "AMD Ryzen 5 5500U",
+      "ram_gb": 8,
+      "storage": "512 GB SSD",
+      "screen_inches": 15.6,
+      "weight_kg": 1.7,
+      "os": "Windows 11"
+    }
+  },
+  {
+    "key": "lap-lenovo-yoga-7-2in1",
+    "name": "Yoga 7 2-en-1 14IRL8",
+    "brand": "Lenovo",
+    "category": "Laptops",
+    "description": "Convertible 2-en-1 tactile de 14 pouces : écran rotatif à 360 degrés, stylet compatible, Intel Core i7-1360P, 16 Go de RAM et SSD de 1 To. Idéal pour prendre des notes à la main et dessiner.",
+    "specifications": {
+      "processor": "Intel Core i7-1360P",
+      "ram_gb": 16,
+      "storage": "1 TB SSD",
+      "screen_inches": 14,
+      "touchscreen": true,
+      "weight_kg": 1.57,
+      "os": "Windows 11"
+    }
+  },
+  {
+    "key": "pc-hp-all-in-one-24",
+    "name": "All-in-One 24-cb1010nk",
+    "brand": "HP",
+    "category": "Desktop PCs",
+    "description": "Ordinateur tout-en-un avec écran 23,8 pouces Full HD, Intel Core i5-1235U, 8 Go de RAM et SSD de 512 Go. Clavier et souris sans fil fournis, parfait pour le bureau ou le salon.",
+    "specifications": {
+      "processor": "Intel Core i5-1235U",
+      "ram_gb": 8,
+      "storage": "512 GB SSD",
+      "screen_inches": 23.8,
+      "os": "Windows 11"
+    }
+  },
+  {
+    "key": "mon-samsung-odyssey-g5-27",
+    "name": "Odyssey G5 27\" QHD 144 Hz incurvé",
+    "brand": "Samsung",
+    "category": "Monitors",
+    "description": "Écran gaming incurvé 27 pouces de résolution QHD (2560x1440), fréquence de 144 Hz et temps de réponse de 1 ms. Compatible AMD FreeSync Premium.",
+    "specifications": {
+      "screen_inches": 27,
+      "resolution": "2560x1440",
+      "refresh_rate_hz": 144,
+      "panel": "VA",
+      "curved": true,
+      "response_time_ms": 1
+    }
+  },
+  {
+    "key": "mon-lg-24mp400",
+    "name": "24MP400-B 24\" IPS Full HD",
+    "brand": "LG",
+    "category": "Monitors",
+    "description": "Écran 24 pouces IPS Full HD à 75 Hz, bordures fines et technologie anti-scintillement. Un bon moniteur de bureau pour le travail et le multimédia.",
+    "specifications": {
+      "screen_inches": 24,
+      "resolution": "1920x1080",
+      "refresh_rate_hz": 75,
+      "panel": "IPS",
+      "ports": "HDMI, D-Sub"
+    }
+  },
+  {
+    "key": "mon-dell-u2723qe",
+    "name": "UltraSharp U2723QE",
+    "brand": "Dell",
+    "category": "Monitors",
+    "description": "Moniteur professionnel 27 pouces 4K UHD avec dalle IPS Black, couverture colorimétrique étendue et port USB-C de 90 W qui charge le laptop et affiche l'image avec un seul câble. Hub USB intégré.",
+    "specifications": {
+      "screen_inches": 27,
+      "resolution": "3840x2160",
+      "refresh_rate_hz": 60,
+      "panel": "IPS Black",
+      "usb_c": "90 W power delivery"
+    }
+  },
+  {
+    "key": "prn-hp-smart-tank-515",
+    "name": "Smart Tank 515 Wireless",
+    "brand": "HP",
+    "category": "Printers",
+    "description": "Imprimante multifonction à réservoirs d'encre rechargeables : impression, copie et numérisation en couleur, Wi-Fi. Très économique à l'usage pour les devoirs, les documents administratifs et les gros volumes à la maison.",
+    "specifications": {
+      "type": "ink tank all-in-one",
+      "functions": [
+        "print",
+        "copy",
+        "scan"
+      ],
+      "wifi": true,
+      "colour": true
+    }
+  },
+  {
+    "key": "prn-canon-pixma-g3430",
+    "name": "PIXMA G3430",
+    "brand": "Canon",
+    "category": "Printers",
+    "description": "Imprimante multifonction à réservoirs rechargeables avec Wi-Fi. Faible coût par page, bouteilles d'encre fournies, impression couleur de photos et de documents.",
+    "specifications": {
+      "type": "ink tank all-in-one",
+      "functions": [
+        "print",
+        "copy",
+        "scan"
+      ],
+      "wifi": true,
+      "colour": true
+    }
+  },
+  {
+    "key": "prn-brother-hl-l2350dw",
+    "name": "HL-L2350DW",
+    "brand": "Brother",
+    "category": "Printers",
+    "description": "Imprimante laser monochrome compacte avec impression recto verso automatique et Wi-Fi. Rapide et fiable pour imprimer beaucoup de pages en noir et blanc au bureau.",
+    "specifications": {
+      "type": "mono laser",
+      "duplex": true,
+      "wifi": true,
+      "colour": false,
+      "speed_ppm": 30
+    }
+  },
+  {
+    "key": "ph-samsung-a55-128",
+    "name": "Galaxy A55 5G 128 Go",
+    "brand": "Samsung",
+    "category": "Smartphones",
+    "description": "Smartphone milieu de gamme 5G avec écran Super AMOLED 6,6 pouces à 120 Hz, triple capteur photo de 50 MP, batterie de 5000 mAh et châssis métallique résistant à l'eau (IP67). 8 Go de RAM et 128 Go de stockage.",
+    "specifications": {
+      "ram_gb": 8,
+      "storage_gb": 128,
+      "screen_inches": 6.6,
+      "battery_mah": 5000,
+      "network": "5G",
+      "main_camera_mp": 50
+    }
+  },
+  {
+    "key": "ph-samsung-a55-256",
+    "name": "Galaxy A55 5G 256 Go",
+    "brand": "Samsung",
+    "category": "Smartphones",
+    "description": "Galaxy A55 5G en version 8 Go de RAM et 256 Go de stockage. Écran Super AMOLED 6,6 pouces à 120 Hz, triple capteur photo de 50 MP, batterie de 5000 mAh, résistant à l'eau IP67.",
+    "specifications": {
+      "ram_gb": 8,
+      "storage_gb": 256,
+      "screen_inches": 6.6,
+      "battery_mah": 5000,
+      "network": "5G",
+      "main_camera_mp": 50
+    }
+  },
+  {
+    "key": "ph-samsung-a35",
+    "name": "Galaxy A35 5G 128 Go",
+    "brand": "Samsung",
+    "category": "Smartphones",
+    "description": "Smartphone 5G accessible avec écran Super AMOLED 6,6 pouces, batterie de 5000 mAh et mises à jour logicielles garanties pendant plusieurs années. Simple à utiliser, un bon choix pour un premier smartphone ou pour les parents.",
+    "specifications": {
+      "ram_gb": 6,
+      "storage_gb": 128,
+      "screen_inches": 6.6,
+      "battery_mah": 5000,
+      "network": "5G",
+      "main_camera_mp": 50
+    }
+  },
+  {
+    "key": "ph-iphone-15-128",
+    "name": "iPhone 15 128 Go",
+    "brand": "Apple",
+    "category": "Smartphones",
+    "description": "iPhone 15 avec puce A16 Bionic, écran Super Retina XDR de 6,1 pouces avec Dynamic Island, appareil photo principal de 48 MP et port USB-C. Capacité de 128 Go.",
+    "specifications": {
+      "storage_gb": 128,
+      "screen_inches": 6.1,
+      "main_camera_mp": 48,
+      "network": "5G",
+      "os": "iOS 17",
+      "chip": "A16 Bionic"
+    }
+  },
+  {
+    "key": "ph-iphone-15-256",
+    "name": "iPhone 15 256 Go",
+    "brand": "Apple",
+    "category": "Smartphones",
+    "description": "iPhone 15 en version 256 Go.\nLa puce A16 Bionic offre de la puissance pour les jeux et la retouche photo, tandis que l'écran Super Retina XDR de 6,1 pouces avec Dynamic Island affiche des couleurs riches et une luminosité élevée en extérieur. Le capteur principal de 48 MP produit des photos détaillées, et le mode portrait permet de recadrer le sujet après la prise de vue.\nLe port USB-C remplace enfin Lightning et permet d'utiliser le même câble que le MacBook ou l'iPad. L'iPhone 15 supporte la charge MagSafe et la recharge sans fil Qi, ainsi que la connexion satellite pour les urgences dans certains pays.\nLe stockage de 256 Go convient à ceux qui filment beaucoup en 4K, installent beaucoup d'applications ou gardent de grandes photothèques hors iCloud. Le téléphone reçoit les mises à jour d'iOS pendant de longues années, ce qui préserve sa valeur de revente. La batterie tient une journée complète avec un usage normal.\nCôté photo, la caméra ultra grand-angle de 12 MP et le mode Nuit améliorent les scènes sombres, et les vidéos en 4K à 60 images par seconde sont stabilisées. L'iPhone 15 existe en cinq coloris pastel. Il se synchronise facilement avec les autres appareils Apple, de l'Apple Watch aux AirPods, et AirDrop simplifie le partage de fichiers entre amis. La protection de la vie privée reste un argument fort de l'écosystème.",
+    "specifications": {
+      "storage_gb": 256,
+      "screen_inches": 6.1,
+      "main_camera_mp": 48,
+      "network": "5G",
+      "os": "iOS 17",
+      "chip": "A16 Bionic"
+    }
+  },
+  {
+    "key": "ph-xiaomi-redmi-note13pro",
+    "name": "Redmi Note 13 Pro 5G 8/256 Go",
+    "brand": "Xiaomi",
+    "category": "Smartphones",
+    "description": "Smartphone 5G avec capteur photo de 200 MP, écran AMOLED 6,67 pouces à 120 Hz, charge rapide de 67 W et batterie de 5100 mAh. 8 Go de RAM et 256 Go de stockage. Excellent rapport qualité-prix pour la photo.",
+    "specifications": {
+      "ram_gb": 8,
+      "storage_gb": 256,
+      "screen_inches": 6.67,
+      "battery_mah": 5100,
+      "network": "5G",
+      "main_camera_mp": 200
+    }
+  },
+  {
+    "key": "ph-xiaomi-redmi-13c",
+    "name": "Redmi 13C 4G 128 Go",
+    "brand": "Xiaomi",
+    "category": "Smartphones",
+    "description": "Smartphone d'entrée de gamme très simple, écran 6,74 pouces, batterie de 5000 mAh, double carte SIM. Suffisant pour appeler, utiliser WhatsApp, Facebook et regarder des vidéos.",
+    "specifications": {
+      "ram_gb": 4,
+      "storage_gb": 128,
+      "screen_inches": 6.74,
+      "battery_mah": 5000,
+      "network": "4G"
+    }
+  },
+  {
+    "key": "ph-samsung-s24-ultra",
+    "name": "Galaxy S24 Ultra 5G 256 Go",
+    "brand": "Samsung",
+    "category": "Smartphones",
+    "description": "Smartphone haut de gamme avec stylet S Pen intégré, écran Dynamic AMOLED 2X de 6,8 pouces et fonctions d'intelligence artificielle Galaxy AI.\nLe capteur principal de 200 MP, le téléobjectif 5x et le mode nuit en font l'un des meilleurs photophones du marché, capable de filmer en 8K. La puce Snapdragon 8 Gen 3 for Galaxy gère sans effort les jeux exigeants et le multitâche, et le châssis en titane est résistant aux chocs.\nGalaxy AI propose la traduction en direct des appels, la transcription des notes vocales et la recherche par cercle. Le S Pen sert à annoter les documents, signer des PDF et dessiner.\nLa batterie de 5000 mAh tient une journée et demie, et la charge rapide de 45 W est complétée par la recharge sans fil. Version 12 Go de RAM et 256 Go de stockage, mises à jour garanties pendant sept ans.\nL'écran plat avec revêtement anti-reflet est très lisible en plein soleil, et le verre Gorilla Armor réduit les rayures. L'Ultra supporte le Wi-Fi 7, l'eSIM et la connexion Samsung DeX pour utiliser le téléphone comme un petit ordinateur sur un moniteur externe. Les quatre capteurs arrière couvrent l'ultra grand-angle, le grand-angle, le téléobjectif 3x et le téléobjectif 5x, ce qui rend le zoom très polyvalent pour les concerts et les voyages.",
+    "specifications": {
+      "ram_gb": 12,
+      "storage_gb": 256,
+      "screen_inches": 6.8,
+      "battery_mah": 5000,
+      "network": "5G",
+      "main_camera_mp": 200
+    }
+  },
+  {
+    "key": "tab-ipad-10-64",
+    "name": "iPad 10e génération 64 Go Wi-Fi",
+    "brand": "Apple",
+    "category": "Tablets",
+    "description": "iPad avec écran Liquid Retina de 10,9 pouces, puce A14 Bionic et USB-C. Parfait pour regarder des vidéos, lire, dessiner avec l'Apple Pencil et suivre des cours en ligne.",
+    "specifications": {
+      "storage_gb": 64,
+      "screen_inches": 10.9,
+      "chip": "A14 Bionic",
+      "connectivity": "Wi-Fi",
+      "os": "iPadOS"
+    }
+  },
+  {
+    "key": "tab-samsung-tab-a9plus",
+    "name": "Galaxy Tab A9+ 11\" 64 Go",
+    "brand": "Samsung",
+    "category": "Tablets",
+    "description": "Tablette Android avec écran de 11 pouces à 90 Hz, quatre haut-parleurs et batterie de 7040 mAh. Pratique pour les films, la lecture et le contrôle parental à la maison.",
+    "specifications": {
+      "storage_gb": 64,
+      "ram_gb": 4,
+      "screen_inches": 11,
+      "battery_mah": 7040,
+      "os": "Android"
+    }
+  },
+  {
+    "key": "tab-lenovo-m10-3rd",
+    "name": "Tab M10 3e génération 10.1\" 64 Go",
+    "brand": "Lenovo",
+    "category": "Tablets",
+    "description": "Tablette familiale de 10,1 pouces avec mode enfant, double haut-parleurs et batterie longue durée. Idéale pour les enfants et pour les cours à distance.",
+    "specifications": {
+      "storage_gb": 64,
+      "ram_gb": 4,
+      "screen_inches": 10.1,
+      "os": "Android"
+    }
+  },
+  {
+    "key": "acc-logitech-mx-master-3s",
+    "name": "MX Master 3S",
+    "brand": "Logitech",
+    "category": "Accessories",
+    "description": "Wireless ergonomic mouse with silent clicks, 8000 DPI sensor and a MagSpeed scroll wheel. Connects to up to three devices over Bluetooth or the Logi Bolt receiver. Made for office work and creative software.",
+    "specifications": {
+      "dpi": 8000,
+      "connectivity": "Bluetooth, Logi Bolt",
+      "battery": "70 days",
+      "buttons": 7
+    }
+  },
+  {
+    "key": "tv-samsung-55-cu7000",
+    "name": "Crystal UHD 55\" CU7000 4K",
+    "brand": "Samsung",
+    "category": "TVs",
+    "description": "Téléviseur 55 pouces 4K Crystal UHD avec processeur Crystal 4K, HDR et Smart TV Tizen (Netflix, YouTube, Prime Video). Un format idéal pour le salon.",
+    "specifications": {
+      "screen_inches": 55,
+      "resolution": "3840x2160",
+      "panel": "LED",
+      "hdr": true,
+      "smart_tv": true,
+      "refresh_rate_hz": 50
+    }
+  },
+  {
+    "key": "tv-lg-50-ur78",
+    "name": "50UR78006LK 50\" 4K",
+    "brand": "LG",
+    "category": "TVs",
+    "description": "Smart TV LG 50 pouces 4K UHD avec processeur α5 Gen6, webOS et compatibilité HDR10. Télécommande Magic Remote en option.",
+    "specifications": {
+      "screen_inches": 50,
+      "resolution": "3840x2160",
+      "panel": "LED",
+      "hdr": true,
+      "smart_tv": true
+    }
+  },
+  {
+    "key": "tv-samsung-65-qled-q60d",
+    "name": "QLED 65\" Q60D 4K",
+    "brand": "Samsung",
+    "category": "TVs",
+    "description": "Téléviseur QLED 65 pouces 4K avec technologie Quantum Dot pour des couleurs vives, mode jeu et fréquence de 120 Hz. Très grand écran pour une pièce spacieuse.",
+    "specifications": {
+      "screen_inches": 65,
+      "resolution": "3840x2160",
+      "panel": "QLED",
+      "hdr": true,
+      "smart_tv": true,
+      "refresh_rate_hz": 120
+    }
+  },
+  {
+    "key": "tv-tcl-43-p635",
+    "name": "43P635 43\" 4K Google TV",
+    "brand": "TCL",
+    "category": "TVs",
+    "description": "Petite télévision 43 pouces 4K sous Google TV, avec Dolby Vision et commande vocale. Adaptée à une chambre ou à un petit salon.",
+    "specifications": {
+      "screen_inches": 43,
+      "resolution": "3840x2160",
+      "panel": "LED",
+      "hdr": true,
+      "smart_tv": true
+    }
+  },
+  {
+    "key": "tv-lg-oled55c3",
+    "name": "OLED55C36LC 55\" OLED evo 4K",
+    "brand": "LG",
+    "category": "TVs",
+    "description": "Téléviseur OLED evo de 55 pouces 4K, la référence pour le cinéma à la maison et le jeu vidéo.\nChaque pixel s'éclaire individuellement : les noirs sont parfaits, le contraste est infini et les angles de vision sont larges. Le processeur α9 Gen6 optimise l'image et le son, et le panneau evo gagne en luminosité par rapport aux anciens OLED. Dolby Vision et Dolby Atmos sont pris en charge.\nPour les joueurs sur PlayStation 5 et Xbox Series X, les quatre ports HDMI 2.1 acceptent le 4K à 120 Hz, le VRR, le G-Sync et le FreeSync avec un temps de réponse inférieur à 1 ms. Le Game Optimizer regroupe tous les réglages utiles.\nwebOS 23 donne accès à toutes les applications de streaming, et la télécommande Magic Remote permet de naviguer au pointeur. Le design ultra fin se fixe au mur sans espace. Attention aux images fixes très longues, qui peuvent marquer l'écran.\nLa luminosité maximale élevée rend l'image lisible même dans un salon éclairé, et le revêtement anti-reflet limite les reflets des fenêtres. Le son 2.2 canaux de 40 W reste correct, mais une barre de son compatible eARC complète bien l'installation pour la musique et les films. Le pied central est stable et la dalle peut aussi être fixée au mur avec un support dédié. La télécommande vocale comprend l'arabe et le français.",
+    "specifications": {
+      "screen_inches": 55,
+      "resolution": "3840x2160",
+      "panel": "OLED",
+      "hdr": true,
+      "smart_tv": true,
+      "refresh_rate_hz": 120,
+      "hdmi_ports": "4x HDMI 2.1"
+    }
+  },
+  {
+    "key": "au-jbl-flip6",
+    "name": "Flip 6",
+    "brand": "JBL",
+    "category": "Audio",
+    "description": "Enceinte Bluetooth portable et étanche (IP67) avec un son puissant et des basses profondes, 12 heures d'autonomie. Idéale pour la plage, les sorties entre amis et les fêtes. Peut être couplée à d'autres enceintes JBL avec PartyBoost.",
+    "specifications": {
+      "connectivity": "Bluetooth 5.1",
+      "battery_hours": 12,
+      "water_resistance": "IP67",
+      "type": "portable speaker"
+    }
+  },
+  {
+    "key": "au-sony-wh1000xm5",
+    "name": "WH-1000XM5",
+    "brand": "Sony",
+    "category": "Audio",
+    "description": "Wireless over-ear headphones with industry-leading active noise cancelling.\nEight microphones and two processors adapt the cancellation to your environment, which makes them popular for flights, open offices and commuting. Sound is rich and detailed, with LDAC support for high-resolution audio over Bluetooth, and the Sony Headphones app offers a full equaliser.\nBattery life reaches 30 hours with noise cancelling on, and a three-minute quick charge gives three hours of playback. The headphones fold flat and ship with a hard case. Multipoint connection lets you stay connected to a laptop and a phone at once, and touch controls on the right ear cup handle calls and volume.\nCall quality is excellent thanks to the beamforming microphones, which makes them just as useful for video meetings as for music.\nComfort is a strong point: the soft-fit leather ear pads and the lightweight 250 g body make long listening sessions easy. An auto-pause sensor stops the music when you take the headphones off, and Speak-to-Chat lowers the volume as soon as you start talking. The ambient sound mode lets you hear announcements in stations and airports without removing them, and the carrying case keeps them protected in a backpack.",
+    "specifications": {
+      "type": "over-ear headphones",
+      "noise_cancelling": true,
+      "connectivity": "Bluetooth 5.2, LDAC",
+      "battery_hours": 30,
+      "weight_g": 250
+    }
+  },
+  {
+    "key": "au-apple-airpods-pro2",
+    "name": "AirPods Pro (2e génération) USB-C",
+    "brand": "Apple",
+    "category": "Audio",
+    "description": "Écouteurs sans fil avec réduction active du bruit, mode transparence adaptatif et audio spatial. Boîtier de charge MagSafe USB-C. Se connectent instantanément aux appareils Apple.",
+    "specifications": {
+      "type": "true wireless earbuds",
+      "noise_cancelling": true,
+      "connectivity": "Bluetooth 5.3",
+      "battery_hours": 6
+    }
+  },
+  {
+    "key": "au-jbl-tune-510bt",
+    "name": "Tune 510BT",
+    "brand": "JBL",
+    "category": "Audio",
+    "description": "Casque Bluetooth supra-auriculaire léger et pliable avec le son JBL Pure Bass, 40 heures d'autonomie et microphone intégré pour les appels. Un casque simple pour le quotidien.",
+    "specifications": {
+      "type": "on-ear headphones",
+      "noise_cancelling": false,
+      "connectivity": "Bluetooth 5.0",
+      "battery_hours": 40
+    }
+  },
+  {
+    "key": "hc-lg-soundbar-s40q",
+    "name": "Barre de son S40Q 2.1",
+    "brand": "LG",
+    "category": "Home Cinema",
+    "description": "Barre de son 2.1 avec caisson de basses sans fil, 300 W de puissance, entrée HDMI ARC et optique. Améliore le son d'un téléviseur pour les films, les matchs et la musique.",
+    "specifications": {
+      "channels": "2.1",
+      "power_w": 300,
+      "subwoofer": "wireless",
+      "connectivity": "HDMI ARC, optical, Bluetooth"
+    }
+  },
+  {
+    "key": "fr-samsung-rt38",
+    "name": "RT38 Réfrigérateur No Frost 385 L",
+    "brand": "Samsung",
+    "category": "Refrigerators",
+    "description": "Réfrigérateur-congélateur à congélateur en haut avec technologie No Frost : pas de givre, pas de dégivrage manuel. Capacité totale de 385 litres, compresseur Digital Inverter silencieux et économe, étagères en verre.",
+    "specifications": {
+      "capacity": "385 L",
+      "no_frost": true,
+      "type": "top freezer",
+      "energy_class": "F",
+      "noise_db": 36
+    }
+  },
+  {
+    "key": "fr-lg-side-by-side-617",
+    "name": "GSXV90 Side by Side 617 L",
+    "brand": "LG",
+    "category": "Refrigerators",
+    "description": "Réfrigérateur américain Side by Side de 617 litres pour les grandes familles.\nDeux portes côte à côte, distributeur d'eau et de glaçons avec raccordement à l'arrivée d'eau, technologie No Frost multi-flux et compresseur Linear Inverter garanti dix ans. La zone Door-in-Door permet de prendre les boissons sans ouvrir complètement la porte.\nL'intérieur est organisé en plusieurs bacs : un grand bac à légumes avec contrôle de l'humidité, des balconnets profonds, des étagères réglables et un compartiment Fresh 0 zone pour la viande et le poisson. L'éclairage LED est réparti sur les côtés.\nL'application ThinQ permet de surveiller la température et d'être alerté si une porte reste ouverte. Prévoir un espace d'environ 91 cm de large et suffisamment de dégagement pour l'ouverture des deux portes.\nLe niveau sonore reste faible grâce au compresseur Inverter, et la fonction vacances réduit la consommation lors des longues absences. Les poignées intégrées donnent une ligne épurée qui s'harmonise avec une cuisine moderne, et la finition inox anti-traces limite les marques de doigts. Le congélateur dispose de trois tiroirs profonds pour stocker les repas préparés à l'avance et les grandes quantités achetées en gros.",
+    "specifications": {
+      "capacity": "617 L",
+      "no_frost": true,
+      "type": "side by side",
+      "ice_dispenser": true,
+      "energy_class": "F",
+      "noise_db": 38
+    }
+  },
+  {
+    "key": "fr-condor-combine-330",
+    "name": "Réfrigérateur combiné 330 L",
+    "brand": "Condor",
+    "category": "Refrigerators",
+    "description": "Réfrigérateur combiné avec congélateur en bas, capacité de 330 litres, dégivrage manuel et grande autonomie en cas de coupure de courant. Modèle fiable et sans options superflues.",
+    "specifications": {
+      "capacity": "330 L",
+      "no_frost": false,
+      "type": "bottom freezer",
+      "energy_class": "A+"
+    }
+  },
+  {
+    "key": "wm-lg-9kg-front",
+    "name": "Machine à laver F4R3 9 kg AI DD",
+    "brand": "LG",
+    "category": "Washing Machines",
+    "description": "Lave-linge frontal de 9 kg avec moteur Direct Drive, 1400 tours/minute et technologie AI DD qui adapte le mouvement du tambour au tissu. Vapeur pour éliminer les allergènes, connexion Wi-Fi.",
+    "specifications": {
+      "capacity_kg": 9,
+      "loading": "front",
+      "spin_rpm": 1400,
+      "energy_class": "A",
+      "steam": true
+    }
+  },
+  {
+    "key": "wm-samsung-8kg-ecobubble",
+    "name": "WW80 EcoBubble 8 kg",
+    "brand": "Samsung",
+    "category": "Washing Machines",
+    "description": "Lave-linge frontal de 8 kg avec technologie EcoBubble qui dissout la lessive à froid, moteur Digital Inverter et programme rapide de 15 minutes. 1200 tours/minute.",
+    "specifications": {
+      "capacity_kg": 8,
+      "loading": "front",
+      "spin_rpm": 1200,
+      "energy_class": "B"
+    }
+  },
+  {
+    "key": "wm-condor-top-load-7kg",
+    "name": "Machine à laver top 7 kg semi-automatique",
+    "brand": "Condor",
+    "category": "Washing Machines",
+    "description": "Machine à laver à chargement par le dessus de 7 kg, simple et robuste, avec essoreuse séparée. Consomme peu et ne nécessite pas de raccordement compliqué.",
+    "specifications": {
+      "capacity_kg": 7,
+      "loading": "top",
+      "spin_rpm": 1000,
+      "energy_class": "A"
+    }
+  },
+  {
+    "key": "dw-bosch-sms2hvw-12",
+    "name": "Série 2 SMS2HVW66E 12 couverts",
+    "brand": "Bosch",
+    "category": "Dishwashers",
+    "description": "Lave-vaisselle pose libre de 12 couverts, 60 cm, avec moteur EcoSilence silencieux (48 dB), départ différé et programme rapide. Séchage par condensation.",
+    "specifications": {
+      "capacity": "12 place settings",
+      "width_cm": 60,
+      "noise_db": 48,
+      "energy_class": "E"
+    }
+  },
+  {
+    "key": "cm-delonghi-magnifica-s",
+    "name": "Magnifica S ECAM 22.110",
+    "brand": "De'Longhi",
+    "category": "Coffee Machines",
+    "description": "Machine à café automatique avec broyeur à grains intégré.\nElle prépare un espresso ou un café allongé en appuyant sur un bouton : les grains sont moulus à la demande puis infusés à 15 bars de pression. Le broyeur conique offre treize niveaux de mouture réglables, et l'intensité du café se règle facilement.\nLa buse vapeur permet de mousser le lait pour un cappuccino fait maison. Le réservoir d'eau de 1,8 litre et le bac à grains de 250 g réduisent les remplissages, et le groupe café amovible se rince directement sous l'eau du robinet.\nElle s'adresse à ceux qui veulent un vrai café chaque matin sans acheter de capsules. Prévoir le détartrage régulier avec le produit adapté. Compacte, elle s'intègre facilement dans une cuisine standard.\nLe plateau chauffe-tasses n'existe pas sur ce modèle d'entrée de gamme, mais la machine garde une excellente réputation de fiabilité : de nombreux utilisateurs la gardent plus de dix ans. Les pièces détachables sont disponibles au service après-vente, la mouture se règle sans outil et l'extinction automatique après quelques minutes économise l'énergie. Un choix classique pour les amateurs d'espresso à la maison, au bureau ou dans une petite boutique.",
+    "specifications": {
+      "type": "bean-to-cup",
+      "pressure_bar": 15,
+      "water_tank": "1.8 L",
+      "milk_frother": true,
+      "grinder": true
+    }
+  },
+  {
+    "key": "cm-nespresso-vertuo-pop",
+    "name": "Vertuo Pop",
+    "brand": "Nespresso",
+    "category": "Coffee Machines",
+    "description": "Machine à capsules compacte de Nespresso : prépare cinq tailles de tasse, du ristretto au mug, avec crema onctueuse. Chauffe en 20 secondes, se règle d'une seule touche.",
+    "specifications": {
+      "type": "capsule",
+      "water_tank": "0.6 L",
+      "cup_sizes": 5,
+      "heat_up_seconds": 20
+    }
+  },
+  {
+    "key": "cm-moulinex-filtre-subito",
+    "name": "Subito Cafetière filtre 1,25 L",
+    "brand": "Moulinex",
+    "category": "Coffee Machines",
+    "description": "Cafetière filtre électrique de 1,25 litre pour 10 à 15 tasses, avec porte-filtre amovible et plaque chauffante. Pour préparer du café filtre pour toute la famille.",
+    "specifications": {
+      "type": "drip",
+      "capacity": "1.25 L",
+      "cups": 15,
+      "warming_plate": true
+    }
+  },
+  {
+    "key": "vc-dyson-v12",
+    "name": "V12 Detect Slim",
+    "brand": "Dyson",
+    "category": "Vacuum Cleaners",
+    "description": "Aspirateur balai sans fil léger avec laser qui révèle la poussière invisible sur les sols durs. Le capteur piézoélectrique compte et classe les particules aspirées, et la puissance s'adapte automatiquement.\nLa brosse Fluffy Optic nettoie en profondeur les sols durs et la brosse anti-enchevêtrement évite que les poils s'enroulent sur la brosse. Avec ses 2,2 kg, l'aspirateur se manie d'une main et se transforme en aspirateur à main pour les escaliers, la voiture et les canapés.\nLa batterie amovible offre jusqu'à 60 minutes d'autonomie en mode éco. Un écran LCD affiche le temps restant et le type de particules détectées. La filtration scellée capte 99,99 % des particules jusqu'à 0,3 micron, un avantage pour les personnes allergiques.\nLe support mural sert aussi de station de charge et fait gagner de la place.\nLes accessoires fournis comprennent un suceur long, une brosse à poussière avec tête souple et un outil combiné. Le bac de 0,35 litre se vide d'une seule main sans toucher à la poussière. Pour une maison avec animaux ou avec des tapis épais, la brosse motorisée supplémentaire est utile, et l'appareil est relativement silencieux comparé à un aspirateur traîneau classique. Le service après-vente propose des batteries de rechange.",
+    "specifications": {
+      "type": "cordless stick",
+      "runtime_minutes": 60,
+      "weight_kg": 2.2,
+      "bagless": true,
+      "filtration": "HEPA"
+    }
+  },
+  {
+    "key": "vc-xiaomi-robot-s10",
+    "name": "Robot Vacuum S10",
+    "brand": "Xiaomi",
+    "category": "Vacuum Cleaners",
+    "description": "Robot aspirateur et laveur avec navigation laser, cartographie de la maison et pilotage par application ou assistant vocal. Il nettoie tout seul et revient se recharger. Pratique pour garder la maison propre sans effort.",
+    "specifications": {
+      "type": "robot",
+      "navigation": "laser",
+      "suction_pa": 4000,
+      "mopping": true,
+      "wifi": true
+    }
+  },
+  {
+    "key": "vc-philips-powerpro-bagless",
+    "name": "PowerPro Compact sans sac",
+    "brand": "Philips",
+    "category": "Vacuum Cleaners",
+    "description": "Aspirateur traîneau sans sac de 650 W avec technologie PowerCyclone, filtre lavable et accessoires intégrés. Compact et facile à ranger.",
+    "specifications": {
+      "type": "bagless canister",
+      "power_w": 650,
+      "bagless": true,
+      "dust_capacity": "1.5 L"
+    }
+  },
+  {
+    "key": "kt-moulinex-companion-xl",
+    "name": "i-Companion XL",
+    "brand": "Moulinex",
+    "category": "Kitchen Appliances",
+    "description": "Robot cuiseur multifonction connecté avec plus de 1000 recettes : hache, mixe, pétrit, mijote et cuit à la vapeur. Bol de 4,5 litres pour toute la famille.",
+    "specifications": {
+      "type": "cooking robot",
+      "bowl": "4.5 L",
+      "power_w": 1550,
+      "functions": 13
+    }
+  },
+  {
+    "key": "kt-philips-airfryer-xl",
+    "name": "Airfryer XL HD9270",
+    "brand": "Philips",
+    "category": "Kitchen Appliances",
+    "description": "Friteuse à air chaud de 6,2 litres qui cuit avec très peu d'huile. Technologie Rapid Air, programmes préréglés et panier facile à nettoyer au lave-vaisselle.",
+    "specifications": {
+      "type": "air fryer",
+      "capacity": "6.2 L",
+      "power_w": 2000
+    }
+  },
+  {
+    "key": "gc-ps5-slim-disc",
+    "name": "PlayStation 5 Slim édition standard",
+    "brand": "Sony",
+    "category": "Gaming Consoles",
+    "description": "Console de jeu de salon Sony avec lecteur de disques Blu-ray, SSD de 1 To et manette DualSense.\nElle affiche des jeux en 4K jusqu'à 120 images par seconde avec ray tracing, et son SSD ultra rapide supprime presque les temps de chargement. La bibliothèque comprend les exclusivités PlayStation comme God of War, Spider-Man 2 et Horizon, ainsi que FC 25, Call of Duty et les grands jeux multiplateformes.\nLa manette DualSense apporte un retour haptique et des gâchettes adaptatives qui rendent les sensations plus immersives. Elle se branche en HDMI 2.1 sur un téléviseur compatible 4K 120 Hz.\nLa version Slim est environ 30 % plus petite que le modèle d'origine. Les jeux peuvent être achetés en boîte ou en version numérique, et l'abonnement PlayStation Plus donne accès au jeu en ligne et à un catalogue de titres.\nLes parents apprécient les contrôles parentaux détaillés, qui permettent de limiter le temps de jeu et de filtrer les contenus. La console est rétrocompatible avec la grande majorité des jeux PS4, et le stockage peut être étendu avec un SSD M.2 compatible. Les mises à jour se font en arrière-plan en mode repos, et le jeu à distance permet de jouer sur un téléphone ou un PC. Un excellent choix de console pour toute la famille.",
+    "specifications": {
+      "storage": "1 TB SSD",
+      "max_resolution": "4K 120 fps",
+      "optical_drive": true,
+      "controller": "DualSense"
+    }
+  },
+  {
+    "key": "gc-xbox-series-s",
+    "name": "Xbox Series S 512 Go",
+    "brand": "Microsoft",
+    "category": "Gaming Consoles",
+    "description": "Console Xbox compacte et entièrement numérique (sans lecteur de disque), SSD de 512 Go. Jeux en 1440p jusqu'à 120 images par seconde, compatible Xbox Game Pass pour jouer à des centaines de jeux.",
+    "specifications": {
+      "storage": "512 GB SSD",
+      "max_resolution": "1440p 120 fps",
+      "optical_drive": false
+    }
+  },
+  {
+    "key": "gc-switch-oled",
+    "name": "Switch modèle OLED",
+    "brand": "Nintendo",
+    "category": "Gaming Consoles",
+    "description": "Console hybride Nintendo : se joue sur la télévision ou en mode portable avec un écran OLED de 7 pouces. Parfaite pour les jeux en famille et les enfants : Mario Kart, Zelda, Animal Crossing. 64 Go de stockage.",
+    "specifications": {
+      "storage": "64 GB",
+      "screen_inches": 7,
+      "type": "hybrid console",
+      "controller": "Joy-Con"
+    }
+  },
+  {
+    "key": "ga-dualsense-controller",
+    "name": "Manette DualSense PS5",
+    "brand": "Sony",
+    "category": "Gaming Accessories",
+    "description": "Manette sans fil officielle pour PlayStation 5 avec retour haptique, gâchettes adaptatives et micro intégré. Compatible aussi avec PC. Une idée de cadeau pour un joueur.",
+    "specifications": {
+      "connectivity": "Bluetooth, USB-C",
+      "platform": "PS5, PC",
+      "haptic_feedback": true
+    }
+  },
+  {
+    "key": "ga-hyperx-cloud2",
+    "name": "Cloud II",
+    "brand": "HyperX",
+    "category": "Gaming Accessories",
+    "description": "Casque gaming avec son surround virtuel 7.1, micro antibruit amovible et coussinets en mousse à mémoire de forme. Compatible PC, PS5 et Xbox via jack 3,5 mm.",
+    "specifications": {
+      "type": "gaming headset",
+      "connectivity": "3.5 mm jack, USB",
+      "surround": "virtual 7.1"
+    }
+  }
+]
