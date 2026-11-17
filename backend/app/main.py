@@ -15,6 +15,7 @@ from app.routers import (
     oauth,
     onboarding,
     preferences,
+    products,
     setup,
 )
 
@@ -47,6 +48,7 @@ app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(oauth.router)
 app.include_router(catalog.router)
+app.include_router(products.router)
 app.include_router(preferences.router)
 app.include_router(onboarding.router)
 app.include_router(setup.router, prefix="/api/v1")
