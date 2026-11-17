@@ -1131,6 +1131,9 @@ export interface components {
             feasible_instalment: components["schemas"]["InstalmentOptionRead"] | null;
             /** Score */
             score: number | null;
+            score_breakdown: components["schemas"]["ScoreBreakdownRead"] | null;
+            /** Reasons */
+            reasons: components["schemas"]["ReasonRead"][];
             /** Has Budget */
             has_budget: boolean;
         };
@@ -1164,6 +1167,9 @@ export interface components {
             reason: string;
             /** Score */
             score: number | null;
+            score_breakdown: components["schemas"]["ScoreBreakdownRead"] | null;
+            /** Reasons */
+            reasons: components["schemas"]["ReasonRead"][];
         };
         /** ProductListPage */
         ProductListPage: {
@@ -1250,6 +1256,13 @@ export interface components {
             /** Missing For Verdicts */
             missing_for_verdicts: components["schemas"]["SetupSection"][];
         };
+        /** ReasonRead */
+        ReasonRead: {
+            /** Code */
+            code: string;
+            /** Text */
+            text: string;
+        };
         /** RefreshRequest */
         RefreshRequest: {
             /** Refresh Token */
@@ -1271,6 +1284,20 @@ export interface components {
             token: string;
             /** Password */
             password: string;
+        };
+        /**
+         * ScoreBreakdownRead
+         * @description The four equal criteria of the score (rule 15), each 0-100.
+         */
+        ScoreBreakdownRead: {
+            /** Need Match */
+            need_match: number;
+            /** Payment Fit */
+            payment_fit: number | null;
+            /** Value For Price */
+            value_for_price: number;
+            /** Budget Fit */
+            budget_fit: number | null;
         };
         /** ScrapeJobCreated */
         ScrapeJobCreated: {
