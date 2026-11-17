@@ -84,6 +84,20 @@ export function ProductCard({ product }: ProductCardProps) {
           <p className="text-small text-muted">Chez {product.shop.name}</p>
         </div>
 
+        {typeof product.score === "number" ? (
+          <p className="rounded-md bg-page px-3 py-2 text-small text-muted">
+            Score BuyRight: <span className="font-semibold text-ink">{product.score}/100</span>
+          </p>
+        ) : null}
+
+        {product.reasons?.length ? (
+          <ul aria-label="Motifs de recommandation" className="space-y-1 text-small text-muted">
+            {product.reasons.map((reason) => (
+              <li key={reason.code}>{reason.text}</li>
+            ))}
+          </ul>
+        ) : null}
+
         <Link
           href={`/products/${product.id}`}
           className="inline-flex min-h-11 items-center justify-center rounded-md border border-line px-4 text-body font-semibold text-primary transition-colors hover:bg-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"

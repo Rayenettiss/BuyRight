@@ -67,16 +67,21 @@ export const expenseSchema = z.object({
   amount: positiveAmountField,
 });
 
+/** What people know about an instalment: what for, how much, which day, how many left. */
 export const instalmentSchema = z.object({
   label: z.string().trim().min(1, "Name this instalment.").max(100, "Keep it under 100 characters."),
   monthly_amount: positiveAmountField,
   debit_day: dayField,
-  months_count: z.coerce.number({ message: "Enter a number of months." }).int().min(1, "At least 1 month."),
-  start_date: z.string().min(1, "Pick a start date."),
+  months_left: z.coerce
+    .number({ message: "How many payments are left?" })
+    .int("Whole months only.")
+    .min(1, "At least 1 payment left.")
+    .max(600, "That's more than 50 years."),
 });
 
 export const financesSchema = z.object({
-  monthly_income: positiveAmountField,
+  // 0 is allowed: a student without income still fills this screen.
+  monthly_income: amountField,
   other_income: optionalAmountField,
   salary_day: dayField,
   expenses: z.array(expenseSchema),
@@ -97,7 +102,8 @@ export const PAYMENT_METHODS = [
 export const budgetSchema = z
   .object({
     starting_balance: amountField,
-    payday_amount: positiveAmountField,
+    // 0 is allowed: nothing is added to the wallet on payday.
+    payday_amount: amountField,
     payday_day: dayField,
     savings: amountField,
     monthly_purchase_limit: amountField,
@@ -133,12 +139,19 @@ export const pastPurchaseSchema = z.object({
   amount: optionalAmountField,
 });
 
-export const preferencesSchema = z.object({
-  categories: z.array(z.number().int().positive()).min(1, "Pick at least one category."),
-  wanted_products: z.array(wantedProductSchema),
-  past_purchases: z.array(pastPurchaseSchema),
-  shop_ids: z.array(z.number().int().positive()).min(1, "Pick at least one shop to scan."),
-});
+export const preferencesSchema = z
+  .object({
+    categories: z.array(z.number().int().positive()),
+    /** Categories the user typed; the server creates the ones that don't exist yet. */
+    new_categories: z.array(z.string().trim().min(2).max(60)).max(10),
+    wanted_products: z.array(wantedProductSchema),
+    past_purchases: z.array(pastPurchaseSchema),
+    shop_ids: z.array(z.number().int().positive()).min(1, "Pick at least one shop to scan."),
+  })
+  .refine((values) => values.categories.length + values.new_categories.length > 0, {
+    path: ["categories"],
+    message: "Pick at least one category.",
+  });
 
 export type PreferencesInput = z.input<typeof preferencesSchema>;
 export type PreferencesValues = z.output<typeof preferencesSchema>;

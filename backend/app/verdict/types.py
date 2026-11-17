@@ -27,6 +27,18 @@ class Verdict(StrEnum):
     OVER_BUDGET = "over_budget"  # Hors budget
 
 
+class StretchVia(StrEnum):
+    """Which sub-condition of rule 11 made a product a STRETCH.
+
+    When several apply, the priority is payday > instalment > overshoot (the
+    same order as the one-sentence reason).
+    """
+
+    PAYDAY = "payday"  # rule 11 (a): affordable after the next pay-day
+    INSTALMENT = "instalment"  # rule 11 (b): a plan under the max instalment
+    OVERSHOOT = "overshoot"  # rule 11 (c): small overshoot of the available amount
+
+
 #: French labels shown to the user.
 VERDICT_LABELS: dict[Verdict, str] = {
     Verdict.IN_BUDGET: "Dans votre budget",
@@ -115,6 +127,8 @@ class VerdictResult:
             saving is impossible (non-positive monthly remainder).
         feasible_instalment: The best fitting instalment option among
             those under *max_instalment*, if any (rule 11-b).
+        stretch_via: For ``STRETCH``, the sub-condition that applies
+            (priority payday > instalment > overshoot); ``None`` otherwise.
     """
 
     verdict: Verdict | None
@@ -122,3 +136,4 @@ class VerdictResult:
     cash_allowed: bool
     months_to_save: int | None = None
     feasible_instalment: InstalmentOption | None = None
+    stretch_via: StretchVia | None = None

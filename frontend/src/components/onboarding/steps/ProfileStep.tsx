@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { TextField } from "@/components/auth/TextField";
 import { LockIcon, UserIcon } from "@/components/ui/icons";
 import { getProfile, saveProfile } from "@/lib/api/onboarding";
+import { PROFILE_KEY } from "@/lib/onboarding/keys";
 import {
   STATUSES,
   profileSchema,
@@ -24,7 +25,6 @@ import {
   StepShell,
 } from "../ui";
 
-const PROFILE_KEY = ["onboarding", "profile"];
 
 /** The backend stores one full_name; the design asks for first + last name. */
 function splitName(fullName: string | null | undefined) {

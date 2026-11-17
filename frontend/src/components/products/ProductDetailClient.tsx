@@ -208,18 +208,60 @@ function VerdictSection({ product }: { product: ProductDetail }) {
   );
 }
 
-function ScoreSection({ score }: { score: number | null }) {
+function ScoreSection({
+  score,
+  breakdown,
+  reasons,
+}: {
+  score: number | null;
+  breakdown: ProductDetail["score_breakdown"];
+  reasons: ProductDetail["reasons"];
+}) {
+  const criteria = breakdown
+    ? [
+        { key: "need_match", label: "Correspondance avec vos besoins", value: breakdown.need_match },
+        { key: "payment_fit", label: "Adaptation aux paiements", value: breakdown.payment_fit },
+        { key: "value_for_price", label: "Rapport qualité-prix", value: breakdown.value_for_price },
+        { key: "budget_fit", label: "Adaptation au budget", value: breakdown.budget_fit },
+      ]
+    : [];
+
   return (
     <section className="rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6">
       <h2 className="font-display text-heading-3 text-ink">Score BuyRight</h2>
       <p className="mt-3 font-display text-figure text-ink">
-        {score === null ? "Indisponible" : score}
+        {typeof score === "number" ? `${score}/100` : "Indisponible"}
       </p>
       <div className="mt-4 rounded-md bg-page p-4">
         <h3 className="text-label font-semibold text-ink">Détail du score</h3>
-        <p className="mt-2 text-small leading-relaxed text-muted">
-          La décomposition du score n’est pas fournie par l’API pour le moment.
-        </p>
+        {criteria.length ? (
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            {criteria.map(({ key, label, value }) => (
+              <div key={key} className="rounded-md border border-line bg-surface px-3 py-2">
+                <dt className="text-small text-muted">{label}</dt>
+                <dd className="mt-1 text-body font-semibold text-ink">
+                  {typeof value === "number" ? `${value}/100` : "Indisponible"}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="mt-2 text-small leading-relaxed text-muted">
+            La décomposition du score n’est pas disponible.
+          </p>
+        )}
+      </div>
+      <div className="mt-4">
+        <h3 className="text-label font-semibold text-ink">Motifs de recommandation</h3>
+        {reasons?.length ? (
+          <ul className="mt-2 space-y-2 text-small leading-relaxed text-ink-secondary">
+            {reasons.map((reason) => (
+              <li key={reason.code}>{reason.text}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-small text-muted">Aucun motif de score disponible.</p>
+        )}
       </div>
     </section>
   );
@@ -287,7 +329,11 @@ function ProductDetailView({ product }: { product: ProductDetail }) {
         <ProductImage product={product} />
         <div className="flex flex-col gap-5">
           <VerdictSection product={product} />
-          <ScoreSection score={product.score} />
+          <ScoreSection
+            score={product.score}
+            breakdown={product.score_breakdown}
+            reasons={product.reasons}
+          />
         </div>
       </div>
 

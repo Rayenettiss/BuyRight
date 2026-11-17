@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+import { CameraIcon, MenuIcon, SearchIcon, WalletIcon } from "@/components/ui/icons";
+
+function formatDt(value: string): string {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return value;
+  return `${amount.toLocaleString("fr-TN", { maximumFractionDigits: 3 })} DT`;
+}
+
+interface AppHeaderProps {
+  onOpenMenu: () => void;
+  /** Money and budget screens saved: the amount means something (rule 20). */
+  hasVerdicts: boolean;
+  /** "Available to spend" from GET /me/financial-summary. */
+  available: string | undefined;
+  loading: boolean;
+  /** Where "Set your budget" leads: the first of the money or budget screens still to do. */
+  budgetHref: string;
+}
+
+export function AppHeader({ onOpenMenu, hasVerdicts, available, loading, budgetHref }: AppHeaderProps) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+
+  // Interface only for now: the search page is a placeholder.
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = query.trim();
+    router.push(text ? `/search?q=${encodeURIComponent(text)}` : "/search");
+  }
+
+  return (
+    <header className="flex h-19 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 md:px-8">
+      <button
+        type="button"
+        onClick={onOpenMenu}
+        aria-label="Open menu"
+        className="rounded-md p-2 text-ink-secondary hover:bg-page md:hidden"
+      >
+        <MenuIcon className="size-6" />
+      </button>
+
+      <form role="search" onSubmit={handleSearch} className="relative min-w-0 flex-1 md:max-w-md">
+        <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+        <label htmlFor="app-search" className="sr-only">
+          Search products
+        </label>
+        <input
+          id="app-search"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search products, or search by photo"
+          className="h-11 w-full rounded-md border border-line bg-page pl-9 pr-11 text-small text-ink placeholder:text-muted focus:border-focus focus:bg-surface focus:outline-none"
+        />
+        <button
+          type="button"
+          disabled
+          aria-label="Search by photo (coming soon)"
+          title="Search by photo (coming soon)"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1.5 text-ink-secondary disabled:cursor-not-allowed"
+        >
+          <CameraIcon className="size-4" />
+        </button>
+      </form>
+
+      <div className="ml-auto shrink-0">
+        {loading ? (
+          <span aria-hidden="true" className="block h-12 w-36 animate-pulse rounded-pill bg-selected" />
+        ) : hasVerdicts && available !== undefined ? (
+          <div className="flex items-center gap-3 rounded-pill bg-selected py-1.5 pl-1.5 pr-3 sm:pr-5">
+            <span className="hidden size-9 items-center justify-center rounded-pill bg-surface text-ink sm:flex">
+              <WalletIcon className="size-5" />
+            </span>
+            <span className="flex flex-col leading-tight">
+              <span className="hidden text-small font-semibold text-ink-secondary sm:block">Available to spend</span>
+              <span className="text-small font-semibold text-ink">{formatDt(available)}</span>
+            </span>
+          </div>
+        ) : (
+          <Link
+            href={budgetHref}
+            className="flex items-center gap-3 rounded-pill bg-selected py-1.5 pl-1.5 pr-3 sm:pr-5 transition-colors hover:bg-line"
+          >
+            <span className="hidden size-9 items-center justify-center rounded-pill bg-surface text-ink sm:flex">
+              <WalletIcon className="size-5" />
+            </span>
+            <span className="flex flex-col leading-tight">
+              <span className="hidden text-small font-semibold text-ink-secondary sm:block">Available to spend</span>
+              <span className="text-small font-semibold text-primary">Set your budget</span>
+            </span>
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}
