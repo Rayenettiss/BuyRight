@@ -1,4 +1,4 @@
-from app.models.catalog import Product, ProductOffer, Shop
+from app.models.catalog import Product, ProductChunk, ProductOffer, Shop
 from app.models.jobs import ScrapeJob, ShopTask
 from app.models.onboarding import OnboardingProgress
 from app.models.profile import (
@@ -22,6 +22,7 @@ __all__ = [
     "OnboardingProgress",
     "PastPurchase",
     "Product",
+    "ProductChunk",
     "ProductOffer",
     "ScrapeJob",
     "Shop",

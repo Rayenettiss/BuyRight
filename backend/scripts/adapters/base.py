@@ -12,6 +12,7 @@ class CatalogProduct:
     description: str | None
     category: str
     specifications: dict | None
+    image_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,7 @@ class CatalogOffer:
     price: Decimal
     product_url: str
     availability: str = "unknown"
+    currency: str = "TND"
 
 
 class CatalogAdapter(Protocol):

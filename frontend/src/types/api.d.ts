@@ -115,6 +115,339 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forgot Password
+         * @description Always the same answer, so nobody can find out which emails have an account.
+         */
+        post: operations["forgot_password_api_v1_auth_forgot_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Password */
+        post: operations["reset_password_api_v1_auth_reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oauth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Start
+         * @description Send the browser to Google's consent screen.
+         */
+        get: operations["google_start_api_v1_auth_oauth_google_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oauth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Callback
+         * @description Google sends the browser back here. Always ends in a redirect to the frontend.
+         */
+        get: operations["google_callback_api_v1_auth_oauth_google_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Products */
+        get: operations["products_api_v1_catalog_products_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Product */
+        get: operations["product_api_v1_catalog_products__product_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/shops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shops */
+        get: operations["shops_api_v1_catalog_shops_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categories */
+        get: operations["categories_api_v1_catalog_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Preferences */
+        get: operations["get_preferences_api_v1_preferences_get"];
+        /** Replace Preferences */
+        put: operations["replace_preferences_api_v1_preferences_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Onboarding Progress */
+        get: operations["get_onboarding_progress_api_v1_onboarding_progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/progress/{step_key}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Onboarding Step */
+        post: operations["confirm_onboarding_step_api_v1_onboarding_progress__step_key__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Profile */
+        get: operations["get_profile_api_v1_profile_get"];
+        /** Save Profile */
+        put: operations["save_profile_api_v1_profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Finances */
+        get: operations["get_finances_api_v1_finances_get"];
+        /** Save Finances */
+        put: operations["save_finances_api_v1_finances_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Budget */
+        get: operations["get_budget_api_v1_budget_get"];
+        /** Save Budget */
+        put: operations["save_budget_api_v1_budget_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/shops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Shops */
+        get: operations["get_my_shops_api_v1_me_shops_get"];
+        /** Replace My Shops */
+        put: operations["replace_my_shops_api_v1_me_shops_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/past-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Past Purchases */
+        get: operations["get_past_purchases_api_v1_me_past_purchases_get"];
+        /** Replace Past Purchases */
+        put: operations["replace_past_purchases_api_v1_me_past_purchases_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/financial-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upsert Financial Profile
+         * @description Create or replace the user's full financial profile.
+         *
+         *     Each section (incomes, expenses, instalments, budget) is replaced
+         *     atomically when present in the payload.  Omitted sections are left
+         *     unchanged — this lets the onboarding wizard save one step at a time.
+         */
+        put: operations["upsert_financial_profile_api_v1_me_financial_profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/financial-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Financial Summary
+         * @description Return the monthly remainder and the available amount.
+         *
+         *     Rules 1, 2, 6, 7, 8.
+         */
+        get: operations["get_financial_summary_api_v1_me_financial_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -132,10 +465,263 @@ export interface components {
             token_type: string;
             user: components["schemas"]["UserRead"];
         };
+        /** BudgetOut */
+        BudgetOut: {
+            /**
+             * Starting Balance
+             * @default 0
+             * @example 500
+             */
+            starting_balance: string;
+            /**
+             * Payday Amount
+             * @example 1800
+             */
+            payday_amount?: string | null;
+            /**
+             * Payday Day
+             * @example 25
+             */
+            payday_day?: number | null;
+            /**
+             * Savings
+             * @default 0
+             * @example 200
+             */
+            savings: string;
+            /**
+             * Monthly Purchase Limit
+             * @example 600
+             */
+            monthly_purchase_limit?: string | null;
+            /**
+             * Max Instalment
+             * @example 280
+             */
+            max_instalment?: string | null;
+            /**
+             * Payment Methods
+             * @example [
+             *       "cash",
+             *       "card"
+             *     ]
+             */
+            payment_methods?: string[];
+            /** Id */
+            id: number;
+        };
+        /** CategoryRead */
+        CategoryRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** ConfirmStepRequest */
+        ConfirmStepRequest: {
+            /**
+             * Confirm Absence
+             * @default false
+             */
+            confirm_absence: boolean;
+        };
+        /** FinancesIn */
+        FinancesIn: {
+            /** Incomes */
+            incomes: components["schemas"]["LineIn"][];
+            /** Expenses */
+            expenses?: components["schemas"]["LineIn"][];
+            /** Instalments */
+            instalments?: components["schemas"]["app__routers__setup__InstalmentIn"][];
+        };
+        /**
+         * FinancialProfileIn
+         * @description Full financial profile payload for PUT /me/financial-profile.
+         *
+         *     Every section is optional so the user can complete the profile
+         *     incrementally (feature 7 — skip for now).
+         */
+        FinancialProfileIn: {
+            /** Incomes */
+            incomes?: components["schemas"]["IncomeIn"][] | null;
+            /** Fixed Expenses */
+            fixed_expenses?: components["schemas"]["FixedExpenseIn"][] | null;
+            /** Instalments */
+            instalments?: components["schemas"]["app__schemas__financial__InstalmentIn"][] | null;
+            budget?: components["schemas"]["app__schemas__financial__BudgetIn"] | null;
+        };
+        /**
+         * FinancialProfileOut
+         * @description Returned after a successful PUT.
+         */
+        FinancialProfileOut: {
+            /** Incomes */
+            incomes: components["schemas"]["IncomeOut"][];
+            /** Fixed Expenses */
+            fixed_expenses: components["schemas"]["FixedExpenseOut"][];
+            /** Instalments */
+            instalments: components["schemas"]["InstalmentOut"][];
+            budget: components["schemas"]["BudgetOut"] | null;
+        };
+        /**
+         * FinancialSummaryOut
+         * @description GET /me/financial-summary — the numbers the user sees at a glance.
+         *
+         *     Rules:
+         *       1  monthly_remainder = total_incomes − total_fixed_expenses − total_instalments
+         *       2  available = wallet_balance − savings − instalments_before_next_payday
+         *       6  negative_available_warning is True when available < 0
+         */
+        FinancialSummaryOut: {
+            /** Total Incomes */
+            total_incomes: string;
+            /** Total Fixed Expenses */
+            total_fixed_expenses: string;
+            /** Total Instalments */
+            total_instalments: string;
+            /** Monthly Remainder */
+            monthly_remainder: string;
+            /** Wallet Balance */
+            wallet_balance: string;
+            /** Savings */
+            savings: string;
+            /** Instalments Before Next Payday */
+            instalments_before_next_payday: string;
+            /** Available */
+            available: string;
+            /** Monthly Purchase Limit */
+            monthly_purchase_limit: string | null;
+            /** Monthly Purchase Used */
+            monthly_purchase_used: string;
+            /** Monthly Purchase Remaining */
+            monthly_purchase_remaining: string | null;
+            /** Negative Available Warning */
+            negative_available_warning: boolean;
+            /** Payday Exceeds Remainder */
+            payday_exceeds_remainder: boolean;
+        };
+        /** FixedExpenseIn */
+        FixedExpenseIn: {
+            /**
+             * Label
+             * @example Rent
+             */
+            label: string;
+            /**
+             * Amount
+             * @example 450
+             */
+            amount: number | string;
+        };
+        /** FixedExpenseOut */
+        FixedExpenseOut: {
+            /**
+             * Label
+             * @example Rent
+             */
+            label: string;
+            /**
+             * Amount
+             * @example 450
+             */
+            amount: string;
+            /** Id */
+            id: number;
+        };
+        /** ForgotPasswordRequest */
+        ForgotPasswordRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IncomeIn */
+        IncomeIn: {
+            /**
+             * Label
+             * @example Salary
+             */
+            label: string;
+            /**
+             * Amount
+             * @example 1800
+             */
+            amount: number | string;
+            /**
+             * Is Variable
+             * @default false
+             */
+            is_variable: boolean;
+            /** Monthly History */
+            monthly_history?: (number | string)[];
+        };
+        /** IncomeOut */
+        IncomeOut: {
+            /**
+             * Label
+             * @example Salary
+             */
+            label: string;
+            /**
+             * Amount
+             * @example 1800
+             */
+            amount: string;
+            /**
+             * Is Variable
+             * @default false
+             */
+            is_variable: boolean;
+            /** Monthly History */
+            monthly_history?: string[];
+            /** Id */
+            id: number;
+        };
+        /** InstalmentOut */
+        InstalmentOut: {
+            /**
+             * Label
+             * @example Phone plan
+             */
+            label: string;
+            /**
+             * Monthly Amount
+             * @example 150
+             */
+            monthly_amount: string;
+            /**
+             * Debit Day
+             * @example 5
+             */
+            debit_day: number;
+            /**
+             * Months Count
+             * @example 12
+             */
+            months_count: number;
+            /**
+             * Start Date
+             * Format: date
+             * @example 2026-09-05
+             */
+            start_date: string;
+            /** Id */
+            id: number;
+            /** Months Remaining */
+            months_remaining: number;
+        };
+        /** LineIn */
+        LineIn: {
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: number | string;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -146,6 +732,179 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** MessageResponse */
+        MessageResponse: {
+            /** Message */
+            message: string;
+        };
+        /** MyShopsIn */
+        MyShopsIn: {
+            /** Shop Ids */
+            shop_ids?: number[];
+        };
+        /** MyShopsOut */
+        MyShopsOut: {
+            /** Shop Ids */
+            shop_ids: number[];
+        };
+        /** OfferRead */
+        OfferRead: {
+            /** Id */
+            id: number;
+            /** Shop Id */
+            shop_id: number;
+            /** External Id */
+            external_id: string;
+            /** Price */
+            price: string;
+            /** Product Url */
+            product_url: string;
+            /** Availability */
+            availability: string;
+            /** Last Checked At */
+            last_checked_at: string | null;
+            shop: components["schemas"]["ShopRead"];
+        };
+        /** OnboardingProgressResponse */
+        OnboardingProgressResponse: {
+            /** Completed */
+            completed: boolean;
+            /** Progress Percentage */
+            progress_percentage: number;
+            next_step: components["schemas"]["OnboardingStepKey"] | null;
+            /** Steps */
+            steps: components["schemas"]["OnboardingStepStatus"][];
+            /** Completed Steps */
+            completed_steps: number;
+            /** Total Steps */
+            total_steps: number;
+            /** Percentage */
+            percentage: number;
+            /** Is Complete */
+            is_complete: boolean;
+        };
+        /**
+         * OnboardingStepKey
+         * @enum {string}
+         */
+        OnboardingStepKey: "profile" | "income" | "budget" | "preferences" | "expenses" | "instalments";
+        /** OnboardingStepStatus */
+        OnboardingStepStatus: {
+            key: components["schemas"]["OnboardingStepKey"];
+            /** Label */
+            label: string;
+            /** Completed */
+            completed: boolean;
+        };
+        /** PastPurchaseIn */
+        PastPurchaseIn: {
+            /** Label */
+            label: string;
+            /** Category Id */
+            category_id?: number | null;
+            /** Amount */
+            amount?: number | string | null;
+            /** Purchase Date */
+            purchase_date?: string | null;
+        };
+        /** PastPurchaseOut */
+        PastPurchaseOut: {
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+            /** Category Id */
+            category_id: number | null;
+            /** Amount */
+            amount: string | null;
+            /** Purchase Date */
+            purchase_date: string | null;
+        };
+        /** PastPurchasesIn */
+        PastPurchasesIn: {
+            /** Items */
+            items: components["schemas"]["PastPurchaseIn"][];
+        };
+        /** PastPurchasesOut */
+        PastPurchasesOut: {
+            /** Items */
+            items: components["schemas"]["PastPurchaseOut"][];
+        };
+        /** PreferenceCategory */
+        PreferenceCategory: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** PreferencesReplace */
+        PreferencesReplace: {
+            /** Categories */
+            categories: number[];
+            /** Wanted Products */
+            wanted_products: components["schemas"]["WantedProductInput"][];
+        };
+        /** PreferencesResponse */
+        PreferencesResponse: {
+            /** Categories */
+            categories: components["schemas"]["PreferenceCategory"][];
+            /** Wanted Products */
+            wanted_products: components["schemas"]["WantedProductPreference"][];
+        };
+        /** ProductPage */
+        ProductPage: {
+            /** Items */
+            items: components["schemas"]["ProductRead"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** ProductRead */
+        ProductRead: {
+            /** Id */
+            id: number;
+            /** Catalog Key */
+            catalog_key: string;
+            /** Name */
+            name: string;
+            /** Brand */
+            brand: string | null;
+            /** Description */
+            description: string | null;
+            /** Category Id */
+            category_id: number;
+            /** Specifications */
+            specifications: {
+                [key: string]: unknown;
+            } | null;
+            /** Offers */
+            offers: components["schemas"]["OfferRead"][];
+        };
+        /** ProfileIn */
+        ProfileIn: {
+            /** Full Name */
+            full_name: string;
+            /** City */
+            city: string;
+            /** Phone */
+            phone?: string | null;
+            status: components["schemas"]["UserStatus"];
+        };
+        /** ProfileOut */
+        ProfileOut: {
+            /** Full Name */
+            full_name: string | null;
+            /** City */
+            city: string | null;
+            /** Phone */
+            phone: string | null;
+            status: components["schemas"]["UserStatus"] | null;
+            /** Photo Url */
+            photo_url: string | null;
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -161,6 +920,77 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** ResetPasswordRequest */
+        ResetPasswordRequest: {
+            /** Token */
+            token: string;
+            /** Password */
+            password: string;
+        };
+        /** SetupBudgetOut */
+        SetupBudgetOut: {
+            /** Starting Balance */
+            starting_balance: string;
+            /** Payday Amount */
+            payday_amount: string | null;
+            /** Payday Day */
+            payday_day: number | null;
+            /** Savings */
+            savings: string;
+            /** Monthly Purchase Limit */
+            monthly_purchase_limit: string | null;
+            /** Max Instalment */
+            max_instalment: string | null;
+            /** Payment Methods */
+            payment_methods: string[];
+        };
+        /** SetupFinancesOut */
+        SetupFinancesOut: {
+            /** Incomes */
+            incomes: components["schemas"]["SetupLineOut"][];
+            /** Expenses */
+            expenses: components["schemas"]["SetupLineOut"][];
+            /** Instalments */
+            instalments: components["schemas"]["SetupInstalmentOut"][];
+        };
+        /** SetupInstalmentOut */
+        SetupInstalmentOut: {
+            /** Label */
+            label: string;
+            /** Monthly Amount */
+            monthly_amount: string;
+            /** Debit Day */
+            debit_day: number;
+            /** Months Count */
+            months_count: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+        };
+        /** SetupLineOut */
+        SetupLineOut: {
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: string;
+        };
+        /** ShopRead */
+        ShopRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Base Url */
+            base_url: string;
+            /** Domain */
+            domain: string;
+            /** Is Active */
+            is_active: boolean;
         };
         /** TokenPair */
         TokenPair: {
@@ -189,6 +1019,11 @@ export interface components {
          * @enum {string}
          */
         UserRole: "user" | "admin";
+        /**
+         * UserStatus
+         * @enum {string}
+         */
+        UserStatus: "student" | "employee" | "freelance" | "other";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -201,6 +1036,135 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WantedProductInput */
+        WantedProductInput: {
+            /** Category Id */
+            category_id?: number | null;
+            /** Label */
+            label: string;
+            /** Price Min */
+            price_min?: number | string | null;
+            /** Price Max */
+            price_max?: number | string | null;
+        };
+        /** WantedProductPreference */
+        WantedProductPreference: {
+            /** Id */
+            id: number;
+            /** Category Id */
+            category_id: number | null;
+            /** Label */
+            label: string;
+            /** Price Min */
+            price_min: string | null;
+            /** Price Max */
+            price_max: string | null;
+        };
+        /** BudgetIn */
+        app__routers__setup__BudgetIn: {
+            /** Starting Balance */
+            starting_balance: number | string;
+            /** Payday Amount */
+            payday_amount: number | string;
+            /** Payday Day */
+            payday_day: number;
+            /** Savings */
+            savings: number | string;
+            /** Monthly Purchase Limit */
+            monthly_purchase_limit: number | string;
+            /** Max Instalment */
+            max_instalment: number | string;
+            /** Payment Methods */
+            payment_methods?: string[];
+        };
+        /** InstalmentIn */
+        app__routers__setup__InstalmentIn: {
+            /** Label */
+            label: string;
+            /** Monthly Amount */
+            monthly_amount: number | string;
+            /** Debit Day */
+            debit_day: number;
+            /** Months Count */
+            months_count: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+        };
+        /** BudgetIn */
+        app__schemas__financial__BudgetIn: {
+            /**
+             * Starting Balance
+             * @default 0
+             * @example 500
+             */
+            starting_balance: number | string;
+            /**
+             * Payday Amount
+             * @example 1800
+             */
+            payday_amount?: number | string | null;
+            /**
+             * Payday Day
+             * @example 25
+             */
+            payday_day?: number | null;
+            /**
+             * Savings
+             * @default 0
+             * @example 200
+             */
+            savings: number | string;
+            /**
+             * Monthly Purchase Limit
+             * @example 600
+             */
+            monthly_purchase_limit?: number | string | null;
+            /**
+             * Max Instalment
+             * @example 280
+             */
+            max_instalment?: number | string | null;
+            /**
+             * Payment Methods
+             * @example [
+             *       "cash",
+             *       "card"
+             *     ]
+             */
+            payment_methods?: string[];
+        };
+        /** InstalmentIn */
+        app__schemas__financial__InstalmentIn: {
+            /**
+             * Label
+             * @example Phone plan
+             */
+            label: string;
+            /**
+             * Monthly Amount
+             * @example 150
+             */
+            monthly_amount: number | string;
+            /**
+             * Debit Day
+             * @example 5
+             */
+            debit_day: number;
+            /**
+             * Months Count
+             * @example 12
+             */
+            months_count: number;
+            /**
+             * Start Date
+             * Format: date
+             * @example 2026-09-05
+             */
+            start_date: string;
         };
     };
     responses: never;
@@ -369,6 +1333,656 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    forgot_password_api_v1_auth_forgot_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_api_v1_auth_reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_start_api_v1_auth_oauth_google_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    google_callback_api_v1_auth_oauth_google_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                oauth_nonce?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    products_api_v1_catalog_products_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                category_id?: number | null;
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    product_api_v1_catalog_products__product_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shops_api_v1_catalog_shops_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopRead"][];
+                };
+            };
+        };
+    };
+    categories_api_v1_catalog_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryRead"][];
+                };
+            };
+        };
+    };
+    get_preferences_api_v1_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesResponse"];
+                };
+            };
+        };
+    };
+    replace_preferences_api_v1_preferences_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferencesReplace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_onboarding_progress_api_v1_onboarding_progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingProgressResponse"];
+                };
+            };
+        };
+    };
+    confirm_onboarding_step_api_v1_onboarding_progress__step_key__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_key: components["schemas"]["OnboardingStepKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmStepRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingProgressResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_profile_api_v1_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+        };
+    };
+    save_profile_api_v1_profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_finances_api_v1_finances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupFinancesOut"];
+                };
+            };
+        };
+    };
+    save_finances_api_v1_finances_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinancesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_budget_api_v1_budget_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupBudgetOut"] | null;
+                };
+            };
+        };
+    };
+    save_budget_api_v1_budget_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routers__setup__BudgetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_shops_api_v1_me_shops_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyShopsOut"];
+                };
+            };
+        };
+    };
+    replace_my_shops_api_v1_me_shops_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyShopsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyShopsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_past_purchases_api_v1_me_past_purchases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastPurchasesOut"];
+                };
+            };
+        };
+    };
+    replace_past_purchases_api_v1_me_past_purchases_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastPurchasesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastPurchasesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_financial_profile_api_v1_me_financial_profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinancialProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_financial_summary_api_v1_me_financial_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialSummaryOut"];
+                };
             };
         };
     };

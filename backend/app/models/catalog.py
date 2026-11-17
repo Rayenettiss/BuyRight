@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -35,6 +36,7 @@ class Product(TimestampMixin, Base):
         ForeignKey("categories.id", ondelete="RESTRICT"), index=True
     )
     specifications: Mapped[dict | None] = mapped_column(JSON)
+    image_url: Mapped[str | None] = mapped_column(String(1000))
 
     category: Mapped[Category] = relationship()
     offers: Mapped[list[ProductOffer]] = relationship(
@@ -75,9 +77,36 @@ class ProductOffer(TimestampMixin, Base):
     )
     external_id: Mapped[str] = mapped_column(String(160))
     price: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    currency: Mapped[str] = mapped_column(String(3), default="TND", server_default="TND")
     product_url: Mapped[str] = mapped_column(String(1000))
     availability: Mapped[str] = mapped_column(String(40), default="unknown", server_default="unknown")
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     product: Mapped[Product] = relationship(back_populates="offers")
     shop: Mapped[Shop] = relationship(back_populates="offers")
+
+
+class ProductChunk(Base):
+    """One embeddable piece of text of a product (see app/services/chunking.py).
+
+    ``content_hash`` lets the indexer skip chunks whose text did not change.
+    ``embedded_at`` stays NULL until the vector is safely stored in Qdrant.
+    """
+
+    __tablename__ = "product_chunks"
+    __table_args__ = (
+        UniqueConstraint("product_id", "chunk_idx", name="uq_product_chunks_product_idx"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), index=True
+    )
+    chunk_idx: Mapped[int] = mapped_column(Integer)
+    chunk_type: Mapped[str] = mapped_column(String(20))  # a ChunkType value
+    text: Mapped[str] = mapped_column(Text)
+    content_hash: Mapped[str] = mapped_column(String(64))  # sha256 hex of text
+    embedding_model: Mapped[str | None] = mapped_column(String(200))
+    embedded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    product: Mapped[Product] = relationship()
