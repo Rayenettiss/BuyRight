@@ -6,6 +6,7 @@ from app.core.deps import get_current_user
 from app.models.user import User
 from app.schemas.jobs import FirstScrapeRequest, ScrapeJobCreated, ScrapeJobRead
 from app.services import jobs
+from app.services.scan_runner import run_scan_job
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -19,7 +20,10 @@ def create_first_scrape(
 ):
     """Start a first-scrape job: one task per selected shop."""
     created = jobs.create_first_scrape(db, user, body.shop_ids if body else None)
-    background_tasks.add_task(jobs.run_scrape_job, created.id)
+    if body and body.simulate:
+        background_tasks.add_task(jobs.simulate_job_progress, created.id)
+    else:
+        background_tasks.add_task(run_scan_job, created.id)
     return created
 
 
@@ -30,9 +34,9 @@ def simulate_job(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Trigger background scrape runner for a job."""
+    """Trigger background step-by-step simulation for a job."""
     job = jobs.get_job(db, user, job_id)
-    background_tasks.add_task(jobs.run_scrape_job, job_id)
+    background_tasks.add_task(jobs.simulate_job_progress, job_id)
     return job
 
 

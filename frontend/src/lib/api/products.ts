@@ -1,0 +1,75 @@
+import { api } from "@/lib/api/client";
+import { isApiError, networkError, toApiError } from "@/lib/api/errors";
+import type {
+  ApiProductSort,
+  ProductDetail,
+  ProductListPage,
+  ProductVerdict,
+} from "@/types/products";
+import type { VerdictStatus } from "@/types/products";
+
+export interface ProductListParams {
+  page: number;
+  page_size: number;
+  category_id?: number;
+  shop_id?: number;
+  verdict?: ProductVerdict[];
+  search?: string;
+  sort?: ApiProductSort;
+}
+
+export const productQueryKeys = {
+  lists: ["products", "list"] as const,
+  list: (params: ProductListParams) => ["products", "list", params] as const,
+  counts: ["products", "counts"] as const,
+};
+
+export type ProductVerdictCounts = Record<VerdictStatus | "no-verdict", number>;
+
+export async function getProducts(params: ProductListParams): Promise<ProductListPage> {
+  try {
+    const { data, error, response } = await api.GET("/api/v1/products", {
+      params: { query: params },
+    });
+
+    if (error) throw toApiError(error, response.status);
+    if (!data) throw networkError();
+    return data;
+  } catch (error) {
+    if (isApiError(error)) throw error;
+    throw networkError();
+  }
+}
+
+export async function getProductVerdictCounts(): Promise<ProductVerdictCounts> {
+  const baseParams = { page: 1, page_size: 1, sort: "verdict" as const };
+  const [all, fits, stretch, over] = await Promise.all([
+    getProducts(baseParams),
+    getProducts({ ...baseParams, verdict: ["in_budget"] }),
+    getProducts({ ...baseParams, verdict: ["stretch"] }),
+    getProducts({ ...baseParams, verdict: ["over_budget"] }),
+  ]);
+
+  return {
+    fits: fits.total,
+    stretch: stretch.total,
+    over: over.total,
+    "no-verdict": Math.max(all.total - fits.total - stretch.total - over.total, 0),
+  };
+}
+
+export async function getProductDetail(productId: number): Promise<ProductDetail> {
+  try {
+    const { data, error, response } = await api.GET(
+      "/api/v1/products/{product_id}",
+      { params: { path: { product_id: productId } } },
+    );
+
+    if (error) throw toApiError(error, response.status);
+    if (!data) throw networkError();
+    return data;
+  } catch (error) {
+    if (isApiError(error)) throw error;
+    throw networkError();
+  }
+}
