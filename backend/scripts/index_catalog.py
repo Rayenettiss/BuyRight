@@ -42,8 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         embedder = FastEmbedEmbedder(settings.embedding_model)
-    except RuntimeError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+    except Exception as exc:  # missing fastembed, model not downloadable...
+        print(f"Error: cannot load the embedding model: {exc}", file=sys.stderr)
         return 1
     qdrant = get_qdrant()
 
@@ -68,9 +68,7 @@ def main(argv: list[str] | None = None) -> int:
             session.rollback()
             print(f"Error: {exc}", file=sys.stderr)
             return 1
-        if args.dry_run:
-            session.rollback()
-        else:
+        if not args.dry_run:  # a dry run wrote nothing
             session.commit()
 
     title = "Dry run (nothing written)" if result.dry_run else "Indexing done"
