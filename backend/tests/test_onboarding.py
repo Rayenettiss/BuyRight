@@ -392,6 +392,37 @@ def test_shopping_save_is_all_or_nothing(client, db, catalog):
     assert client.get("/api/v1/me/shops", headers=headers).json()["shop_ids"] == [catalog["shop"]]
 
 
+def test_the_user_can_add_categories_that_are_not_in_the_list(client, db, catalog):
+    _, headers = _user(db, "setup-new-category@example.com", profile=True)
+
+    body = _shopping(catalog, new_categories=["  Gaming   chairs ", "gaming chairs", "Setup Test Cameras"])
+    assert client.put("/api/v1/me/shopping", headers=headers, json=body).status_code == 200
+
+    saved = client.get("/api/v1/preferences", headers=headers).json()["categories"]
+    names = sorted(c["name"] for c in saved)
+    assert "Gaming chairs" in names and "Setup Test Cameras" in names
+    assert names.count("Gaming chairs") == 1  # repeats (any case, extra spaces) are one category
+    assert catalog["category"] in [c["id"] for c in saved]
+
+    # Typing an existing name in another case reuses it instead of creating a twin.
+    again = _shopping(catalog, new_categories=["GAMING CHAIRS"])
+    assert client.put("/api/v1/me/shopping", headers=headers, json=again).status_code == 200
+    all_names = [c["name"].lower() for c in client.get("/api/v1/catalog/categories").json()]
+    assert all_names.count("gaming chairs") == 1
+
+
+@pytest.mark.parametrize("names", [["a"], ["x" * 61], [f"Setup Test Extra {n}" for n in range(11)]])
+def test_bad_new_categories_save_nothing(client, db, catalog, names):
+    _, headers = _user(db, f"setup-bad-new-category-{len(names)}-{len(names[0])}@example.com", profile=True)
+
+    response = client.put(
+        "/api/v1/me/shopping", headers=headers, json=_shopping(catalog, new_categories=names)
+    )
+
+    assert response.status_code == 422
+    assert client.get("/api/v1/preferences", headers=headers).json()["categories"] == []
+
+
 def test_a_shop_closed_later_makes_shopping_incomplete(client, db, catalog):
     _, headers = _user(db, "setup-shop-closed@example.com", profile=True)
     assert client.put("/api/v1/me/shopping", headers=headers, json=_shopping(catalog)).status_code == 200

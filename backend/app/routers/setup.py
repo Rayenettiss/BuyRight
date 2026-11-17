@@ -27,7 +27,12 @@ from app.schemas.financial import FinancialProfileIn
 from app.schemas.preferences import PreferencesReplace, WantedProductInput
 from app.services.financial_profile import apply_financial_profile, save_profile_fields
 from app.services.onboarding import sync_setup_flag
-from app.services.preferences import apply_preferences, check_preferences
+from app.services.preferences import (
+    apply_preferences,
+    check_preferences,
+    clean_category_names,
+    get_or_create_categories,
+)
 
 router = APIRouter(tags=["setup"])
 
@@ -487,6 +492,8 @@ class ShoppingIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     categories: list[PositiveId]
+    # Categories the user typed because the list lacked them; created if they don't exist.
+    new_categories: list[str] = Field(default_factory=list)
     wanted_products: list[WantedProductInput] = Field(default_factory=list)
     shop_ids: list[PositiveId] = Field(default_factory=list)
     past_purchases: list[PastPurchaseIn] = Field(default_factory=list)
@@ -503,9 +510,13 @@ def save_shopping(
         categories=body.categories, wanted_products=body.wanted_products
     )
     categories = check_preferences(db, preferences)
+    new_names = clean_category_names(body.new_categories)
     shop_ids = check_shops(db, body.shop_ids)
     check_past_purchases(db, body.past_purchases)
     try:
+        for created in get_or_create_categories(db, new_names):
+            if created.id not in {category.id for category in categories}:
+                categories.append(created)
         apply_preferences(db, user, preferences, categories)
         apply_shops(db, user, shop_ids)
         apply_past_purchases(db, user, body.past_purchases)

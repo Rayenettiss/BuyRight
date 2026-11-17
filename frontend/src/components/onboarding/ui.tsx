@@ -27,7 +27,7 @@ export function StepShell({ title, subtitle, error, aside, children, footer }: S
     <div className="flex flex-col lg:h-full lg:min-h-0">
       {/* Desktop: everything fits one screen. If a step gets very long (many rows),
           this part still scrolls with the wheel, without showing a scrollbar. */}
-      <div className="grid gap-8 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-12 lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
+      <div className="grid gap-8 lg:-m-1.5 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-12 lg:overflow-y-auto lg:p-1.5 lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h2 className="font-display text-heading-2 text-ink">{title}</h2>
@@ -256,7 +256,10 @@ export function RowList({ children, addLabel, onAdd }: { children: ReactNode; ad
 
 /** Compact input used inside rows. */
 export const ROW_INPUT_CLASS =
-  "h-10 w-full min-w-0 rounded-sm border border-transparent bg-transparent px-2 text-small text-ink placeholder:text-muted hover:border-line focus-visible:border-focus focus-visible:outline-none aria-invalid:border-signal-over";
+  "h-10 min-w-0 rounded-sm border border-line bg-surface px-3 text-small text-ink placeholder:text-muted hover:border-primary focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-invalid:border-signal-over";
+
+/** Name field of a row: takes the space the amounts leave. */
+export const ROW_NAME_CLASS = `${ROW_INPUT_CLASS} flex-1 basis-0 font-semibold`;
 
 export function RemoveRowButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (

@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import AppError
@@ -148,3 +148,48 @@ def replace_preferences(
     except Exception:
         db.rollback()
         raise
+
+
+MAX_NEW_CATEGORIES = 10
+
+
+def clean_category_names(names: list[str]) -> list[str]:
+    """Trim, collapse spaces and drop repeats (any case); raises AppError if a name is bad."""
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw in names:
+        name = " ".join(raw.split())
+        if not 2 <= len(name) <= 60:
+            raise AppError(
+                422,
+                "INVALID_CATEGORY_NAME",
+                "A category name must have 2 to 60 characters",
+                field="new_categories",
+            )
+        if name.casefold() not in seen:
+            seen.add(name.casefold())
+            cleaned.append(name)
+    if len(cleaned) > MAX_NEW_CATEGORIES:
+        raise AppError(
+            422,
+            "TOO_MANY_NEW_CATEGORIES",
+            f"You can add at most {MAX_NEW_CATEGORIES} categories at once",
+            field="new_categories",
+        )
+    return cleaned
+
+
+def get_or_create_categories(db: Session, names: list[str]) -> list[Category]:
+    """The category called each name (case-insensitive), created when it doesn't exist yet.
+
+    Flushes, no commit (the caller commits). Call clean_category_names first.
+    """
+    categories: list[Category] = []
+    for name in names:
+        category = db.scalar(select(Category).where(func.lower(Category.name) == name.lower()))
+        if category is None:
+            category = Category(name=name)
+            db.add(category)
+            db.flush()
+        categories.append(category)
+    return categories

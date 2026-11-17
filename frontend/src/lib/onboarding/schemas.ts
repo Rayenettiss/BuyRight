@@ -139,12 +139,19 @@ export const pastPurchaseSchema = z.object({
   amount: optionalAmountField,
 });
 
-export const preferencesSchema = z.object({
-  categories: z.array(z.number().int().positive()).min(1, "Pick at least one category."),
-  wanted_products: z.array(wantedProductSchema),
-  past_purchases: z.array(pastPurchaseSchema),
-  shop_ids: z.array(z.number().int().positive()).min(1, "Pick at least one shop to scan."),
-});
+export const preferencesSchema = z
+  .object({
+    categories: z.array(z.number().int().positive()),
+    /** Categories the user typed; the server creates the ones that don't exist yet. */
+    new_categories: z.array(z.string().trim().min(2).max(60)).max(10),
+    wanted_products: z.array(wantedProductSchema),
+    past_purchases: z.array(pastPurchaseSchema),
+    shop_ids: z.array(z.number().int().positive()).min(1, "Pick at least one shop to scan."),
+  })
+  .refine((values) => values.categories.length + values.new_categories.length > 0, {
+    path: ["categories"],
+    message: "Pick at least one category.",
+  });
 
 export type PreferencesInput = z.input<typeof preferencesSchema>;
 export type PreferencesValues = z.output<typeof preferencesSchema>;

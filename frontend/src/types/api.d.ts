@@ -1448,6 +1448,8 @@ export interface components {
         ShoppingIn: {
             /** Categories */
             categories: number[];
+            /** New Categories */
+            new_categories?: string[];
             /** Wanted Products */
             wanted_products?: components["schemas"]["WantedProductInput"][];
             /** Shop Ids */

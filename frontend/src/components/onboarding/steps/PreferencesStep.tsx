@@ -26,6 +26,7 @@ import {
   FieldError,
   Panel,
   ROW_INPUT_CLASS,
+  ROW_NAME_CLASS,
   RemoveRowButton,
   RowList,
   SectionLabel,
@@ -63,6 +64,8 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
   const [submitError, setSubmitError] = useState("");
   const [shopLink, setShopLink] = useState("");
   const [shopLinkMessage, setShopLinkMessage] = useState("");
+  const [extraInput, setExtraInput] = useState("");
+  const [extraMessage, setExtraMessage] = useState("");
 
   const categoriesQuery = useQuery({ queryKey: ["catalog", "categories"], queryFn: getCategories });
   const shopsQuery = useQuery({ queryKey: ["catalog", "shops"], queryFn: getSupportedShops });
@@ -80,7 +83,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
     formState: { errors, isSubmitting },
   } = useForm<PreferencesInput, unknown, PreferencesValues>({
     resolver: zodResolver(preferencesSchema),
-    defaultValues: { categories: [], wanted_products: [], past_purchases: [], shop_ids: [] },
+    defaultValues: { categories: [], new_categories: [], wanted_products: [], past_purchases: [], shop_ids: [] },
   });
 
   const products = useFieldArray({ control, name: "wanted_products" });
@@ -95,6 +98,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
 
     reset({
       categories: preferences.categories.map((category) => category.id),
+      new_categories: [],
       wanted_products: preferences.wanted_products.map((product) => ({
         label: product.label,
         price_min: toInput(product.price_min),
@@ -107,7 +111,9 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
 
   const watchedCategories = useWatch({ control, name: "categories" });
   const watchedShops = useWatch({ control, name: "shop_ids" });
+  const watchedExtra = useWatch({ control, name: "new_categories" });
   const selectedCategories = watchedCategories ?? [];
+  const extraCategories = watchedExtra ?? [];
   const selectedShops = watchedShops ?? [];
 
   function toggleIn(list: number[], id: number) {
@@ -116,11 +122,38 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
 
   const supportedShops = (shopsQuery.data ?? []).filter((shop) => shop.is_active);
 
+  function addOtherCategory() {
+    const name = extraInput.split(/\s+/).filter(Boolean).join(" ");
+    if (!name) return;
+    if (name.length < 2 || name.length > 60) {
+      setExtraMessage("Use between 2 and 60 characters.");
+      return;
+    }
+    const existing = (categoriesQuery.data ?? []).find(
+      (category) => category.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (existing) {
+      if (!selectedCategories.includes(existing.id)) {
+        setValue("categories", [...selectedCategories, existing.id], { shouldValidate: true });
+      }
+      setExtraMessage(`${existing.name} is already in the list, so we selected it.`);
+    } else if (extraCategories.some((item) => item.toLowerCase() === name.toLowerCase())) {
+      setExtraMessage(`${name} is already added.`);
+    } else if (extraCategories.length >= 10) {
+      setExtraMessage("You can add up to 10 new categories at a time.");
+      return;
+    } else {
+      setValue("new_categories", [...extraCategories, name], { shouldValidate: true });
+      setExtraMessage("");
+    }
+    setExtraInput("");
+  }
+
   function addShopFromLink() {
     if (!shopLink.trim()) return;
     const shop = matchShop(shopLink, supportedShops);
     if (!shop) {
-      setShopLinkMessage("This shop isn't supported yet. Pick one of the supported shops below.");
+      setShopLinkMessage("We don't support this shop yet. Pick one from the list above.");
       return;
     }
     if (!selectedShops.includes(shop.id)) {
@@ -137,6 +170,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
       // all saved, or none of them (PUT replaces the full lists).
       await saveShopping({
         categories: values.categories,
+        new_categories: values.new_categories,
         wanted_products: values.wanted_products.map((product) => ({
           label: product.label,
           category_id: null,
@@ -147,6 +181,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
         past_purchases: values.past_purchases,
       });
       await queryClient.invalidateQueries({ queryKey: ["onboarding"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalog", "categories"] });
       onComplete();
     } catch {
       setSubmitError("Unable to save your shopping preferences. Please try again.");
@@ -177,7 +212,50 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
               We can scan these shops for products that fit you.
             </p>
 
-            <div className="mt-5 flex gap-3">
+            <p className="mt-5 text-label text-muted uppercase">Pick your shops</p>
+            {supportedShops.length === 0 ? (
+              <p className="mt-3 text-small text-muted">No shops are available yet, so there is nothing to scan. Please try again later.</p>
+            ) : (
+              <ul className="mt-3 flex flex-col gap-3">
+                {supportedShops.map((shop) => {
+                  const selected = selectedShops.includes(shop.id);
+                  return (
+                    <li key={shop.id}>
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={selected}
+                        onClick={() =>
+                          setValue("shop_ids", toggleIn(selectedShops, shop.id), { shouldValidate: true })
+                        }
+                        className={`flex w-full items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors ${
+                          selected
+                            ? "border-primary-hover bg-selected"
+                            : "border-line bg-surface hover:border-primary"
+                        }`}
+                      >
+                        <span
+                          className={`flex size-5 shrink-0 items-center justify-center rounded-[4px] border ${
+                            selected ? "border-primary-hover bg-primary-hover text-on-primary" : "border-muted"
+                          }`}
+                        >
+                          {selected ? <CheckIcon className="size-3.5" /> : null}
+                        </span>
+                        <span className={`min-w-0 flex-1 truncate text-body ${selected ? "font-semibold text-ink" : "text-ink-secondary"}`}>
+                          {shop.name}
+                        </span>
+                        <span className="max-w-[55%] shrink-0 truncate font-mono text-small text-muted" title={shop.domain}>{shop.domain}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="mt-3">
+              <FieldError message={errors.shop_ids?.message} />
+            </div>
+            <p className="mt-6 text-label text-muted uppercase">Shop not in the list?</p>
+            <div className="mt-3 flex gap-3">
               <label htmlFor="shop_link" className="sr-only">
                 Paste a shop link
               </label>
@@ -211,71 +289,77 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
               </p>
             ) : null}
 
-            <p className="mt-6 text-label text-muted uppercase">Supported shops</p>
-            {supportedShops.length === 0 ? (
-              <p className="mt-3 text-small text-muted">No shops are available yet.</p>
-            ) : (
-              <ul className="mt-3 flex flex-col gap-3">
-                {supportedShops.map((shop) => {
-                  const selected = selectedShops.includes(shop.id);
-                  return (
-                    <li key={shop.id}>
-                      <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={selected}
-                        onClick={() =>
-                          setValue("shop_ids", toggleIn(selectedShops, shop.id), { shouldValidate: true })
-                        }
-                        className={`flex w-full items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors ${
-                          selected
-                            ? "border-primary-hover bg-selected"
-                            : "border-line bg-surface hover:border-primary"
-                        }`}
-                      >
-                        <span
-                          className={`flex size-5 shrink-0 items-center justify-center rounded-[4px] border ${
-                            selected ? "border-primary-hover bg-primary-hover text-on-primary" : "border-muted"
-                          }`}
-                        >
-                          {selected ? <CheckIcon className="size-3.5" /> : null}
-                        </span>
-                        <span className={`flex-1 text-body ${selected ? "font-semibold text-ink" : "text-ink-secondary"}`}>
-                          {shop.name}
-                        </span>
-                        <span className="font-mono text-small text-muted">{shop.domain}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <div className="mt-3">
-              <FieldError message={errors.shop_ids?.message} />
-            </div>
           </Panel>
         }
         footer={<StepFooter onBack={onBack} onSkip={onSkip} submitting={isSubmitting} />}
       >
         <section className="flex flex-col gap-3">
           <SectionLabel>What are you interested in?</SectionLabel>
-          {categories.length === 0 ? (
-            <p className="text-body text-muted">No categories are available yet.</p>
-          ) : (
-            <div className="flex flex-wrap gap-3" role="group" aria-label="Categories">
-              {categories.map((category) => (
-                <Chip
-                  key={category.id}
-                  selected={selectedCategories.includes(category.id)}
-                  onClick={() =>
-                    setValue("categories", toggleIn(selectedCategories, category.id), { shouldValidate: true })
-                  }
-                >
-                  {category.name}
-                </Chip>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-wrap gap-3" role="group" aria-label="Categories">
+            {categories.map((category) => (
+              <Chip
+                key={category.id}
+                selected={selectedCategories.includes(category.id)}
+                onClick={() =>
+                  setValue("categories", toggleIn(selectedCategories, category.id), { shouldValidate: true })
+                }
+              >
+                {category.name}
+              </Chip>
+            ))}
+            {extraCategories.map((name) => (
+              <Chip
+                key={`new-${name}`}
+                selected
+                onClick={() =>
+                  setValue(
+                    "new_categories",
+                    extraCategories.filter((item) => item !== name),
+                    { shouldValidate: true },
+                  )
+                }
+              >
+                {name}
+              </Chip>
+            ))}
+          </div>
+          {categories.length === 0 && extraCategories.length === 0 ? (
+            <p className="text-small text-muted">No categories yet. Add the first one below.</p>
+          ) : null}
+          <div className="flex gap-3">
+            <label htmlFor="other_category" className="sr-only">
+              Add another category
+            </label>
+            <input
+              id="other_category"
+              value={extraInput}
+              maxLength={60}
+              onChange={(event) => {
+                setExtraInput(event.target.value);
+                setExtraMessage("");
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addOtherCategory();
+                }
+              }}
+              placeholder="Not in the list? Add your own (e.g. Gaming chairs)"
+              className={`${ROW_INPUT_CLASS} h-11 flex-1`}
+            />
+            <button
+              type="button"
+              onClick={addOtherCategory}
+              className="h-11 shrink-0 rounded-sm border border-primary-hover px-5 text-small font-semibold text-primary-hover hover:bg-selected"
+            >
+              Add
+            </button>
+          </div>
+          {extraMessage ? (
+            <p className="text-small text-ink-secondary" role="status">
+              {extraMessage}
+            </p>
+          ) : null}
           <FieldError message={errors.categories?.message} />
         </section>
 
@@ -289,8 +373,8 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                   <div className="flex items-center gap-2">
                     <input
                       aria-label={`Product ${index + 1}`}
-                      placeholder="Laptop for programming"
-                      className={`${ROW_INPUT_CLASS} flex-1 font-semibold`}
+                      placeholder="What do you want? (e.g. Laptop)"
+                      className={ROW_NAME_CLASS}
                       aria-invalid={errors.wanted_products?.[index]?.label ? true : undefined}
                       {...register(`wanted_products.${index}.label`)}
                     />
@@ -300,7 +384,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                       inputMode="decimal"
                       min="0"
                       placeholder="min"
-                      className={`${ROW_INPUT_CLASS} w-20 text-right`}
+                      className={`${ROW_INPUT_CLASS} w-24 shrink-0 text-right`}
                       {...register(`wanted_products.${index}.price_min`)}
                     />
                     <span className="text-small text-muted">–</span>
@@ -310,7 +394,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                       inputMode="decimal"
                       min="0"
                       placeholder="max"
-                      className={`${ROW_INPUT_CLASS} w-20 text-right`}
+                      className={`${ROW_INPUT_CLASS} w-24 shrink-0 text-right`}
                       aria-invalid={errors.wanted_products?.[index]?.price_max ? true : undefined}
                       {...register(`wanted_products.${index}.price_max`)}
                     />
@@ -342,8 +426,8 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                     <div className="flex items-center gap-2">
                       <input
                         aria-label={`Past purchase ${index + 1}`}
-                        placeholder="Smartphone"
-                        className={`${ROW_INPUT_CLASS} flex-1 font-semibold`}
+                        placeholder="What did you buy? (e.g. Phone)"
+                        className={ROW_NAME_CLASS}
                         aria-invalid={errors.past_purchases?.[index]?.label ? true : undefined}
                         {...register(`past_purchases.${index}.label`)}
                       />
@@ -353,7 +437,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                         inputMode="decimal"
                         min="0"
                         placeholder="price"
-                        className={`${ROW_INPUT_CLASS} w-24 text-right`}
+                        className={`${ROW_INPUT_CLASS} w-28 shrink-0 text-right`}
                         {...register(`past_purchases.${index}.amount`)}
                       />
                       <span className="text-small text-ink">DT</span>

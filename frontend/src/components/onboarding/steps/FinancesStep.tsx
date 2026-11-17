@@ -25,6 +25,7 @@ import {
   MoneyField,
   Panel,
   ROW_INPUT_CLASS,
+  ROW_NAME_CLASS,
   RemoveRowButton,
   RowList,
   SectionLabel,
@@ -224,8 +225,8 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
                   <div className="flex items-center gap-2">
                     <input
                       aria-label={`Expense ${index + 1} name`}
-                      placeholder="Rent"
-                      className={`${ROW_INPUT_CLASS} flex-1 font-semibold`}
+                      placeholder="What for? (e.g. Rent)"
+                      className={ROW_NAME_CLASS}
                       aria-invalid={errors.expenses?.[index]?.label ? true : undefined}
                       {...register(`expenses.${index}.label`)}
                     />
@@ -235,8 +236,8 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
                       inputMode="decimal"
                       min="0"
                       step="0.001"
-                      placeholder="0"
-                      className={`${ROW_INPUT_CLASS} w-24 text-right`}
+                      placeholder="Amount"
+                      className={`${ROW_INPUT_CLASS} w-28 shrink-0 text-right`}
                       aria-invalid={errors.expenses?.[index]?.amount ? true : undefined}
                       {...register(`expenses.${index}.amount`)}
                     />
@@ -274,7 +275,7 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
                     <input
                       id={`instalment-${n}-label`}
                       placeholder="What for? (e.g. Phone)"
-                      className={`${ROW_INPUT_CLASS} flex-1 font-semibold`}
+                      className={ROW_NAME_CLASS}
                       aria-invalid={errors.instalments?.[index]?.label ? true : undefined}
                       {...register(`instalments.${index}.label`)}
                     />
