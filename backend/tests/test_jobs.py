@@ -113,16 +113,15 @@ def test_shops(db, test_user):
 def test_first_scrape_starts_job_with_task_per_shop(
     client, db, auth_headers, test_shops
 ):
-    # Test POST /jobs/first-scrape
-    all_active_shops = list(
-        db.scalars(select(Shop).where(Shop.is_active.is_(True))).all()
-    )
+    # Test POST /jobs/first-scrape: one task per shop the user picked (test_shops),
+    # not per active shop in the catalog.
+    picked = test_shops
     res = client.post("/jobs/first-scrape", headers=auth_headers)
     assert res.status_code == 201
     data = res.json()
     job_id = data["id"]
     assert data["status"] == "running"
-    assert data["shop_count"] == len(all_active_shops)
+    assert data["shop_count"] == len(picked)
 
     # Test GET /jobs/{id}
     res_get = client.get(f"/jobs/{job_id}", headers=auth_headers)
@@ -131,7 +130,7 @@ def test_first_scrape_starts_job_with_task_per_shop(
     assert job_data["id"] == job_id
     assert job_data["status"] == "running"
     assert job_data["progress_pct"] == 0
-    assert len(job_data["shop_tasks"]) == len(all_active_shops)
+    assert sorted(t["shop_id"] for t in job_data["shop_tasks"]) == sorted(s.id for s in picked)
     assert all(t["status"] == "pending" for t in job_data["shop_tasks"])
 
 
