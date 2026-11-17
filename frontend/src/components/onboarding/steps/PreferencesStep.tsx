@@ -12,9 +12,7 @@ import {
   getPastPurchases,
   getPreferences,
   getSupportedShops,
-  saveMyShops,
-  savePastPurchases,
-  savePreferences,
+  saveShopping,
 } from "@/lib/api/onboarding";
 import { toInput } from "@/lib/onboarding/format";
 import {
@@ -135,20 +133,19 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
   async function onSubmit(values: PreferencesValues) {
     setSubmitError("");
     try {
-      await Promise.all([
-        // PUT replaces everything, so always send the full lists.
-        savePreferences({
-          categories: values.categories,
-          wanted_products: values.wanted_products.map((product) => ({
-            label: product.label,
-            category_id: null,
-            price_min: product.price_min,
-            price_max: product.price_max,
-          })),
-        }),
-        saveMyShops(values.shop_ids),
-        savePastPurchases(values.past_purchases),
-      ]);
+      // One request: categories, wanted products, shops and past purchases are
+      // all saved, or none of them (PUT replaces the full lists).
+      await saveShopping({
+        categories: values.categories,
+        wanted_products: values.wanted_products.map((product) => ({
+          label: product.label,
+          category_id: null,
+          price_min: product.price_min,
+          price_max: product.price_max,
+        })),
+        shop_ids: values.shop_ids,
+        past_purchases: values.past_purchases,
+      });
       await queryClient.invalidateQueries({ queryKey: ["onboarding"] });
       onComplete();
     } catch {
