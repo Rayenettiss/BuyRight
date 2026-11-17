@@ -1,12 +1,7 @@
-"""Tunisianet stub. No live collection or scraping is implemented."""
-from scripts.adapters.base import CatalogOffer, CatalogProduct
+"""Tunisianet catalog adapter. Uses permitted sitemap product pages and JSON-LD."""
+from scripts.adapters.web_catalog import WebCatalogAdapter
 
 
-class TunisianetAdapter:
-    """Empty until an approved feed/API or compliant collection is integrated."""
-
-    def products(self) -> list[CatalogProduct]:
-        return []
-
-    def offers(self) -> list[CatalogOffer]:
-        return []
+class TunisianetAdapter(WebCatalogAdapter):
+    def __init__(self, **kwargs):
+        super().__init__(shop_slug="tunisianet", base_url="https://www.tunisianet.com.tn", **kwargs)

@@ -10,11 +10,11 @@ PRODUCTS = [
 ]
 
 OFFERS = [
-    CatalogOffer("laptop-dell-3520", "mytek", "demo:dell-3520-8-512", Decimal("2199.000"), "https://www.mytek.tn/dell-inspiron-3520-demo.html", "in_stock"),
+    CatalogOffer("laptop-dell-3520", "spacenet", "demo:dell-3520-8-512", Decimal("2199.000"), "https://spacenet.tn/demo/dell-inspiron-3520", "in_stock"),
     CatalogOffer("laptop-dell-3520", "tunisianet", "demo:dell-3520-8-512", Decimal("2249.000"), "https://www.tunisianet.com.tn/demo/dell-inspiron-3520", "in_stock"),
-    CatalogOffer("laptop-dell-3520", "mytek", "demo:dell-3520-16-1tb", Decimal("2599.000"), "https://www.mytek.tn/dell-inspiron-3520-16gb-demo.html", "in_stock"),
-    CatalogOffer("phone-samsung-a35", "wiki", "demo:samsung-a35-128", Decimal("1399.000"), "https://www.wiki.tn/smartphone-samsung-galaxy-a35-demo", "unknown"),
-    CatalogOffer("tv-tcl-c655", "mytek", "demo:tcl-55c655", Decimal("2499.000"), "https://www.mytek.tn/tcl-55c655-demo.html", "in_stock"),
+    CatalogOffer("laptop-dell-3520", "electro-tounes", "demo:dell-3520-16-1tb", Decimal("2599.000"), "https://et.com.tn/demo/dell-inspiron-3520", "in_stock"),
+    CatalogOffer("phone-samsung-a35", "electro-tounes", "demo:samsung-a35-128", Decimal("1399.000"), "https://et.com.tn/demo/smartphone-samsung-galaxy-a35", "unknown"),
+    CatalogOffer("tv-tcl-c655", "spacenet", "demo:tcl-55c655", Decimal("2499.000"), "https://spacenet.tn/demo/tcl-55c655", "in_stock"),
 ]
 
 
