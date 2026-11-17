@@ -4,7 +4,7 @@ import { VERDICT_LABELS } from "@/components/products/VerdictBadge";
 interface ResultsToolbarProps {
   filter: VerdictFilter;
   sortOrder: ProductSortOrder;
-  counts: Record<VerdictStatus, number>;
+  counts: Record<VerdictStatus | "no-verdict", number>;
   resultCount: number;
   onFilterChange: (filter: VerdictFilter) => void;
   onSortChange: (sortOrder: ProductSortOrder) => void;
@@ -15,6 +15,7 @@ const FILTERS: { value: VerdictFilter; label: string }[] = [
   { value: "fits", label: VERDICT_LABELS.fits },
   { value: "stretch", label: VERDICT_LABELS.stretch },
   { value: "over", label: VERDICT_LABELS.over },
+  { value: "no-verdict", label: "Aucun verdict" },
 ];
 
 export function ResultsToolbar({
@@ -69,10 +70,10 @@ export function ResultsToolbar({
             onChange={(event) => onSortChange(event.target.value as ProductSortOrder)}
             className="min-h-11 rounded-md border border-line bg-surface px-3 text-small font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            <option value="default">Ordre de démonstration</option>
+            <option value="default">Verdict BuyRight</option>
             <option value="price-ascending">Prix : croissant</option>
             <option value="price-descending">Prix : décroissant</option>
-            <option value="name-ascending">Nom : A à Z</option>
+            <option value="name-ascending">Nom : A à Z (page courante)</option>
           </select>
         </label>
       </div>

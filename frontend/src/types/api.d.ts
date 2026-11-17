@@ -260,6 +260,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Products */
+        get: operations["list_products_api_v1_products_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Product */
+        get: operations["get_product_api_v1_products__product_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/preferences": {
         parameters: {
             query?: never;
@@ -683,6 +717,15 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** InstalmentOptionRead */
+        InstalmentOptionRead: {
+            /** Monthly Amount */
+            monthly_amount: string;
+            /** Num Months */
+            num_months: number;
+            /** Total */
+            total: string;
+        };
         /** InstalmentOut */
         InstalmentOut: {
             /**
@@ -758,6 +801,8 @@ export interface components {
             external_id: string;
             /** Price */
             price: string;
+            /** Currency */
+            currency: string;
             /** Product Url */
             product_url: string;
             /** Availability */
@@ -852,6 +897,86 @@ export interface components {
             /** Wanted Products */
             wanted_products: components["schemas"]["WantedProductPreference"][];
         };
+        /** ProductDetail */
+        ProductDetail: {
+            /** Id */
+            id: number;
+            /** Catalog Key */
+            catalog_key: string;
+            /** Name */
+            name: string;
+            /** Brand */
+            brand: string | null;
+            /** Description */
+            description: string | null;
+            /** Category Id */
+            category_id: number;
+            /** Specifications */
+            specifications: {
+                [key: string]: unknown;
+            } | null;
+            /** Image Url */
+            image_url: string | null;
+            /** Offers */
+            offers: components["schemas"]["OfferRead"][];
+            best_offer: components["schemas"]["OfferRead"] | null;
+            verdict: components["schemas"]["Verdict"] | null;
+            /** Reason */
+            reason: string;
+            /** Cash Allowed */
+            cash_allowed: boolean;
+            /** Months To Save */
+            months_to_save: number | null;
+            feasible_instalment: components["schemas"]["InstalmentOptionRead"] | null;
+            /** Score */
+            score: number | null;
+            /** Has Budget */
+            has_budget: boolean;
+        };
+        /** ProductListItem */
+        ProductListItem: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Brand */
+            brand: string | null;
+            /** Category Id */
+            category_id: number;
+            /** Image Url */
+            image_url: string | null;
+            /** Price */
+            price: string;
+            /** Currency */
+            currency: string;
+            /** Offer Id */
+            offer_id: number;
+            /** Product Url */
+            product_url: string;
+            /** Availability */
+            availability: string;
+            shop: components["schemas"]["ShopRead"];
+            /** Offers Count */
+            offers_count: number;
+            verdict: components["schemas"]["Verdict"] | null;
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number | null;
+        };
+        /** ProductListPage */
+        ProductListPage: {
+            /** Items */
+            items: components["schemas"]["ProductListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Has Budget */
+            has_budget: boolean;
+        };
         /** ProductPage */
         ProductPage: {
             /** Items */
@@ -881,9 +1006,16 @@ export interface components {
             specifications: {
                 [key: string]: unknown;
             } | null;
+            /** Image Url */
+            image_url: string | null;
             /** Offers */
             offers: components["schemas"]["OfferRead"][];
         };
+        /**
+         * ProductSort
+         * @enum {string}
+         */
+        ProductSort: "verdict" | "price_asc" | "price_desc" | "score";
         /** ProfileIn */
         ProfileIn: {
             /** Full Name */
@@ -1037,6 +1169,15 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * Verdict
+         * @description The three possible verdicts for a product (rules 10-12).
+         *
+         *     Values are lower-case English identifiers used in the API; the
+         *     user-facing French labels are produced by :func:`verdict_label`.
+         * @enum {string}
+         */
+        Verdict: "in_budget" | "stretch" | "over_budget";
         /** WantedProductInput */
         WantedProductInput: {
             /** Category Id */
@@ -1556,6 +1697,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryRead"][];
+                };
+            };
+        };
+    };
+    list_products_api_v1_products_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                category_id?: number | null;
+                shop_id?: number | null;
+                /** @description Repeat to allow several: ?verdict=in_budget&verdict=stretch */
+                verdict?: components["schemas"]["Verdict"][] | null;
+                search?: string | null;
+                sort?: components["schemas"]["ProductSort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductListPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_product_api_v1_products__product_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

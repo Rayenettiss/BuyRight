@@ -13,18 +13,21 @@ const VERDICT_STYLES: Record<VerdictStatus, string> = {
 };
 
 interface VerdictBadgeProps {
-  verdict: VerdictStatus;
+  verdict: VerdictStatus | null;
   className?: string;
 }
 
 export function VerdictBadge({ verdict, className = "" }: VerdictBadgeProps) {
+  const label = verdict === null ? "Aucun verdict disponible" : VERDICT_LABELS[verdict];
+  const styles = verdict === null ? "bg-card text-muted" : VERDICT_STYLES[verdict];
+
   return (
     <span
-      className={`inline-flex min-h-7 items-center gap-2 rounded-pill px-3 py-1 text-label ${VERDICT_STYLES[verdict]} ${className}`}
-      aria-label={`Verdict : ${VERDICT_LABELS[verdict]}`}
+      className={`inline-flex min-h-7 items-center gap-2 rounded-pill px-3 py-1 text-label ${styles} ${className}`}
+      aria-label={`Verdict : ${label}`}
     >
       <span aria-hidden="true" className="size-2 rounded-pill bg-current" />
-      {VERDICT_LABELS[verdict]}
+      {label}
     </span>
   );
 }

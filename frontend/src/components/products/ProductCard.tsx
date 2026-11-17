@@ -3,22 +3,26 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import type { ProductResult } from "@/types/products";
+import type { ProductListItem } from "@/types/products";
+import { toVerdictStatus } from "@/types/products";
 import { VerdictBadge } from "./VerdictBadge";
 
 interface ProductCardProps {
-  product: ProductResult;
+  product: ProductListItem;
 }
 
-function formatPrice(price: number, currency: string): string {
+function formatPrice(price: string, currency: string): string {
+  const amount = Number(price);
+  if (!Number.isFinite(amount)) return `${price} ${currency}`;
+
   try {
     return new Intl.NumberFormat("fr-TN", {
       style: "currency",
       currency,
       maximumFractionDigits: 3,
-    }).format(price);
+    }).format(amount);
   } catch {
-    return `${new Intl.NumberFormat("fr-TN").format(price)} ${currency}`;
+    return `${new Intl.NumberFormat("fr-TN").format(amount)} ${currency}`;
   }
 }
 
@@ -43,14 +47,14 @@ function ProductImageFallback({ name }: { name: string }) {
 
 export function ProductCard({ product }: ProductCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
-  const showImage = product.imageUrl !== null && !imageFailed;
+  const showImage = Boolean(product.image_url) && !imageFailed;
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card transition-shadow hover:shadow-raised">
       <div className="relative aspect-[4/3] overflow-hidden bg-card">
         {showImage ? (
           <Image
-            src={product.imageUrl!}
+            src={product.image_url!}
             alt={product.name}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
@@ -65,8 +69,10 @@ export function ProductCard({ product }: ProductCardProps) {
 
       <div className="flex flex-1 flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-small text-muted">{product.brand}</span>
-          <VerdictBadge verdict={product.verdict} />
+          <span className="text-small text-muted">
+            {product.brand || "Marque non renseignée"}
+          </span>
+          <VerdictBadge verdict={toVerdictStatus(product.verdict)} />
         </div>
 
         <h2 className="min-h-14 text-heading-3 text-ink">{product.name}</h2>
@@ -75,11 +81,11 @@ export function ProductCard({ product }: ProductCardProps) {
           <p className="font-display text-figure text-ink">
             {formatPrice(product.price, product.currency)}
           </p>
-          <p className="text-small text-muted">Chez {product.shopName}</p>
+          <p className="text-small text-muted">Chez {product.shop.name}</p>
         </div>
 
         <Link
-          href={product.detailHref}
+          href={`/products/${product.id}`}
           className="inline-flex min-h-11 items-center justify-center rounded-md border border-line px-4 text-body font-semibold text-primary transition-colors hover:bg-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           Voir le produit
