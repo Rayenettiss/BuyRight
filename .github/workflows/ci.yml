@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   pull_request:
@@ -38,6 +38,21 @@ jobs:
       - run: pip install -r requirements.txt
       - run: ruff check .
       - run: pytest
+      - name: Alembic migrations (single head, upgrade/downgrade round trip)
+        env:
+          PGPASSWORD: buyright
+          DATABASE_URL: postgresql+psycopg://buyright:buyright@localhost:5432/migrations_check
+        run: |
+          heads=$(alembic heads | grep -c "(head)")
+          if [ "$heads" -ne 1 ]; then
+            echo "::error::Expected exactly 1 Alembic head, found $heads. Merge origin/dev, set down_revision to the current head, or add an 'alembic merge' migration."
+            alembic heads
+            exit 1
+          fi
+          psql -h localhost -U buyright -d postgres -c "CREATE DATABASE migrations_check"
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
 
   frontend:
     runs-on: ubuntu-latest
