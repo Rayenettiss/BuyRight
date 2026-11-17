@@ -1,36 +1,38 @@
+"""Setup state of the logged-in user (the onboarding wizard's four screens)."""
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
 from app.models.user import User
-from app.schemas.onboarding import (
-    ConfirmStepRequest,
-    OnboardingProgressResponse,
-    OnboardingStepKey,
-)
+from app.schemas.onboarding import SetupSection, SetupState
 from app.services import onboarding
 
-router = APIRouter(prefix="/api/v1/onboarding", tags=["onboarding"])
+router = APIRouter(prefix="/api/v1/me/onboarding", tags=["onboarding"])
 
 
-@router.get("/progress", response_model=OnboardingProgressResponse)
-def get_onboarding_progress(
+@router.get("", response_model=SetupState)
+def get_setup(
     db: Session = Depends(get_db), user: User = Depends(get_current_user)
-) -> OnboardingProgressResponse:
-    return onboarding.get_progress(db, user)
+) -> SetupState:
+    """Each section's status, the next one to do and what the app can do yet."""
+    return onboarding.get_state(db, user)
 
 
-@router.post("/progress/{step_key}/confirm", response_model=OnboardingProgressResponse)
-def confirm_onboarding_step(
-    step_key: OnboardingStepKey,
-    body: ConfirmStepRequest | None = None,
+@router.post("/{section}/skip", response_model=SetupState)
+def skip_section(
+    section: SetupSection,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> OnboardingProgressResponse:
-    return onboarding.confirm_step(
-        db,
-        user,
-        step_key,
-        confirm_absence=body.confirm_absence if body is not None else False,
-    )
+) -> SetupState:
+    """Skip for now on a screen. The profile cannot be skipped."""
+    return onboarding.skip_section(db, user, section)
+
+
+@router.post("/finish", response_model=SetupState)
+def finish_setup(
+    db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> SetupState:
+    """The user left the last screen. Needs a complete profile."""
+    return onboarding.finish(db, user)

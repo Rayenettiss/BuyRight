@@ -1,306 +1,252 @@
+"""Setup (onboarding) state, computed from the saved data.
+
+Four sections, the four screens of the wizard:
+
+=========  ====================================================  =========
+Section    Complete when                                         Skippable
+=========  ====================================================  =========
+profile    full name, city and status are set                    no
+money      at least one income (amount 0 or more)                yes
+budget     payday amount and day and max instalment were         yes
+           entered (no defaults); the monthly limit is optional
+shopping   at least one category and at least one active shop    yes
+=========  ====================================================  =========
+
+Saving a screen is enough: there is no separate "confirm" call, and editing the
+data later (wallet, settings) keeps a section complete as long as its rule
+holds. "Skip for now" is stored so the app knows the user saw the screen.
+``onboarding_finished_at`` is set when the user leaves the last screen; until
+then the app sends them back to the wizard.
+
+What each feature needs (readiness):
+- first scan: profile + shopping (the scan reads the user's shops);
+- verdicts, score, "Available to spend": money + budget (rule 20 otherwise).
+
+Reading the state never writes. ``sync_setup_flag`` keeps the legacy
+``users.setup_completed`` flag in step; call it inside every transaction that
+changes a section's data.
+"""
+
 from __future__ import annotations
 
-import hashlib
-import json
-from datetime import UTC, date, datetime
-from decimal import Decimal, InvalidOperation
+from datetime import UTC, datetime
+from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.models.onboarding import OnboardingProgress
+from app.models.catalog import Shop
 from app.models.profile import (
     Budget,
     FixedExpense,
     Income,
     Instalment,
+    WantedProduct,
     user_categories,
+    user_shops,
 )
 from app.models.user import User
 from app.schemas.onboarding import (
-    OnboardingProgressResponse,
-    OnboardingStepKey,
-    OnboardingStepStatus,
+    Readiness,
+    SectionState,
+    SectionStatus,
+    SetupSection,
+    SetupState,
 )
 
-STEP_ORDER = tuple(OnboardingStepKey)
-ABSENCE_STEPS = {OnboardingStepKey.EXPENSES, OnboardingStepKey.INSTALMENTS}
-STEP_LABELS = {
-    OnboardingStepKey.PROFILE: "Complete profile",
-    OnboardingStepKey.INCOME: "Incomes",
-    OnboardingStepKey.BUDGET: "Budgeting",
-    OnboardingStepKey.PREFERENCES: "Shopping preferences",
-    OnboardingStepKey.EXPENSES: "Fixed expenses",
-    OnboardingStepKey.INSTALMENTS: "Instalments",
-}
+ORDER = tuple(SetupSection)
+SKIPPABLE = frozenset({SetupSection.MONEY, SetupSection.BUDGET, SetupSection.SHOPPING})
+NEEDED_FOR_SCAN = (SetupSection.PROFILE, SetupSection.SHOPPING)
+NEEDED_FOR_VERDICTS = (SetupSection.MONEY, SetupSection.BUDGET)
 
 
-def _valid_positive(value: Decimal | None) -> bool:
-    if value is None:
-        return False
-    try:
-        return value.is_finite() and value > 0
-    except (AttributeError, InvalidOperation):
-        return False
+# ── Rules on plain objects (also used by the verdict context) ────────────────
 
 
-def _nonempty(value: str | None) -> bool:
-    return isinstance(value, str) and bool(value.strip())
+def _filled(value: str | None) -> bool:
+    return bool(value and value.strip())
 
 
-def _evidence(
-    db: Session, user: User, step: OnboardingStepKey
-) -> tuple[bool, object, bool]:
-    """Return (data condition satisfied, signature input, any source rows exist)."""
-    if step is OnboardingStepKey.PROFILE:
-        data = {
-            "full_name": user.full_name.strip() if user.full_name else None,
-            "city": user.city.strip() if user.city else None,
-            "status": user.status.value if user.status else None,
-        }
-        return (
-            _nonempty(user.full_name)
-            and _nonempty(user.city)
-            and user.status is not None,
-            data,
-            any(data.values()),
-        )
+def profile_is_set(user: User) -> bool:
+    return _filled(user.full_name) and _filled(user.city) and user.status is not None
 
-    if step is OnboardingStepKey.INCOME:
-        incomes = list(
-            db.scalars(
-                select(Income).where(Income.user_id == user.id).order_by(Income.id)
-            )
-        )
-        data = [
-            {"id": item.id, "label": item.label, "amount": str(item.amount)}
-            for item in incomes
-        ]
-        valid = any(
-            _nonempty(item.label) and _valid_positive(item.amount) for item in incomes
-        )
-        return valid, data, bool(incomes)
 
-    if step is OnboardingStepKey.BUDGET:
-        budget = db.scalar(select(Budget).where(Budget.user_id == user.id))
-        if budget is None:
-            return False, None, False
-        data = {
-            "payday_amount": str(budget.payday_amount),
-            "payday_day": budget.payday_day,
-        }
-        valid = (
-            _valid_positive(budget.payday_amount)
-            and budget.payday_day is not None
-            and 1 <= budget.payday_day <= 31
-        )
-        return valid, data, True
-
-    if step is OnboardingStepKey.PREFERENCES:
-        category_ids = list(
-            db.scalars(
-                select(user_categories.c.category_id)
-                .where(user_categories.c.user_id == user.id)
-                .order_by(user_categories.c.category_id)
-            )
-        )
-        return bool(category_ids), category_ids, bool(category_ids)
-
-    if step is OnboardingStepKey.EXPENSES:
-        expenses = list(
-            db.scalars(
-                select(FixedExpense)
-                .where(FixedExpense.user_id == user.id)
-                .order_by(FixedExpense.id)
-            )
-        )
-        data = [
-            {"id": item.id, "label": item.label, "amount": str(item.amount)}
-            for item in expenses
-        ]
-        valid = bool(expenses) and all(
-            _nonempty(item.label) and _valid_positive(item.amount) for item in expenses
-        )
-        return valid, data, bool(expenses)
-
-    instalments = list(
-        db.scalars(
-            select(Instalment)
-            .where(Instalment.user_id == user.id)
-            .order_by(Instalment.id)
-        )
+def money_is_set(incomes: list[Income]) -> bool:
+    return any(
+        _filled(item.label) and item.amount is not None and item.amount >= Decimal(0)
+        for item in incomes
     )
-    data = [
-        {
-            "id": item.id,
-            "label": item.label,
-            "monthly_amount": str(item.monthly_amount),
-            "debit_day": item.debit_day,
-            "months_count": item.months_count,
-            "start_date": item.start_date.isoformat()
-            if isinstance(item.start_date, date)
-            else None,
-        }
-        for item in instalments
-    ]
-    valid = bool(instalments) and all(
-        _nonempty(item.label)
-        and _valid_positive(item.monthly_amount)
-        and 1 <= item.debit_day <= 31
-        and item.months_count > 0
-        for item in instalments
-    )
-    return valid, data, bool(instalments)
 
 
-def _signature(data: object) -> str:
-    canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+def budget_is_set(budget: Budget | None) -> bool:
+    """True once the budget screen was saved; step 2 alone only stores the salary day.
 
-
-def _evaluate_progress(
-    db: Session, user: User
-) -> tuple[OnboardingProgressResponse, bool]:
-    rows = db.scalars(
-        select(OnboardingProgress).where(OnboardingProgress.user_id == user.id)
-    ).all()
-    progress_by_step = {OnboardingStepKey(row.step_key): row for row in rows}
-    statuses: list[OnboardingStepStatus] = []
-    changed = False
-
-    for step in STEP_ORDER:
-        row = progress_by_step.get(step)
-        condition_met, data, has_records = _evidence(db, user, step)
-        absence_still_valid = (
-            step in ABSENCE_STEPS
-            and row is not None
-            and row.is_confirmed
-            and not has_records
-        )
-        condition_met = condition_met or absence_still_valid
-        current_signature = _signature(data)
-        complete = bool(
-            row
-            and row.is_confirmed
-            and condition_met
-            and row.source_signature == current_signature
-        )
-        if row is not None and row.is_confirmed and not complete:
-            row.is_confirmed = False
-            row.confirmed_at = None
-            row.source_signature = None
-            changed = True
-        statuses.append(
-            OnboardingStepStatus(key=step, label=STEP_LABELS[step], completed=complete)
-        )
-
-    completed_count = sum(status.completed for status in statuses)
-    completed = completed_count == len(STEP_ORDER)
-    if user.setup_completed != completed:
-        user.setup_completed = completed
-        changed = True
-
-    response = OnboardingProgressResponse(
-        completed=completed,
-        progress_percentage=round(completed_count / len(STEP_ORDER) * 100, 2),
-        next_step=next(
-            (status.key for status in statuses if not status.completed), None
-        ),
-        steps=statuses,
-        completed_steps=completed_count,
-        total_steps=len(STEP_ORDER),
-        percentage=round(completed_count / len(STEP_ORDER) * 100),
-        is_complete=completed,
-    )
-    return response, changed
-
-
-def get_progress(db: Session, user: User) -> OnboardingProgressResponse:
-    try:
-        response, changed = _evaluate_progress(db, user)
-        if changed:
-            db.commit()
-        return response
-    except Exception:
-        db.rollback()
-        raise
-
-
-def confirm_step(
-    db: Session,
-    user: User,
-    step: OnboardingStepKey,
-    *,
-    confirm_absence: bool = False,
-) -> OnboardingProgressResponse:
-    try:
-        # Serialize concurrent confirms for a user before the unique upsert.
-        locked_user = db.scalar(
-            select(User).where(User.id == user.id).with_for_update()
-        )
-        condition_met, evidence, has_records = _evidence(db, locked_user, step)
-        if confirm_absence:
-            if step not in ABSENCE_STEPS:
-                raise AppError(
-                    422,
-                    "ABSENCE_CONFIRMATION_NOT_ALLOWED",
-                    "Absence can only be confirmed for expenses or instalments",
-                    field="confirm_absence",
-                )
-            if has_records:
-                raise AppError(
-                    409,
-                    "ONBOARDING_STEP_HAS_DATA",
-                    "Remove or complete the existing records instead of confirming absence",
-                    field=step.value,
-                )
-            condition_met = True
-
-        if not condition_met:
-            raise AppError(
-                409,
-                "ONBOARDING_STEP_INCOMPLETE",
-                "Required data for this onboarding step is incomplete",
-                field=step.value,
-            )
-
-        source_signature = _signature(evidence)
-        row = db.scalar(
-            select(OnboardingProgress)
-            .where(
-                OnboardingProgress.user_id == locked_user.id,
-                OnboardingProgress.step_key == step.value,
-            )
-            .with_for_update()
-        )
-        if row is None:
-            row = OnboardingProgress(
-                user_id=locked_user.id,
-                step_key=step.value,
-            )
-            db.add(row)
-
-        if not row.is_confirmed or row.source_signature != source_signature:
-            row.is_confirmed = True
-            row.confirmed_at = datetime.now(UTC)
-            row.source_signature = source_signature
-
-        db.flush()
-        response, _ = _evaluate_progress(db, locked_user)
-        db.commit()
-        return response
-    except Exception:
-        db.rollback()
-        raise
-
-
-def synchronize_progress(db: Session, user: User) -> OnboardingProgressResponse:
-    """Invalidate stale confirmations and sync the legacy setup_completed flag.
-
-    Call inside the transaction that changes a step's source data.
+    No monthly shopping limit means "no limit" (the verdict engine accepts it),
+    so it is not required here.
     """
-    response, changed = _evaluate_progress(db, user)
-    if changed:
-        db.flush()
-    return response
+    return (
+        budget is not None
+        and budget.payday_amount is not None
+        and budget.payday_day is not None
+        and budget.max_instalment is not None
+    )
+
+
+def verdicts_ready(user: User) -> bool:
+    """Money and budget are set: verdicts are meaningful (rule 20 otherwise)."""
+    return money_is_set(list(user.incomes)) and budget_is_set(user.budget)
+
+
+# ── Per-section evidence from the database ────────────────────────────────────
+
+
+def _has_row(db: Session, model, user_id: int) -> bool:
+    return bool(db.scalar(select(exists().where(model.user_id == user_id))))
+
+
+def _section_facts(db: Session, user: User) -> dict[SetupSection, tuple[bool, bool]]:
+    """(rule met, any data saved) per section."""
+    incomes = list(db.scalars(select(Income).where(Income.user_id == user.id)))
+    budget = db.scalar(select(Budget).where(Budget.user_id == user.id))
+    has_category = bool(
+        db.scalar(select(exists().where(user_categories.c.user_id == user.id)))
+    )
+    has_active_shop = bool(
+        db.scalar(
+            select(
+                exists()
+                .where(user_shops.c.user_id == user.id)
+                .where(user_shops.c.shop_id == Shop.id)
+                .where(Shop.is_active.is_(True))
+            )
+        )
+    )
+    has_any_shop = bool(db.scalar(select(exists().where(user_shops.c.user_id == user.id))))
+
+    return {
+        SetupSection.PROFILE: (
+            profile_is_set(user),
+            any(_filled(v) for v in (user.full_name, user.city, user.phone)) or user.status is not None,
+        ),
+        SetupSection.MONEY: (
+            money_is_set(incomes),
+            bool(incomes)
+            or _has_row(db, FixedExpense, user.id)
+            or _has_row(db, Instalment, user.id),
+        ),
+        SetupSection.BUDGET: (budget_is_set(budget), budget is not None),
+        SetupSection.SHOPPING: (
+            has_category and has_active_shop,
+            has_category or has_any_shop or _has_row(db, WantedProduct, user.id),
+        ),
+    }
+
+
+def _missing(complete: dict[SetupSection, bool], needed) -> list[SetupSection]:
+    return [section for section in needed if not complete[section]]
+
+
+# ── Public API ────────────────────────────────────────────────────────────────
+
+
+def get_state(db: Session, user: User) -> SetupState:
+    """The user's setup state. Read-only."""
+    facts = _section_facts(db, user)
+    skipped = set(user.onboarding_skipped or [])
+    complete = {section: facts[section][0] for section in ORDER}
+
+    sections = []
+    for section in ORDER:
+        met, has_data = facts[section]
+        if met:
+            status = SectionStatus.COMPLETE
+        elif section.value in skipped:
+            status = SectionStatus.SKIPPED
+        elif has_data:
+            status = SectionStatus.INCOMPLETE
+        else:
+            status = SectionStatus.NOT_STARTED
+        sections.append(SectionState(key=section, status=status, skippable=section in SKIPPABLE))
+
+    done = sum(complete.values())
+    missing_scan = _missing(complete, NEEDED_FOR_SCAN)
+    missing_verdicts = _missing(complete, NEEDED_FOR_VERDICTS)
+    return SetupState(
+        sections=sections,
+        completed=done,
+        total=len(ORDER),
+        percentage=round(done * 100 / len(ORDER)),
+        is_complete=done == len(ORDER),
+        next_section=next((s for s in ORDER if not complete[s]), None),
+        finished_at=user.onboarding_finished_at,
+        readiness=Readiness(
+            can_scan=not missing_scan,
+            missing_for_scan=missing_scan,
+            has_verdicts=not missing_verdicts,
+            missing_for_verdicts=missing_verdicts,
+        ),
+    )
+
+
+def sync_setup_flag(db: Session, user: User) -> None:
+    """Keep users.setup_completed equal to "all four sections complete".
+
+    Call after flushing a change to a section's data, before the commit.
+    """
+    is_complete = all(met for met, _ in _section_facts(db, user).values())
+    if user.setup_completed != is_complete:
+        user.setup_completed = is_complete
+
+
+def skip_section(db: Session, user: User, section: SetupSection) -> SetupState:
+    if section not in SKIPPABLE:
+        raise AppError(
+            422,
+            "SECTION_NOT_SKIPPABLE",
+            "Your profile is needed before you can continue",
+            field="section",
+        )
+    try:
+        skipped = list(user.onboarding_skipped or [])
+        if section.value not in skipped:
+            # A new list so SQLAlchemy sees the change on the ARRAY column.
+            user.onboarding_skipped = [*skipped, section.value]
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return get_state(db, user)
+
+
+def finish(db: Session, user: User) -> SetupState:
+    """The user left the last screen (Continue or Skip). Idempotent."""
+    if not profile_is_set(user):
+        raise AppError(
+            409,
+            "PROFILE_REQUIRED",
+            "Complete your profile before finishing the setup",
+            field=SetupSection.PROFILE.value,
+        )
+    try:
+        if user.onboarding_finished_at is None:
+            user.onboarding_finished_at = datetime.now(UTC)
+        sync_setup_flag(db, user)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return get_state(db, user)
+
+
+def require_scan_ready(db: Session, user: User) -> None:
+    """Stop a first scan when the profile or the shopping section is missing."""
+    state = get_state(db, user)
+    if not state.readiness.can_scan:
+        missing = ", ".join(section.value for section in state.readiness.missing_for_scan)
+        raise AppError(
+            409,
+            "SETUP_INCOMPLETE",
+            f"Finish these parts of your setup before scanning: {missing}",
+            field="setup",
+        )

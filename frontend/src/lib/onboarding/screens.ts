@@ -1,28 +1,18 @@
-import type { OnboardingProgress, OnboardingStepKey } from "./types";
+import type { SetupSection, SetupState } from "./types";
 
-/**
- * The 4 setup screens of the Figma wizard and the backend steps each one covers.
- * A screen is done when every backend step it covers is completed.
- * (Same mapping as OnboardingWizard; both move to the 4-section model of the
- * setup plan once GET /me/onboarding exists.)
- */
-export const SETUP_SCREENS: { label: string; step: number; keys: OnboardingStepKey[] }[] = [
-  { label: "Your profile", step: 1, keys: ["profile"] },
-  { label: "Incomes & expenses", step: 2, keys: ["income", "expenses", "instalments"] },
-  { label: "Budget", step: 3, keys: ["budget"] },
-  { label: "Shopping preferences", step: 4, keys: ["preferences"] },
+/** The 4 wizard screens, one per setup section, in order. */
+export const SETUP_SCREENS: { section: SetupSection; label: string; step: number }[] = [
+  { section: "profile", label: "Your profile", step: 1 },
+  { section: "money", label: "Incomes & expenses", step: 2 },
+  { section: "budget", label: "Budget", step: 3 },
+  { section: "shopping", label: "Shopping preferences", step: 4 },
 ];
 
-function doneKeys(progress: OnboardingProgress): Set<OnboardingStepKey> {
-  return new Set(progress.steps.filter((step) => step.completed).map((step) => step.key));
+export function isSectionDone(state: SetupState, section: SetupSection): boolean {
+  return state.sections.some((item) => item.key === section && item.status === "complete");
 }
 
-export function isScreenDone(progress: OnboardingProgress, keys: OnboardingStepKey[]): boolean {
-  const done = doneKeys(progress);
-  return keys.every((key) => done.has(key));
-}
-
-/** True when the budget screen is done, so verdicts and "Available to spend" mean something. */
-export function hasBudget(progress: OnboardingProgress | undefined): boolean {
-  return progress !== undefined && isScreenDone(progress, ["budget"]);
+/** 1-based wizard step of a section. */
+export function stepOf(section: SetupSection): number {
+  return SETUP_SCREENS.find((screen) => screen.section === section)?.step ?? 1;
 }

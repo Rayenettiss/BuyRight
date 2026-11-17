@@ -15,7 +15,7 @@ import pytest
 
 from app.core.security import create_access_token
 from app.models.catalog import Product, ProductOffer, Shop
-from app.models.profile import Budget, Category
+from app.models.profile import Budget, Category, Income
 from app.models.user import User
 
 URL = "/api/v1/products"
@@ -27,6 +27,9 @@ def _user(db, email: str, *, budget: bool = True) -> dict[str, str]:
     db.add(user)
     db.flush()
     if budget:
+        # Verdicts need the money screen too: one income line (0 keeps the
+        # monthly remainder at 0, as the saving-time test expects).
+        db.add(Income(user_id=user.id, label="Salary", amount=Decimal("0")))
         db.add(
             Budget(
                 user_id=user.id,
