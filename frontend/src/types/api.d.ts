@@ -115,6 +115,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/forgot-password": {
         parameters: {
             query?: never;
@@ -260,6 +277,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Products */
+        get: operations["list_products_api_v1_products_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Product */
+        get: operations["get_product_api_v1_products__product_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/preferences": {
         parameters: {
             query?: never;
@@ -278,15 +329,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/onboarding/progress": {
+    "/api/v1/me/onboarding": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get Onboarding Progress */
-        get: operations["get_onboarding_progress_api_v1_onboarding_progress_get"];
+        /**
+         * Get Setup
+         * @description Each section's status, the next one to do and what the app can do yet.
+         */
+        get: operations["get_setup_api_v1_me_onboarding_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -295,7 +349,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/onboarding/progress/{step_key}/confirm": {
+    "/api/v1/me/onboarding/{section}/skip": {
         parameters: {
             query?: never;
             header?: never;
@@ -304,8 +358,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirm Onboarding Step */
-        post: operations["confirm_onboarding_step_api_v1_onboarding_progress__step_key__confirm_post"];
+        /**
+         * Skip Section
+         * @description Skip for now on a screen. The profile cannot be skipped.
+         */
+        post: operations["skip_section_api_v1_me_onboarding__section__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/onboarding/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Setup
+         * @description The user left the last screen. Needs a complete profile.
+         */
+        post: operations["finish_setup_api_v1_me_onboarding_finish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -339,7 +416,10 @@ export interface paths {
         };
         /** Get Finances */
         get: operations["get_finances_api_v1_finances_get"];
-        /** Save Finances */
+        /**
+         * Save Finances
+         * @description Incomes, fixed expenses, instalments and the salary day, in one transaction.
+         */
         put: operations["save_finances_api_v1_finances_put"];
         post?: never;
         delete?: never;
@@ -402,6 +482,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/shopping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Shopping */
+        put: operations["save_shopping_api_v1_me_shopping_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/financial-profile": {
         parameters: {
             query?: never;
@@ -440,6 +537,166 @@ export interface paths {
          *     Rules 1, 2, 6, 7, 8.
          */
         get: operations["get_financial_summary_api_v1_me_financial_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/first-scrape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create First Scrape
+         * @description Start a first-scrape job: one task per selected shop.
+         */
+        post: operations["create_first_scrape_api_v1_jobs_first_scrape_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate Job
+         * @description Trigger background step-by-step simulation for a job.
+         */
+        post: operations["simulate_job_api_v1_jobs__job_id__simulate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Job
+         * @description Return job status and per-shop progress.
+         */
+        get: operations["get_job_api_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Jobs
+         * @description List all scrape jobs for the current user (newest first).
+         */
+        get: operations["list_jobs_api_v1_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/first-scrape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create First Scrape
+         * @description Start a first-scrape job: one task per selected shop.
+         */
+        post: operations["create_first_scrape_jobs_first_scrape_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate Job
+         * @description Trigger background step-by-step simulation for a job.
+         */
+        post: operations["simulate_job_jobs__job_id__simulate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Job
+         * @description Return job status and per-shop progress.
+         */
+        get: operations["get_job_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Jobs
+         * @description List all scrape jobs for the current user (newest first).
+         */
+        get: operations["list_jobs_jobs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -517,14 +774,6 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** ConfirmStepRequest */
-        ConfirmStepRequest: {
-            /**
-             * Confirm Absence
-             * @default false
-             */
-            confirm_absence: boolean;
-        };
         /** FinancesIn */
         FinancesIn: {
             /** Incomes */
@@ -533,6 +782,8 @@ export interface components {
             expenses?: components["schemas"]["LineIn"][];
             /** Instalments */
             instalments?: components["schemas"]["app__routers__setup__InstalmentIn"][];
+            /** Salary Day */
+            salary_day?: number | null;
         };
         /**
          * FinancialProfileIn
@@ -599,6 +850,16 @@ export interface components {
             negative_available_warning: boolean;
             /** Payday Exceeds Remainder */
             payday_exceeds_remainder: boolean;
+        };
+        /** FirstScrapeRequest */
+        FirstScrapeRequest: {
+            /** Shop Ids */
+            shop_ids?: number[] | null;
+            /**
+             * Simulate
+             * @default false
+             */
+            simulate: boolean;
         };
         /** FixedExpenseIn */
         FixedExpenseIn: {
@@ -683,6 +944,15 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** InstalmentOptionRead */
+        InstalmentOptionRead: {
+            /** Monthly Amount */
+            monthly_amount: string;
+            /** Num Months */
+            num_months: number;
+            /** Total */
+            total: string;
+        };
         /** InstalmentOut */
         InstalmentOut: {
             /**
@@ -716,6 +986,11 @@ export interface components {
             /** Months Remaining */
             months_remaining: number;
         };
+        /**
+         * JobStatus
+         * @enum {string}
+         */
+        JobStatus: "pending" | "running" | "completed" | "partial" | "failed";
         /** LineIn */
         LineIn: {
             /** Label */
@@ -758,6 +1033,8 @@ export interface components {
             external_id: string;
             /** Price */
             price: string;
+            /** Currency */
+            currency: string;
             /** Product Url */
             product_url: string;
             /** Availability */
@@ -765,37 +1042,6 @@ export interface components {
             /** Last Checked At */
             last_checked_at: string | null;
             shop: components["schemas"]["ShopRead"];
-        };
-        /** OnboardingProgressResponse */
-        OnboardingProgressResponse: {
-            /** Completed */
-            completed: boolean;
-            /** Progress Percentage */
-            progress_percentage: number;
-            next_step: components["schemas"]["OnboardingStepKey"] | null;
-            /** Steps */
-            steps: components["schemas"]["OnboardingStepStatus"][];
-            /** Completed Steps */
-            completed_steps: number;
-            /** Total Steps */
-            total_steps: number;
-            /** Percentage */
-            percentage: number;
-            /** Is Complete */
-            is_complete: boolean;
-        };
-        /**
-         * OnboardingStepKey
-         * @enum {string}
-         */
-        OnboardingStepKey: "profile" | "income" | "budget" | "preferences" | "expenses" | "instalments";
-        /** OnboardingStepStatus */
-        OnboardingStepStatus: {
-            key: components["schemas"]["OnboardingStepKey"];
-            /** Label */
-            label: string;
-            /** Completed */
-            completed: boolean;
         };
         /** PastPurchaseIn */
         PastPurchaseIn: {
@@ -852,6 +1098,92 @@ export interface components {
             /** Wanted Products */
             wanted_products: components["schemas"]["WantedProductPreference"][];
         };
+        /** ProductDetail */
+        ProductDetail: {
+            /** Id */
+            id: number;
+            /** Catalog Key */
+            catalog_key: string;
+            /** Name */
+            name: string;
+            /** Brand */
+            brand: string | null;
+            /** Description */
+            description: string | null;
+            /** Category Id */
+            category_id: number;
+            /** Specifications */
+            specifications: {
+                [key: string]: unknown;
+            } | null;
+            /** Image Url */
+            image_url: string | null;
+            /** Offers */
+            offers: components["schemas"]["OfferRead"][];
+            best_offer: components["schemas"]["OfferRead"] | null;
+            verdict: components["schemas"]["Verdict"] | null;
+            /** Reason */
+            reason: string;
+            /** Cash Allowed */
+            cash_allowed: boolean;
+            /** Months To Save */
+            months_to_save: number | null;
+            feasible_instalment: components["schemas"]["InstalmentOptionRead"] | null;
+            /** Score */
+            score: number | null;
+            score_breakdown: components["schemas"]["ScoreBreakdownRead"] | null;
+            /** Reasons */
+            reasons: components["schemas"]["ReasonRead"][];
+            /** Has Budget */
+            has_budget: boolean;
+        };
+        /** ProductListItem */
+        ProductListItem: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Brand */
+            brand: string | null;
+            /** Category Id */
+            category_id: number;
+            /** Image Url */
+            image_url: string | null;
+            /** Price */
+            price: string;
+            /** Currency */
+            currency: string;
+            /** Offer Id */
+            offer_id: number;
+            /** Product Url */
+            product_url: string;
+            /** Availability */
+            availability: string;
+            shop: components["schemas"]["ShopRead"];
+            /** Offers Count */
+            offers_count: number;
+            verdict: components["schemas"]["Verdict"] | null;
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number | null;
+            score_breakdown: components["schemas"]["ScoreBreakdownRead"] | null;
+            /** Reasons */
+            reasons: components["schemas"]["ReasonRead"][];
+        };
+        /** ProductListPage */
+        ProductListPage: {
+            /** Items */
+            items: components["schemas"]["ProductListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Has Budget */
+            has_budget: boolean;
+        };
         /** ProductPage */
         ProductPage: {
             /** Items */
@@ -881,9 +1213,16 @@ export interface components {
             specifications: {
                 [key: string]: unknown;
             } | null;
+            /** Image Url */
+            image_url: string | null;
             /** Offers */
             offers: components["schemas"]["OfferRead"][];
         };
+        /**
+         * ProductSort
+         * @enum {string}
+         */
+        ProductSort: "verdict" | "price_asc" | "price_desc" | "score";
         /** ProfileIn */
         ProfileIn: {
             /** Full Name */
@@ -905,6 +1244,24 @@ export interface components {
             status: components["schemas"]["UserStatus"] | null;
             /** Photo Url */
             photo_url: string | null;
+        };
+        /** Readiness */
+        Readiness: {
+            /** Can Scan */
+            can_scan: boolean;
+            /** Missing For Scan */
+            missing_for_scan: components["schemas"]["SetupSection"][];
+            /** Has Verdicts */
+            has_verdicts: boolean;
+            /** Missing For Verdicts */
+            missing_for_verdicts: components["schemas"]["SetupSection"][];
+        };
+        /** ReasonRead */
+        ReasonRead: {
+            /** Code */
+            code: string;
+            /** Text */
+            text: string;
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -928,6 +1285,56 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * ScoreBreakdownRead
+         * @description The four equal criteria of the score (rule 15), each 0-100.
+         */
+        ScoreBreakdownRead: {
+            /** Need Match */
+            need_match: number;
+            /** Payment Fit */
+            payment_fit: number | null;
+            /** Value For Price */
+            value_for_price: number;
+            /** Budget Fit */
+            budget_fit: number | null;
+        };
+        /** ScrapeJobCreated */
+        ScrapeJobCreated: {
+            /** Id */
+            id: number;
+            status: components["schemas"]["JobStatus"];
+            /** Shop Count */
+            shop_count: number;
+        };
+        /** ScrapeJobRead */
+        ScrapeJobRead: {
+            /** Id */
+            id: number;
+            status: components["schemas"]["JobStatus"];
+            /** Total Products */
+            total_products: number;
+            /** Progress Pct */
+            progress_pct: number;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Shop Tasks */
+            shop_tasks: components["schemas"]["ShopTaskRead"][];
+        };
+        /** SectionState */
+        SectionState: {
+            key: components["schemas"]["SetupSection"];
+            status: components["schemas"]["SectionStatus"];
+            /** Skippable */
+            skippable: boolean;
+        };
+        /**
+         * SectionStatus
+         * @enum {string}
+         */
+        SectionStatus: "not_started" | "incomplete" | "skipped" | "complete";
         /** SetupBudgetOut */
         SetupBudgetOut: {
             /** Starting Balance */
@@ -953,6 +1360,8 @@ export interface components {
             expenses: components["schemas"]["SetupLineOut"][];
             /** Instalments */
             instalments: components["schemas"]["SetupInstalmentOut"][];
+            /** Salary Day */
+            salary_day: number | null;
         };
         /** SetupInstalmentOut */
         SetupInstalmentOut: {
@@ -962,13 +1371,8 @@ export interface components {
             monthly_amount: string;
             /** Debit Day */
             debit_day: number;
-            /** Months Count */
-            months_count: number;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
+            /** Months Left */
+            months_left: number;
         };
         /** SetupLineOut */
         SetupLineOut: {
@@ -976,6 +1380,28 @@ export interface components {
             label: string;
             /** Amount */
             amount: string;
+        };
+        /**
+         * SetupSection
+         * @enum {string}
+         */
+        SetupSection: "profile" | "money" | "budget" | "shopping";
+        /** SetupState */
+        SetupState: {
+            /** Sections */
+            sections: components["schemas"]["SectionState"][];
+            /** Completed */
+            completed: number;
+            /** Total */
+            total: number;
+            /** Percentage */
+            percentage: number;
+            /** Is Complete */
+            is_complete: boolean;
+            next_section: components["schemas"]["SetupSection"] | null;
+            /** Finished At */
+            finished_at: string | null;
+            readiness: components["schemas"]["Readiness"];
         };
         /** ShopRead */
         ShopRead: {
@@ -991,6 +1417,43 @@ export interface components {
             domain: string;
             /** Is Active */
             is_active: boolean;
+        };
+        /** ShopTaskRead */
+        ShopTaskRead: {
+            /** Id */
+            id: number;
+            /** Shop Id */
+            shop_id: number;
+            /** Shop Name */
+            shop_name: string;
+            status: components["schemas"]["ShopTaskStatus"];
+            /** Products Found */
+            products_found: number;
+            /** Error Message */
+            error_message: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /**
+         * ShopTaskStatus
+         * @enum {string}
+         */
+        ShopTaskStatus: "pending" | "running" | "completed" | "failed";
+        /**
+         * ShoppingIn
+         * @description Everything on the shopping screen. Either all of it is saved, or nothing.
+         */
+        ShoppingIn: {
+            /** Categories */
+            categories: number[];
+            /** Wanted Products */
+            wanted_products?: components["schemas"]["WantedProductInput"][];
+            /** Shop Ids */
+            shop_ids?: number[];
+            /** Past Purchases */
+            past_purchases?: components["schemas"]["PastPurchaseIn"][];
         };
         /** TokenPair */
         TokenPair: {
@@ -1013,6 +1476,10 @@ export interface components {
             role: components["schemas"]["UserRole"];
             /** Setup Completed */
             setup_completed: boolean;
+            /** Full Name */
+            full_name?: string | null;
+            /** Status */
+            status?: string | null;
         };
         /**
          * UserRole
@@ -1037,6 +1504,15 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * Verdict
+         * @description The three possible verdicts for a product (rules 10-12).
+         *
+         *     Values are lower-case English identifiers used in the API; the
+         *     user-facing French labels are produced by :func:`verdict_label`.
+         * @enum {string}
+         */
+        Verdict: "in_budget" | "stretch" | "over_budget";
         /** WantedProductInput */
         WantedProductInput: {
             /** Category Id */
@@ -1078,7 +1554,10 @@ export interface components {
             /** Payment Methods */
             payment_methods?: string[];
         };
-        /** InstalmentIn */
+        /**
+         * InstalmentIn
+         * @description What people know about an instalment: how much, which day, how many payments are left.
+         */
         app__routers__setup__InstalmentIn: {
             /** Label */
             label: string;
@@ -1086,13 +1565,8 @@ export interface components {
             monthly_amount: number | string;
             /** Debit Day */
             debit_day: number;
-            /** Months Count */
-            months_count: number;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
+            /** Months Left */
+            months_left: number;
         };
         /** BudgetIn */
         app__schemas__financial__BudgetIn: {
@@ -1336,6 +1810,26 @@ export interface operations {
             };
         };
     };
+    me_api_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRead"];
+                };
+            };
+        };
+    };
     forgot_password_api_v1_auth_forgot_password_post: {
         parameters: {
             query?: never;
@@ -1560,6 +2054,75 @@ export interface operations {
             };
         };
     };
+    list_products_api_v1_products_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                category_id?: number | null;
+                shop_id?: number | null;
+                /** @description Repeat to allow several: ?verdict=in_budget&verdict=stretch */
+                verdict?: components["schemas"]["Verdict"][] | null;
+                search?: string | null;
+                sort?: components["schemas"]["ProductSort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductListPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_product_api_v1_products__product_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_preferences_api_v1_preferences_get: {
         parameters: {
             query?: never;
@@ -1613,7 +2176,7 @@ export interface operations {
             };
         };
     };
-    get_onboarding_progress_api_v1_onboarding_progress_get: {
+    get_setup_api_v1_me_onboarding_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1628,25 +2191,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OnboardingProgressResponse"];
+                    "application/json": components["schemas"]["SetupState"];
                 };
             };
         };
     };
-    confirm_onboarding_step_api_v1_onboarding_progress__step_key__confirm_post: {
+    skip_section_api_v1_me_onboarding__section__skip_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                step_key: components["schemas"]["OnboardingStepKey"];
+                section: components["schemas"]["SetupSection"];
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ConfirmStepRequest"] | null;
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -1654,7 +2213,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OnboardingProgressResponse"];
+                    "application/json": components["schemas"]["SetupState"];
                 };
             };
             /** @description Validation Error */
@@ -1664,6 +2223,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_setup_api_v1_me_onboarding_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupState"];
                 };
             };
         };
@@ -1933,6 +2512,39 @@ export interface operations {
             };
         };
     };
+    save_shopping_api_v1_me_shopping_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upsert_financial_profile_api_v1_me_financial_profile_put: {
         parameters: {
             query?: never;
@@ -1982,6 +2594,236 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinancialSummaryOut"];
+                };
+            };
+        };
+    };
+    create_first_scrape_api_v1_jobs_first_scrape_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FirstScrapeRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapeJobCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    simulate_job_api_v1_jobs__job_id__simulate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapeJobRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_api_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapeJobRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_jobs_api_v1_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapeJobRead"][];
+                };
+            };
+        };
+    };
+    create_first_scrape_jobs_first_scrape_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FirstScrapeRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapeJobCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    simulate_job_jobs__job_id__simulate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapeJobRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapeJobRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_jobs_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapeJobRead"][];
                 };
             };
         };

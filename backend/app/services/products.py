@@ -34,6 +34,7 @@ from app.services.financial import (
     available_to_spend,
     monthly_remainder,
 )
+from app.services.onboarding import verdicts_ready
 from app.services.recommendations import score_rated
 from app.verdict.engine import compute_verdict
 from app.verdict.types import FinancialContext, ProductCandidate, Verdict, VerdictResult
@@ -111,7 +112,9 @@ def build_financial_context(user: User, today: date | None = None) -> FinancialC
     limit = budget.monthly_purchase_limit if budget else None
 
     return FinancialContext(
-        has_budget=budget is not None,
+        # Rule 20: verdicts only once the money and budget screens are saved
+        # (a budget row created by the salary day alone is not a budget).
+        has_budget=verdicts_ready(user),
         available_amount=available_to_spend(budget_data, instalments, today),
         monthly_limit_remaining=(limit - used_this_month) if limit is not None else None,
         next_payday_amount=(budget.payday_amount or ZERO) if budget else ZERO,

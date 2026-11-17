@@ -5,11 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { CameraIcon, MenuIcon, SearchIcon, WalletIcon } from "@/components/ui/icons";
-import { hasBudget } from "@/lib/onboarding/screens";
-import type { OnboardingProgress } from "@/lib/onboarding/types";
-import type { components } from "@/types/api";
-
-type Summary = components["schemas"]["FinancialSummaryOut"];
 
 function formatDt(value: string): string {
   const amount = Number(value);
@@ -19,12 +14,16 @@ function formatDt(value: string): string {
 
 interface AppHeaderProps {
   onOpenMenu: () => void;
-  progress: OnboardingProgress | undefined;
-  summary: Summary | undefined;
-  summaryLoading: boolean;
+  /** Money and budget screens saved: the amount means something (rule 20). */
+  hasVerdicts: boolean;
+  /** "Available to spend" from GET /me/financial-summary. */
+  available: string | undefined;
+  loading: boolean;
+  /** Where "Set your budget" leads: the first of the money or budget screens still to do. */
+  budgetHref: string;
 }
 
-export function AppHeader({ onOpenMenu, progress, summary, summaryLoading }: AppHeaderProps) {
+export function AppHeader({ onOpenMenu, hasVerdicts, available, loading, budgetHref }: AppHeaderProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
 
@@ -71,21 +70,21 @@ export function AppHeader({ onOpenMenu, progress, summary, summaryLoading }: App
       </form>
 
       <div className="ml-auto shrink-0">
-        {summaryLoading ? (
+        {loading ? (
           <span aria-hidden="true" className="block h-12 w-36 animate-pulse rounded-pill bg-selected" />
-        ) : hasBudget(progress) && summary ? (
+        ) : hasVerdicts && available !== undefined ? (
           <div className="flex items-center gap-3 rounded-pill bg-selected py-1.5 pl-1.5 pr-3 sm:pr-5">
             <span className="hidden size-9 items-center justify-center rounded-pill bg-surface text-ink sm:flex">
               <WalletIcon className="size-5" />
             </span>
             <span className="flex flex-col leading-tight">
               <span className="hidden text-small font-semibold text-ink-secondary sm:block">Available to spend</span>
-              <span className="text-small font-semibold text-ink">{formatDt(summary.available)}</span>
+              <span className="text-small font-semibold text-ink">{formatDt(available)}</span>
             </span>
           </div>
         ) : (
           <Link
-            href="/onboarding?step=3"
+            href={budgetHref}
             className="flex items-center gap-3 rounded-pill bg-selected py-1.5 pl-1.5 pr-3 sm:pr-5 transition-colors hover:bg-line"
           >
             <span className="hidden size-9 items-center justify-center rounded-pill bg-surface text-ink sm:flex">

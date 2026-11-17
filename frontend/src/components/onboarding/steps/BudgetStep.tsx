@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ArrowUpIcon } from "@/components/ui/icons";
 import { getBudget, getFinancialSummary, saveBudget } from "@/lib/api/onboarding";
+import { BUDGET_KEY, SUMMARY_KEY } from "@/lib/onboarding/keys";
 import {
   DAYS_OF_MONTH,
   formatDT,
@@ -31,9 +32,7 @@ import {
   StepLoadState,
   StepShell,
 } from "../ui";
-import { BUDGET_KEY } from "./FinancesStep";
 
-const SUMMARY_KEY = ["onboarding", "financial-summary"];
 
 export function BudgetStep({ onComplete, onBack, onSkip }: StepProps) {
   const queryClient = useQueryClient();

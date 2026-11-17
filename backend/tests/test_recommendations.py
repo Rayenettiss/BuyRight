@@ -23,7 +23,7 @@ from app.core.embedding import get_embedder, get_optional_qdrant
 from app.core.security import create_access_token
 from app.main import app
 from app.models.catalog import Product, ProductOffer, Shop
-from app.models.profile import Budget, Category, WantedProduct
+from app.models.profile import Budget, Category, Income, WantedProduct
 from app.models.user import User
 from app.services.embedder import FakeEmbedder
 from app.services.indexer import chunks_of, index_catalog
@@ -124,6 +124,7 @@ def _user(db, email: str, *, budget: bool = True) -> tuple[User, dict[str, str]]
     db.add(user)
     db.flush()
     if budget:
+        db.add(Income(user_id=user.id, label="Salary", amount=Decimal("800")))
         db.add(
             Budget(
                 user_id=user.id,

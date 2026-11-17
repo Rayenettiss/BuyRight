@@ -3,29 +3,38 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
-import { PROGRESS_KEY } from "@/components/app/AppShell";
 import { ArrowRightIcon, CheckCircleIcon, CheckIcon } from "@/components/ui/icons";
-import { getOnboardingProgress } from "@/lib/api/onboarding";
-import { SETUP_SCREENS, isScreenDone } from "@/lib/onboarding/screens";
+import { getSetup } from "@/lib/api/onboarding";
+import { SETUP_KEY } from "@/lib/onboarding/keys";
+import { SETUP_SCREENS, stepOf } from "@/lib/onboarding/screens";
+import type { SectionStatus } from "@/lib/onboarding/types";
 
 const CARD = "w-full max-w-xl rounded-lg border border-line bg-surface p-6 shadow-card md:p-8";
 const ACTION =
   "inline-flex h-12 items-center justify-center gap-2 rounded-md bg-primary px-6 text-body font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
+const STATUS_TEXT: Record<SectionStatus, string> = {
+  complete: "Done",
+  skipped: "Skipped",
+  incomplete: "Not finished",
+  not_started: "To do",
+};
+
 /**
  * Home while Discover is not built: a call to finish the setup, or "Setup done".
- * Nothing else is shown until the setup is complete.
+ * Nothing else is shown. (The layout already sent users who never went through
+ * the wizard there, so this only shows to people who have.)
  */
 export function SetupStatus() {
-  const { data: progress, isLoading, isError, refetch } = useQuery({
-    queryKey: PROGRESS_KEY,
-    queryFn: getOnboardingProgress,
+  const { data: setup, isPending, isError, refetch } = useQuery({
+    queryKey: SETUP_KEY,
+    queryFn: getSetup,
   });
 
   let content;
-  if (isLoading) {
+  if (isPending) {
     content = <div aria-hidden="true" className={`${CARD} h-80 animate-pulse`} />;
-  } else if (isError || !progress) {
+  } else if (isError) {
     content = (
       <section className={CARD}>
         <h1 className="font-display text-heading-3 text-ink">We couldn&apos;t load your setup</h1>
@@ -39,7 +48,7 @@ export function SetupStatus() {
         </button>
       </section>
     );
-  } else if (progress.is_complete) {
+  } else if (setup.is_complete) {
     content = (
       <section className={`${CARD} flex flex-col items-center gap-4 text-center`} aria-labelledby="setup-done">
         <CheckCircleIcon className="size-14 text-primary" />
@@ -50,16 +59,14 @@ export function SetupStatus() {
       </section>
     );
   } else {
-    const screens = SETUP_SCREENS.map((screen) => ({
-      ...screen,
-      done: isScreenDone(progress, screen.keys),
-    }));
-    const doneCount = screens.filter((screen) => screen.done).length;
+    const statusOf = (section: string) =>
+      setup.sections.find((item) => item.key === section)?.status ?? "not_started";
+    const next = setup.next_section ?? "profile";
 
     content = (
       <section className={CARD} aria-labelledby="finish-setup">
         <p className="text-small font-semibold uppercase tracking-wide text-muted">
-          {doneCount} of {screens.length} done
+          {setup.completed} of {setup.total} done
         </p>
         <h1 id="finish-setup" className="mt-2 font-display text-heading-2 text-ink">
           Finish your setup
@@ -74,29 +81,38 @@ export function SetupStatus() {
           role="progressbar"
           aria-label="Setup progress"
           aria-valuemin={0}
-          aria-valuemax={screens.length}
-          aria-valuenow={doneCount}
+          aria-valuemax={setup.total}
+          aria-valuenow={setup.completed}
         >
-          <div className="h-full rounded-pill bg-primary" style={{ width: `${(doneCount / screens.length) * 100}%` }} />
+          <div className="h-full rounded-pill bg-primary" style={{ width: `${setup.percentage}%` }} />
         </div>
 
-        <ol className="mt-6 flex flex-col gap-3">
-          {screens.map((screen) => (
-            <li key={screen.step} className="flex items-center gap-3">
-              <span
-                className={`flex size-7 shrink-0 items-center justify-center rounded-pill text-small font-semibold ${
-                  screen.done ? "bg-primary text-on-primary" : "border border-line text-muted"
-                }`}
-              >
-                {screen.done ? <CheckIcon className="size-4" /> : screen.step}
-              </span>
-              <span className={`text-body ${screen.done ? "text-muted" : "text-ink"}`}>{screen.label}</span>
-              <span className="sr-only">{screen.done ? "(done)" : "(to do)"}</span>
-            </li>
-          ))}
+        <ol className="mt-6 flex flex-col gap-1">
+          {SETUP_SCREENS.map((screen) => {
+            const status = statusOf(screen.section);
+            const done = status === "complete";
+            return (
+              <li key={screen.section}>
+                <Link
+                  href={`/onboarding?step=${screen.step}`}
+                  className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-page"
+                >
+                  <span
+                    className={`flex size-7 shrink-0 items-center justify-center rounded-pill text-small font-semibold ${
+                      done ? "bg-primary text-on-primary" : "border border-line text-muted"
+                    }`}
+                  >
+                    {done ? <CheckIcon className="size-4" /> : screen.step}
+                  </span>
+                  <span className={`flex-1 text-body ${done ? "text-muted" : "text-ink"}`}>{screen.label}</span>
+                  <span className="text-small text-muted">{STATUS_TEXT[status]}</span>
+                </Link>
+              </li>
+            );
+          })}
         </ol>
 
-        <Link href="/onboarding" className={`${ACTION} mt-8 w-full sm:w-auto`}>
+        <Link href={`/onboarding?step=${stepOf(next)}`} className={`${ACTION} mt-8 w-full sm:w-auto`}>
           Finish setup
           <ArrowRightIcon className="size-5" />
         </Link>

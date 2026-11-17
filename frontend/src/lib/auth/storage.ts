@@ -124,3 +124,33 @@ export function subscribe(listener: Listener): () => void {
     window.removeEventListener("storage", onStorage);
   };
 }
+
+/**
+ * Id of the signed-in user (the access token's "sub"), or null.
+ * Read only to notice that the account changed; the server checks the token.
+ */
+export function getSessionUserId(): string | null {
+  const token = getTokens()?.accessToken;
+  if (!token) return null;
+  try {
+    const payload = token.split(".")[1];
+    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    const sub = (JSON.parse(json) as { sub?: unknown }).sub;
+    return sub === undefined || sub === null ? null : String(sub);
+  } catch {
+    return null;
+  }
+}
+
+/** Browser keys that belong to one account and must not leak to the next one. */
+const PER_USER_KEYS = ["buyright.active_scan_job_id", "buyright:onboarding-seen"];
+
+export function clearPerUserBrowserState(): void {
+  for (const key of PER_USER_KEYS) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Storage blocked: nothing to clear.
+    }
+  }
+}
