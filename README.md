@@ -58,6 +58,23 @@ uvicorn app.main:app --reload
 - API docs: http://localhost:8000/docs
 - Health check: http://localhost:8000/api/v1/health
 
+### Optional: index the catalog for semantic search
+
+The local embedding model is not part of `requirements.txt` (CI and the API do not need it):
+
+```powershell
+cd backend
+pip install -r requirements-ml.txt
+alembic upgrade head
+python -m scripts.seed_catalog
+python -m scripts.index_catalog            # only new or changed chunks are embedded
+python -m scripts.index_catalog --dry-run  # show the counts, write nothing
+python -m scripts.index_catalog --recreate # rebuild both Qdrant collections (needed if the model's vector size changes)
+python -m scripts.index_catalog --query "pc portable" --limit 5  # debug search, not an API
+```
+
+Qdrant dashboard: http://localhost:6333/dashboard. The first run downloads the model from Hugging Face.
+
 ### 4. Run the frontend
 
 ```powershell
