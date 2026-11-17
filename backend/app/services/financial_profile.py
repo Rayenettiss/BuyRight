@@ -6,11 +6,11 @@ from sqlalchemy.orm import Session
 from app.models.profile import Budget, FixedExpense, Income, Instalment
 from app.models.user import User
 from app.schemas.financial import FinancialProfileIn
-from app.services.onboarding import synchronize_progress
+from app.services.onboarding import sync_setup_flag
 
 
 def apply_financial_profile(db: Session, user: User, body: FinancialProfileIn) -> None:
-    """Apply only supplied sections, synchronize onboarding, and commit atomically."""
+    """Apply only supplied sections, keep the setup flag in step, and commit atomically."""
     try:
         for field, model in (
             ("incomes", Income),
@@ -25,7 +25,9 @@ def apply_financial_profile(db: Session, user: User, body: FinancialProfileIn) -
 
         if body.budget is not None:
             budget = db.scalar(select(Budget).where(Budget.user_id == user.id))
-            values = body.budget.model_dump()
+            # Only the fields the client sent: a partial budget (for example the
+            # salary day from the incomes screen) must not reset the others.
+            values = body.budget.model_dump(exclude_unset=True)
             if budget is None:
                 db.add(Budget(user_id=user.id, **values))
             else:
@@ -33,7 +35,7 @@ def apply_financial_profile(db: Session, user: User, body: FinancialProfileIn) -
                     setattr(budget, key, value)
 
         db.flush()
-        synchronize_progress(db, user)
+        sync_setup_flag(db, user)
         db.commit()
         db.refresh(user)
     except Exception:
@@ -42,12 +44,12 @@ def apply_financial_profile(db: Session, user: User, body: FinancialProfileIn) -
 
 
 def save_profile_fields(db: Session, user: User, values: dict) -> None:
-    """Persist a profile edit and invalidate a stale profile confirmation."""
+    """Persist a profile edit and keep the setup flag in step."""
     try:
         for key, value in values.items():
             setattr(user, key, value)
         db.flush()
-        synchronize_progress(db, user)
+        sync_setup_flag(db, user)
         db.commit()
     except Exception:
         db.rollback()
