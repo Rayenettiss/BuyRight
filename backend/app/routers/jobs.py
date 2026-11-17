@@ -19,8 +19,7 @@ def create_first_scrape(
 ):
     """Start a first-scrape job: one task per selected shop."""
     created = jobs.create_first_scrape(db, user, body.shop_ids if body else None)
-    if body and body.simulate:
-        background_tasks.add_task(jobs.simulate_job_progress, created.id)
+    background_tasks.add_task(jobs.run_scrape_job, created.id)
     return created
 
 
@@ -31,9 +30,9 @@ def simulate_job(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Trigger background step-by-step simulation for a job."""
+    """Trigger background scrape runner for a job."""
     job = jobs.get_job(db, user, job_id)
-    background_tasks.add_task(jobs.simulate_job_progress, job_id)
+    background_tasks.add_task(jobs.run_scrape_job, job_id)
     return job
 
 
