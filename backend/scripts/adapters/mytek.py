@@ -1,12 +1,7 @@
-"""Mytek stub. No live collection or scraping is implemented."""
-from scripts.adapters.base import CatalogOffer, CatalogProduct
+"""Mytek catalog adapter. Uses permitted sitemap product pages and JSON-LD."""
+from scripts.adapters.web_catalog import WebCatalogAdapter
 
 
-class MytekAdapter:
-    """Empty until an approved feed/API or compliant collection is integrated."""
-
-    def products(self) -> list[CatalogProduct]:
-        return []
-
-    def offers(self) -> list[CatalogOffer]:
-        return []
+class MytekAdapter(WebCatalogAdapter):
+    def __init__(self, **kwargs):
+        super().__init__(shop_slug="mytek", base_url="https://www.mytek.tn", **kwargs)

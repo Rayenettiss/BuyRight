@@ -36,6 +36,7 @@ class Product(TimestampMixin, Base):
         ForeignKey("categories.id", ondelete="RESTRICT"), index=True
     )
     specifications: Mapped[dict | None] = mapped_column(JSON)
+    image_url: Mapped[str | None] = mapped_column(String(1000))
 
     category: Mapped[Category] = relationship()
     offers: Mapped[list[ProductOffer]] = relationship(
@@ -76,6 +77,7 @@ class ProductOffer(TimestampMixin, Base):
     )
     external_id: Mapped[str] = mapped_column(String(160))
     price: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    currency: Mapped[str] = mapped_column(String(3), default="TND", server_default="TND")
     product_url: Mapped[str] = mapped_column(String(1000))
     availability: Mapped[str] = mapped_column(String(40), default="unknown", server_default="unknown")
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

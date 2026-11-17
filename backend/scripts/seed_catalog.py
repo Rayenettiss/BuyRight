@@ -9,10 +9,13 @@ from app.models.profile import Category
 from scripts.adapters.demo import DemoAdapter
 
 SHOPS = [
-    {"name": "Mytek", "slug": "mytek", "base_url": "https://www.mytek.tn", "domain": "www.mytek.tn"},
     {"name": "Tunisianet", "slug": "tunisianet", "base_url": "https://www.tunisianet.com.tn", "domain": "www.tunisianet.com.tn"},
-    {"name": "Wiki", "slug": "wiki", "base_url": "https://www.wiki.tn", "domain": "www.wiki.tn"},
+    {"name": "SpaceNet", "slug": "spacenet", "base_url": "https://spacenet.tn", "domain": "spacenet.tn"},
+    {"name": "Electro Tounes", "slug": "electro-tounes", "base_url": "https://et.com.tn", "domain": "et.com.tn"},
 ]
+# Keep historic shop rows and offers for traceability, but keep retired shops
+# out of the active catalog after the seed is run.
+RETIRED_SHOP_SLUGS = ("mytek", "wiki")
 CATEGORIES = [
     "Laptops",
     "Desktop PCs",
@@ -66,11 +69,15 @@ def seed(session=None):
                 for key, value in data.items():
                     setattr(shop, key, value)
             shops[shop.slug] = shop
+        for shop in session.scalars(
+            select(Shop).where(Shop.slug.in_(RETIRED_SHOP_SLUGS))
+        ):
+            shop.is_active = False
         products = {}
         for item in products_data:
             product = session.scalar(select(Product).where(Product.catalog_key == item.source_key))
             if product is None:
-                product = Product(catalog_key=item.source_key, name=item.name, brand=item.brand, description=item.description, category_id=categories[item.category.casefold()].id, specifications=item.specifications)
+                product = Product(catalog_key=item.source_key, name=item.name, brand=item.brand, description=item.description, category_id=categories[item.category.casefold()].id, specifications=item.specifications, image_url=item.image_url)
                 session.add(product)
                 session.flush()
             else:
@@ -79,6 +86,7 @@ def seed(session=None):
                 product.description = item.description
                 product.category_id = categories[item.category.casefold()].id
                 product.specifications = item.specifications
+                product.image_url = item.image_url
             products[item.source_key] = product
         seen_offer_ids = set()
         checked_at = datetime.now(UTC)
@@ -91,6 +99,7 @@ def seed(session=None):
                 session.add(offer)
             offer.product = products[item.product_key]
             offer.price = item.price
+            offer.currency = item.currency
             offer.product_url = item.product_url
             offer.availability = item.availability
             offer.last_checked_at = checked_at
