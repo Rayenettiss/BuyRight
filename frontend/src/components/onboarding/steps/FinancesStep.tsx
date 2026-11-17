@@ -5,25 +5,27 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getBudget, getFinances, saveBudget, saveFinances } from "@/lib/api/onboarding";
+import { getFinances, saveFinances } from "@/lib/api/onboarding";
 import {
   DAYS_OF_MONTH,
   formatDT,
-  monthsLeft,
+  lastPaymentMonth,
   ordinal,
   toInput,
   toNumber,
 } from "@/lib/onboarding/format";
+import { FINANCES_KEY } from "@/lib/onboarding/keys";
 import {
   financesSchema,
   type FinancesInput,
   type FinancesValues,
 } from "@/lib/onboarding/schemas";
-import type { OnboardingStepKey, StepProps } from "@/lib/onboarding/types";
+import type { StepProps } from "@/lib/onboarding/types";
 import {
   MoneyField,
   Panel,
   ROW_INPUT_CLASS,
+  ROW_NAME_CLASS,
   RemoveRowButton,
   RowList,
   SectionLabel,
@@ -34,30 +36,23 @@ import {
   firstRowError,
 } from "../ui";
 
-export const FINANCES_KEY = ["onboarding", "finances"];
-export const BUDGET_KEY = ["onboarding", "budget"];
 
 const SALARY_LABEL = "Salary";
 const OTHER_INCOME_LABEL = "Other income";
 
 const EMPTY_EXPENSE = { label: "", amount: "" };
 
-function emptyInstalment() {
-  return {
-    label: "",
-    monthly_amount: "",
-    debit_day: 1,
-    months_count: 1,
-    start_date: new Date().toISOString().slice(0, 10),
-  };
-}
+const EMPTY_INSTALMENT = { label: "", monthly_amount: "", debit_day: "", months_left: "" };
+
+// Inside an instalment card the inputs need a visible box (the row style is borderless).
+const BOXED_INPUT_CLASS =
+  "h-10 w-full min-w-0 rounded-sm border border-line bg-surface px-3 text-small text-ink placeholder:text-muted hover:border-primary focus-visible:border-focus focus-visible:outline-none aria-invalid:border-signal-over";
 
 export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState("");
 
   const financesQuery = useQuery({ queryKey: FINANCES_KEY, queryFn: getFinances });
-  const budgetQuery = useQuery({ queryKey: BUDGET_KEY, queryFn: getBudget });
 
   const {
     control,
@@ -79,10 +74,10 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
   const expenses = useFieldArray({ control, name: "expenses" });
   const instalments = useFieldArray({ control, name: "instalments" });
 
-  // Pre-fill once both saved finances and budget (salary day) are loaded.
+  // Pre-fill once the saved finances (with the salary day) are loaded.
   useEffect(() => {
     const finances = financesQuery.data;
-    if (!finances || budgetQuery.data === undefined) return;
+    if (!finances) return;
 
     // The design has one monthly income + "other income"; older data may hold
     // several incomes, so the salary is the "Salary" line (or the first one)
@@ -96,17 +91,16 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
     reset({
       monthly_income: toInput(salary?.amount),
       other_income: other > 0 ? String(other) : "",
-      salary_day: budgetQuery.data?.payday_day ?? "",
+      salary_day: finances.salary_day ?? "",
       expenses: finances.expenses.map((item) => ({ label: item.label, amount: toInput(item.amount) })),
       instalments: finances.instalments.map((item) => ({
         label: item.label,
         monthly_amount: toInput(item.monthly_amount),
         debit_day: item.debit_day,
-        months_count: item.months_count,
-        start_date: item.start_date,
+        months_left: item.months_left,
       })),
     });
-  }, [financesQuery.data, budgetQuery.data, reset]);
+  }, [financesQuery.data, reset]);
 
   // Live "Your month at a glance" numbers.
   const watched = useWatch({ control });
@@ -122,6 +116,8 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
   async function onSubmit(values: FinancesValues) {
     setSubmitError("");
     try {
+      // One request: incomes, expenses, instalments and the salary day. The rest
+      // of the budget (limits, max instalment) is only set on the budget screen.
       await saveFinances({
         incomes: [
           { label: SALARY_LABEL, amount: values.monthly_income },
@@ -129,42 +125,17 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
         ],
         expenses: values.expenses,
         instalments: values.instalments,
+        salary_day: values.salary_day,
       });
-
-      // The salary day lives on the budget: keep the rest of the budget as it
-      // is (or start one, using the salary as the amount added on payday).
-      const budget = budgetQuery.data;
-      await saveBudget({
-        starting_balance: budget?.starting_balance ?? 0,
-        payday_amount: budget?.payday_amount ?? values.monthly_income,
-        payday_day: values.salary_day,
-        savings: budget?.savings ?? 0,
-        monthly_purchase_limit: budget?.monthly_purchase_limit ?? 0,
-        max_instalment: budget?.max_instalment ?? 0,
-        payment_methods: budget?.payment_methods ?? [],
-      });
-
       await queryClient.invalidateQueries({ queryKey: ["onboarding"] });
-
-      const absent: OnboardingStepKey[] = [];
-      if (values.expenses.length === 0) absent.push("expenses");
-      if (values.instalments.length === 0) absent.push("instalments");
-      onComplete({ absent });
+      onComplete();
     } catch {
       setSubmitError("Unable to save your incomes and expenses. Please try again.");
     }
   }
 
-  if (financesQuery.isPending || budgetQuery.isPending || financesQuery.isError || budgetQuery.isError) {
-    return (
-      <StepLoadState
-        failed={financesQuery.isError || budgetQuery.isError}
-        onRetry={() => {
-          void financesQuery.refetch();
-          void budgetQuery.refetch();
-        }}
-      />
-    );
+  if (financesQuery.isPending || financesQuery.isError) {
+    return <StepLoadState failed={financesQuery.isError} onRetry={() => void financesQuery.refetch()} />;
   }
 
   return (
@@ -254,8 +225,8 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
                   <div className="flex items-center gap-2">
                     <input
                       aria-label={`Expense ${index + 1} name`}
-                      placeholder="Rent"
-                      className={`${ROW_INPUT_CLASS} flex-1 font-semibold`}
+                      placeholder="What for? (e.g. Rent)"
+                      className={ROW_NAME_CLASS}
                       aria-invalid={errors.expenses?.[index]?.label ? true : undefined}
                       {...register(`expenses.${index}.label`)}
                     />
@@ -265,8 +236,8 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
                       inputMode="decimal"
                       min="0"
                       step="0.001"
-                      placeholder="0"
-                      className={`${ROW_INPUT_CLASS} w-24 text-right`}
+                      placeholder="Amount"
+                      className={`${ROW_INPUT_CLASS} w-28 shrink-0 text-right`}
                       aria-invalid={errors.expenses?.[index]?.amount ? true : undefined}
                       {...register(`expenses.${index}.amount`)}
                     />
@@ -282,70 +253,90 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
 
         <section className="flex flex-col gap-2">
           <SectionLabel hint="leave empty if none">Monthly instalments</SectionLabel>
-          <RowList addLabel="Add instalment" onAdd={() => instalments.append(emptyInstalment())}>
+          <p className="text-small text-muted">
+            Something you pay every month for a set time (a phone, a loan, a laptop). Count the payments still to
+            make, including this month&apos;s if it hasn&apos;t been taken yet.
+          </p>
+          <RowList addLabel="Add instalment" onAdd={() => instalments.append(EMPTY_INSTALMENT)}>
             {instalments.fields.map((field, index) => {
               const row = watched.instalments?.[index];
-              const remaining = monthsLeft(toNumber(row?.months_count), String(row?.start_date ?? ""));
+              const monthly = toNumber(row?.monthly_amount);
+              const left = toNumber(row?.months_left);
+              const day = toNumber(row?.debit_day);
+              const ends = left >= 1 && day >= 1 ? lastPaymentMonth(day, left) : null;
               const rowError = firstRowError(errors.instalments?.[index]);
+              const n = index + 1;
               return (
-                <li key={field.id} className="flex flex-col gap-1 px-2 py-2">
+                <li key={field.id} className="flex flex-col gap-3 px-3 py-3">
                   <div className="flex items-center gap-2">
+                    <label htmlFor={`instalment-${n}-label`} className="sr-only">
+                      Instalment {n}: what is it for?
+                    </label>
                     <input
-                      aria-label={`Instalment ${index + 1} name`}
-                      placeholder="Phone"
-                      className={`${ROW_INPUT_CLASS} flex-1 font-semibold`}
+                      id={`instalment-${n}-label`}
+                      placeholder="What for? (e.g. Phone)"
+                      className={ROW_NAME_CLASS}
                       aria-invalid={errors.instalments?.[index]?.label ? true : undefined}
                       {...register(`instalments.${index}.label`)}
                     />
-                    {remaining !== null ? (
-                      <span className="hidden shrink-0 text-small text-muted sm:inline">
-                        {remaining} {remaining === 1 ? "month" : "months"} left
+                    <RemoveRowButton label={`Remove instalment ${n}`} onClick={() => instalments.remove(index)} />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <label className="flex flex-col gap-1 text-small text-ink-secondary">
+                      Amount per month
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="0.001"
+                          placeholder="120"
+                          className={`${BOXED_INPUT_CLASS} text-right`}
+                          aria-invalid={errors.instalments?.[index]?.monthly_amount ? true : undefined}
+                          {...register(`instalments.${index}.monthly_amount`)}
+                        />
+                        <span className="shrink-0 text-ink">DT</span>
                       </span>
-                    ) : null}
-                    <input
-                      aria-label={`Instalment ${index + 1} monthly amount in DT`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="0.001"
-                      placeholder="0"
-                      className={`${ROW_INPUT_CLASS} w-24 text-right`}
-                      aria-invalid={errors.instalments?.[index]?.monthly_amount ? true : undefined}
-                      {...register(`instalments.${index}.monthly_amount`)}
-                    />
-                    <span className="shrink-0 text-small text-ink">DT / month</span>
-                    <RemoveRowButton label={`Remove instalment ${index + 1}`} onClick={() => instalments.remove(index)} />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-small text-muted">
-                    <label className="flex items-center gap-2">
-                      Months
-                      <input
-                        type="number"
-                        min="1"
-                        className={`${ROW_INPUT_CLASS} h-8 w-16`}
-                        {...register(`instalments.${index}.months_count`)}
-                      />
                     </label>
-                    <label className="flex items-center gap-2">
-                      Debit day
-                      <input
-                        type="number"
-                        min="1"
-                        max="31"
-                        className={`${ROW_INPUT_CLASS} h-8 w-16`}
+                    <label className="flex flex-col gap-1 text-small text-ink-secondary">
+                      Paid on
+                      <select
+                        className={BOXED_INPUT_CLASS}
+                        aria-invalid={errors.instalments?.[index]?.debit_day ? true : undefined}
                         {...register(`instalments.${index}.debit_day`)}
-                      />
+                      >
+                        <option value="">Choose a day</option>
+                        {DAYS_OF_MONTH.map((value) => (
+                          <option key={value} value={value}>
+                            the {ordinal(value)} of each month
+                          </option>
+                        ))}
+                      </select>
                     </label>
-                    <label className="flex items-center gap-2">
-                      Started
+                    <label className="flex flex-col gap-1 text-small text-ink-secondary">
+                      Payments left
                       <input
-                        type="date"
-                        className={`${ROW_INPUT_CLASS} h-8 w-40`}
-                        {...register(`instalments.${index}.start_date`)}
+                        type="number"
+                        inputMode="numeric"
+                        min="1"
+                        max="600"
+                        step="1"
+                        placeholder="6"
+                        className={`${BOXED_INPUT_CLASS} text-right`}
+                        aria-invalid={errors.instalments?.[index]?.months_left ? true : undefined}
+                        {...register(`instalments.${index}.months_left`)}
                       />
                     </label>
                   </div>
-                  {rowError ? <p className="px-2 text-small text-signal-over">{rowError}</p> : null}
+
+                  {monthly > 0 && left >= 1 ? (
+                    <p className="text-small text-muted" aria-live="polite">
+                      {left} × {formatDT(monthly)} = <span className="font-semibold text-ink">{formatDT(monthly * left)}</span>{" "}
+                      still to pay{ends ? `, last payment in ${ends}` : ""}.
+                    </p>
+                  ) : null}
+                  {rowError ? <p className="text-small text-signal-over">{rowError}</p> : null}
                 </li>
               );
             })}

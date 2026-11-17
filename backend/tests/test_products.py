@@ -15,7 +15,7 @@ import pytest
 
 from app.core.security import create_access_token
 from app.models.catalog import Product, ProductOffer, Shop
-from app.models.profile import Budget, Category
+from app.models.profile import Budget, Category, Income
 from app.models.user import User
 
 URL = "/api/v1/products"
@@ -27,6 +27,9 @@ def _user(db, email: str, *, budget: bool = True) -> dict[str, str]:
     db.add(user)
     db.flush()
     if budget:
+        # Verdicts need the money screen too: one income line (0 keeps the
+        # monthly remainder at 0, as the saving-time test expects).
+        db.add(Income(user_id=user.id, label="Salary", amount=Decimal("0")))
         db.add(
             Budget(
                 user_id=user.id,
@@ -133,7 +136,15 @@ def test_list_ranks_by_verdict_with_cheapest_available_offer(client, db, catalog
     assert phone["currency"] == "TND"
     assert phone["image_url"] == "https://a.m504.test/img/phone.jpg"
     assert body["items"][1]["image_url"] is None  # the laptop has no image
-    assert phone["score"] is None
+    # need 50 (no preferences), payment 100, value 100 (cheapest of 2 phones), budget 75
+    assert phone["score"] == 81
+    assert phone["score_breakdown"] == {
+        "need_match": 50,
+        "payment_fit": 100,
+        "value_for_price": 100,
+        "budget_fit": 75,
+    }
+    assert [r["code"] for r in phone["reasons"]] == ["within_budget", "cheapest_in_category"]
     assert "500" in phone["reason"]
 
 
@@ -204,7 +215,7 @@ def test_filters_combine(client, db, catalog):
         ("verdict", ["Phone", "Laptop", "TV"]),
         ("price_asc", ["Phone", "Laptop", "TV"]),
         ("price_desc", ["TV", "Laptop", "Phone"]),
-        ("score", ["Phone", "Laptop", "TV"]),  # no scores yet: falls back to verdict
+        ("score", ["Phone", "Laptop", "TV"]),  # scores 81, 31, 25
     ],
 )
 def test_sort(client, db, catalog, sort, expected):
@@ -269,6 +280,8 @@ def test_detail_lists_unavailable_offers_but_ignores_them(client, db, catalog):
     assert phone["verdict"] == "in_budget"
     assert gone["best_offer"] is None
     assert gone["verdict"] is None
+    assert (gone["score"], gone["score_breakdown"], gone["reasons"]) == (None, None, [])
+    assert phone["score"] == 81
 
 
 def test_detail_over_budget_estimates_saving_time(client, db, catalog):

@@ -78,7 +78,8 @@ def test_get_finances_returns_saved_rows_in_order(client, db):
                 monthly_amount=Decimal("120"),
                 debit_day=5,
                 months_count=6,
-                start_date=date(2026, 9, 5),
+                # Started this month, so there are payments left whatever today is.
+                start_date=date.today().replace(day=1),
             ),
         ]
     )
@@ -91,7 +92,10 @@ def test_get_finances_returns_saved_rows_in_order(client, db):
     body = response.json()
     assert [item["label"] for item in body["incomes"]] == ["Salary", "Other income"]
     assert Decimal(body["expenses"][0]["amount"]) == Decimal("400")
-    assert body["instalments"][0]["start_date"] == "2026-09-05"
+    # Instalments come back as months left + payment day (what the wizard asks).
+    instalment = body["instalments"][0]
+    assert instalment["label"] == "Phone" and instalment["debit_day"] == 5
+    assert instalment["months_left"] in (5, 6)  # 5 once this month's 5th has passed
 
 
 def test_get_budget_is_null_until_saved(client, db):

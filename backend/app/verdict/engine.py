@@ -26,6 +26,7 @@ from .types import (
     FinancialContext,
     InstalmentOption,
     ProductCandidate,
+    StretchVia,
     Verdict,
     VerdictResult,
 )
@@ -141,6 +142,7 @@ def compute_verdict(
             reason=reason,
             cash_allowed=cash_allowed,
             feasible_instalment=feasible,
+            stretch_via=_stretch_via(after_payday, feasible, small_overshoot),
         )
 
     # ── Rule 12: OVER_BUDGET ────────────────────────────────────────
@@ -218,6 +220,21 @@ def _months_to_save(
     if monthly_remainder <= 0:
         return None
     return math.ceil(shortfall / monthly_remainder)
+
+
+def _stretch_via(
+    after_payday: bool,
+    feasible: InstalmentOption | None,
+    small_overshoot: bool,
+) -> StretchVia | None:
+    """Which sub-condition of rule 11 applies (same priority as the reason)."""
+    if after_payday:
+        return StretchVia.PAYDAY
+    if feasible is not None:
+        return StretchVia.INSTALMENT
+    if small_overshoot:
+        return StretchVia.OVERSHOOT
+    return None
 
 
 def _stretch_reason(

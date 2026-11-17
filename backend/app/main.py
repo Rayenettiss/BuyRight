@@ -1,4 +1,6 @@
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -6,12 +8,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import settings
+from app.core.db import engine
 from app.core.errors import AppError
+from app.core.migration_check import check_database_is_current
 from app.routers import (
     auth,
     catalog,
     financial,
     health,
+    jobs,
     oauth,
     onboarding,
     preferences,
@@ -28,7 +33,13 @@ if not _app_logger.handlers:
     _app_logger.addHandler(_handler)
 _app_logger.setLevel(logging.INFO)
 
-app = FastAPI(title="BuyRight API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    check_database_is_current(engine)
+    yield
+
+
+app = FastAPI(title="BuyRight API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -53,6 +64,8 @@ app.include_router(preferences.router)
 app.include_router(onboarding.router)
 app.include_router(setup.router, prefix="/api/v1")
 app.include_router(financial.router)
+app.include_router(jobs.router, prefix="/api/v1")
+app.include_router(jobs.router)
 
 
 def _error_body(code: str, message: str, field: str | None = None) -> dict:
