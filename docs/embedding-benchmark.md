@@ -1,47 +1,39 @@
 # Embedding benchmark
 
-Short benchmark (M4-10, issue #21) to choose the final local embedding model
-(doc 06, sections 3 and 9). The command below overwrites this file with the real
-results; the team then fills in the **Decision** section.
-
-## How to run
-
-Windows PowerShell, from the repository root:
-
-```powershell
-cd backend
-pip install -r requirements-ml.txt
-python -m scripts.benchmark_embeddings
-```
-
-- The first run downloads the models from Hugging Face: a few hundred MB for
-  `intfloat/multilingual-e5-small`, about 2 GB for `BAAI/bge-m3`. Later runs reuse the cache.
-- Everything runs in memory (no Postgres data, no Qdrant). Nothing is written but this report.
-- The test set is in `backend/scripts/benchmark_data/`: about 60 products and 30 queries
-  (French, English, a few Arabic; specs, vague and exact-name queries). It has no prices and
-  is never written to the database.
-- Options: `--models a,b` (comma-separated), `--output path.md`, `--embedder fake`
-  (dry run, no download, meaningless numbers).
-- A model that cannot be loaded is reported as FAILED and the run continues. If no model
-  runs, the command exits with code 1 and does not touch this file.
-- `BAAI/bge-m3` may not load as a dense model in fastembed. If it fails, rerun with
-  `--models intfloat/multilingual-e5-small,intfloat/multilingual-e5-large`.
-
-## What is measured
-
-For each model and each variant: `names` (brand + name only), `identity` (identity chunk),
-`all_chunks` (identity + specs + description chunks; product score = best chunk + 0.1 x
-second best chunk, doc 06 section 5.4):
-
-- recall@10 and MRR over the 30 queries, also per language and per kind of query;
-- time to embed the catalog, and median / p95 query latency (query embedding + ranking).
-  Instant results should stay near 1 s. Ranking is plain Python in this benchmark, so it is
-  slower than Qdrant: compare models with each other, not with the final latency.
+- Date: 2026-11-17
+- Machine: Windows-11-10.0.26200-SP0, Python 3.14.3, AMD64
+- Embedder: fastembed
+- Dataset: 60 products, 30 queries, texts embedded per variant: names 60, identity 60, all_chunks 142
+- Metrics: recall@10 and MRR; latency = query embedding + ranking (ranking is plain Python here, so it is slower than Qdrant).
 
 ## Results
 
-Not run yet.
+| Model | Dim | Variant | Texts | Recall@10 | MRR | Index time (s) | Query median (ms) | Query p95 (ms) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| intfloat/multilingual-e5-small | 384 | names | 60 | 0.879 | 0.731 | 0.2 | 8.8 | 12.7 |
+| intfloat/multilingual-e5-small | 384 | identity | 60 | 0.976 | 0.950 | 5.0 | 7.6 | 8.5 |
+| intfloat/multilingual-e5-small | 384 | all_chunks | 142 | 0.971 | 0.917 | 20.0 | 12.1 | 49.6 |
+| intfloat/multilingual-e5-large | 1024 | names | 60 | 0.886 | 0.829 | 3.0 | 64.4 | 98.3 |
+| intfloat/multilingual-e5-large | 1024 | identity | 60 | 1.000 | 0.961 | 49.5 | 61.5 | 85.3 |
+| intfloat/multilingual-e5-large | 1024 | all_chunks | 142 | 1.000 | 0.957 | 115.6 | 62.6 | 84.9 |
+
+## Recall@10 by language and by kind of query
+
+| Model | Variant | fr | en | ar | specs | vague | exact |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| intfloat/multilingual-e5-small | names | 0.869 | 0.933 | 0.800 | 0.944 | 0.753 | 1.000 |
+| intfloat/multilingual-e5-small | identity | 0.951 | 1.000 | 1.000 | 0.972 | 0.967 | 1.000 |
+| intfloat/multilingual-e5-small | all_chunks | 0.964 | 0.967 | 1.000 | 0.972 | 0.956 | 1.000 |
+| intfloat/multilingual-e5-large | names | 0.938 | 0.850 | 0.800 | 0.931 | 0.783 | 1.000 |
+| intfloat/multilingual-e5-large | identity | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| intfloat/multilingual-e5-large | all_chunks | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+
+Queries per language: fr 15, en 10, ar 5. Per kind: specs 12, vague 12, exact 6.
+
+## Failed models
+
+None.
 
 ## Decision
 
-To fill in by the team after the real run: chosen model, chosen variant, why, date.
+To fill in by the team: chosen model, chosen variant, why (quality, latency near 1 s for instant results, download size), date.
