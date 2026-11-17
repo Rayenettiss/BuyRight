@@ -1,0 +1,312 @@
+[
+  {
+    "id": "q01",
+    "text": "pc portable 16 go ram ssd 512",
+    "lang": "fr",
+    "kind": "specs",
+    "relevant": [
+      "lap-hp-pavilion-i5-16-512",
+      "lap-asus-tuf-4050",
+      "lap-macbook-air-m2-16-512"
+    ]
+  },
+  {
+    "id": "q02",
+    "text": "smartphone 256 go 5g",
+    "lang": "fr",
+    "kind": "specs",
+    "relevant": [
+      "ph-samsung-a55-256",
+      "ph-iphone-15-256",
+      "ph-xiaomi-redmi-note13pro",
+      "ph-samsung-s24-ultra"
+    ]
+  },
+  {
+    "id": "q03",
+    "text": "téléviseur 55 pouces 4K",
+    "lang": "fr",
+    "kind": "specs",
+    "relevant": [
+      "tv-samsung-55-cu7000",
+      "tv-lg-oled55c3"
+    ]
+  },
+  {
+    "id": "q04",
+    "text": "réfrigérateur no frost environ 380 litres",
+    "lang": "fr",
+    "kind": "specs",
+    "relevant": [
+      "fr-samsung-rt38"
+    ]
+  },
+  {
+    "id": "q05",
+    "text": "machine à laver 9 kg chargement frontal",
+    "lang": "fr",
+    "kind": "specs",
+    "relevant": [
+      "wm-lg-9kg-front"
+    ]
+  },
+  {
+    "id": "q06",
+    "text": "écran 27 pouces 144 hz",
+    "lang": "fr",
+    "kind": "specs",
+    "relevant": [
+      "mon-samsung-odyssey-g5-27"
+    ]
+  },
+  {
+    "id": "q07",
+    "text": "cadeau pour un gamer",
+    "lang": "fr",
+    "kind": "vague",
+    "relevant": [
+      "gc-ps5-slim-disc",
+      "gc-switch-oled",
+      "gc-xbox-series-s",
+      "ga-dualsense-controller",
+      "ga-hyperx-cloud2"
+    ]
+  },
+  {
+    "id": "q08",
+    "text": "un téléphone simple pour ma mère",
+    "lang": "fr",
+    "kind": "vague",
+    "relevant": [
+      "ph-xiaomi-redmi-13c",
+      "ph-samsung-a35"
+    ]
+  },
+  {
+    "id": "q09",
+    "text": "ordinateur pour étudiant en informatique",
+    "lang": "fr",
+    "kind": "vague",
+    "relevant": [
+      "lap-lenovo-ideapad3-16-1tb",
+      "lap-hp-pavilion-i5-16-512",
+      "lap-dell-inspiron-15-3520",
+      "lap-macbook-air-m2-16-512",
+      "lap-acer-aspire-3-ryzen5"
+    ]
+  },
+  {
+    "id": "q10",
+    "text": "pour faire un bon café le matin",
+    "lang": "fr",
+    "kind": "vague",
+    "relevant": [
+      "cm-delonghi-magnifica-s",
+      "cm-nespresso-vertuo-pop",
+      "cm-moulinex-filtre-subito"
+    ]
+  },
+  {
+    "id": "q11",
+    "text": "un appareil pour nettoyer la maison sans effort",
+    "lang": "fr",
+    "kind": "vague",
+    "relevant": [
+      "vc-xiaomi-robot-s10",
+      "vc-dyson-v12",
+      "vc-philips-powerpro-bagless"
+    ]
+  },
+  {
+    "id": "q12",
+    "text": "du son puissant pour une fête",
+    "lang": "fr",
+    "kind": "vague",
+    "relevant": [
+      "au-jbl-flip6",
+      "hc-lg-soundbar-s40q"
+    ]
+  },
+  {
+    "id": "q13",
+    "text": "iPhone 15 128 Go",
+    "lang": "fr",
+    "kind": "exact",
+    "relevant": [
+      "ph-iphone-15-128"
+    ]
+  },
+  {
+    "id": "q14",
+    "text": "Galaxy A55",
+    "lang": "fr",
+    "kind": "exact",
+    "relevant": [
+      "ph-samsung-a55-128",
+      "ph-samsung-a55-256"
+    ]
+  },
+  {
+    "id": "q15",
+    "text": "ASUS TUF F15 RTX 4050",
+    "lang": "fr",
+    "kind": "exact",
+    "relevant": [
+      "lap-asus-tuf-4050"
+    ]
+  },
+  {
+    "id": "q16",
+    "text": "laptop with RTX 4060 and 1TB SSD",
+    "lang": "en",
+    "kind": "specs",
+    "relevant": [
+      "lap-asus-tuf-4060"
+    ]
+  },
+  {
+    "id": "q17",
+    "text": "tablet 10 inch with 64GB storage",
+    "lang": "en",
+    "kind": "specs",
+    "relevant": [
+      "tab-ipad-10-64",
+      "tab-samsung-tab-a9plus",
+      "tab-lenovo-m10-3rd"
+    ]
+  },
+  {
+    "id": "q18",
+    "text": "4K monitor with USB-C",
+    "lang": "en",
+    "kind": "specs",
+    "relevant": [
+      "mon-dell-u2723qe"
+    ]
+  },
+  {
+    "id": "q19",
+    "text": "wireless noise cancelling headphones",
+    "lang": "en",
+    "kind": "specs",
+    "relevant": [
+      "au-sony-wh1000xm5",
+      "au-apple-airpods-pro2"
+    ]
+  },
+  {
+    "id": "q20",
+    "text": "something to keep food cold",
+    "lang": "en",
+    "kind": "vague",
+    "relevant": [
+      "fr-samsung-rt38",
+      "fr-lg-side-by-side-617",
+      "fr-condor-combine-330"
+    ]
+  },
+  {
+    "id": "q21",
+    "text": "console for family games in the living room",
+    "lang": "en",
+    "kind": "vague",
+    "relevant": [
+      "gc-switch-oled",
+      "gc-xbox-series-s",
+      "gc-ps5-slim-disc"
+    ]
+  },
+  {
+    "id": "q22",
+    "text": "printer for printing homework at home",
+    "lang": "en",
+    "kind": "vague",
+    "relevant": [
+      "prn-canon-pixma-g3430",
+      "prn-hp-smart-tank-515",
+      "prn-brother-hl-l2350dw"
+    ]
+  },
+  {
+    "id": "q23",
+    "text": "laptop for video editing and design",
+    "lang": "en",
+    "kind": "vague",
+    "relevant": [
+      "lap-macbook-air-m2-16-512",
+      "lap-asus-tuf-4060",
+      "lap-lenovo-yoga-7-2in1"
+    ]
+  },
+  {
+    "id": "q24",
+    "text": "MacBook Air M2",
+    "lang": "en",
+    "kind": "exact",
+    "relevant": [
+      "lap-macbook-air-m2-8-256",
+      "lap-macbook-air-m2-16-512"
+    ]
+  },
+  {
+    "id": "q25",
+    "text": "Sony WH-1000XM5",
+    "lang": "en",
+    "kind": "exact",
+    "relevant": [
+      "au-sony-wh1000xm5"
+    ]
+  },
+  {
+    "id": "q26",
+    "text": "ثلاجة كبيرة للعائلة",
+    "lang": "ar",
+    "kind": "vague",
+    "relevant": [
+      "fr-lg-side-by-side-617",
+      "fr-samsung-rt38"
+    ]
+  },
+  {
+    "id": "q27",
+    "text": "هاتف ذكي بذاكرة 256 جيجا",
+    "lang": "ar",
+    "kind": "specs",
+    "relevant": [
+      "ph-samsung-a55-256",
+      "ph-iphone-15-256",
+      "ph-xiaomi-redmi-note13pro",
+      "ph-samsung-s24-ultra"
+    ]
+  },
+  {
+    "id": "q28",
+    "text": "آلة قهوة للمنزل",
+    "lang": "ar",
+    "kind": "vague",
+    "relevant": [
+      "cm-delonghi-magnifica-s",
+      "cm-nespresso-vertuo-pop",
+      "cm-moulinex-filtre-subito"
+    ]
+  },
+  {
+    "id": "q29",
+    "text": "بلايستيشن 5",
+    "lang": "ar",
+    "kind": "exact",
+    "relevant": [
+      "gc-ps5-slim-disc"
+    ]
+  },
+  {
+    "id": "q30",
+    "text": "شاشة تلفاز 55 بوصة",
+    "lang": "ar",
+    "kind": "specs",
+    "relevant": [
+      "tv-samsung-55-cu7000",
+      "tv-lg-oled55c3"
+    ]
+  }
+]
