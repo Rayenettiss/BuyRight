@@ -20,10 +20,9 @@ DEMO_EMAIL = "mohamed.rayen@buyright.tn"
 DEMO_PASSWORD = "Password123!"
 
 DEMO_SHOPS = [
-    {"name": "Shop 1", "slug": "shop-one", "base_url": "https://www.shopone.tn", "domain": "www.shopone.tn"},
-    {"name": "Shop 2", "slug": "shop-two", "base_url": "https://www.shoptwo.tn", "domain": "www.shoptwo.tn"},
-    {"name": "Shop 3", "slug": "shop-three", "base_url": "https://www.shopthree.tn", "domain": "www.shopthree.tn"},
-    {"name": "Shop 4", "slug": "shop-four", "base_url": "https://www.shopfour.tn", "domain": "www.shopfour.tn"},
+    {"name": "Mytek", "slug": "mytek", "base_url": "https://www.mytek.tn", "domain": "www.mytek.tn"},
+    {"name": "Tunisianet", "slug": "tunisianet", "base_url": "https://www.tunisianet.com.tn", "domain": "www.tunisianet.com.tn"},
+    {"name": "Wiki", "slug": "wiki", "base_url": "https://wiki.tn", "domain": "wiki.tn"},
 ]
 
 

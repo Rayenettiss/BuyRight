@@ -14,32 +14,8 @@ import type { ScrapeJob, ShopTask } from "@/types/jobs";
 
 const STORAGE_ACTIVE_JOB = "buyright.active_scan_job_id";
 
-// Formatter to guarantee shop names display as "Shop 1", "Shop 2", ... not "Shop one"
-function formatShopName(name: string, index: number): string {
-  if (!name) return `Shop ${index + 1}`;
-  const words: Record<string, string> = {
-    one: "1",
-    two: "2",
-    three: "3",
-    four: "4",
-    five: "5",
-    six: "6",
-  };
-  const trimmed = name.trim();
-  const lower = trimmed.toLowerCase();
-
-  for (const [w, n] of Object.entries(words)) {
-    if (lower === `shop ${w}` || lower === `shop_${w}` || lower === `shop-${w}`) {
-      return `Shop ${n}`;
-    }
-  }
-
-  // If the user's shops are named Shop one/two/etc or generic
-  if (lower.startsWith("shop ") && !/\d/.test(lower)) {
-    return `Shop ${index + 1}`;
-  }
-
-  return trimmed;
+function formatShopName(name: string): string {
+  return name?.trim() || "Shop";
 }
 
 export function ScanScreen() {
@@ -337,7 +313,7 @@ export function ScanScreen() {
         {/* Stack of Shop Tasks (Mytek, Tunisianet, Wiki, ...) */}
         <div className="space-y-3.5 mb-8">
           {displayTasks.map((task, idx) => {
-            const formattedName = formatShopName(task.shop_name, idx);
+            const formattedName = formatShopName(task.shop_name);
 
             if (task.status === "completed") {
               return (
@@ -500,9 +476,9 @@ export function ScanScreen() {
             </p>
 
             <div className="space-y-2.5 mb-6 max-h-60 overflow-y-auto">
-              {availableShops.map((shop, idx) => {
+              {availableShops.map((shop) => {
                 const isChecked = selectedShopIds.includes(shop.id);
-                const displayName = formatShopName(shop.name, idx);
+                const displayName = formatShopName(shop.name);
                 return (
                   <label
                     key={shop.id}
