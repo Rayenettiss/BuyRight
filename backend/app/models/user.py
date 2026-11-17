@@ -16,7 +16,6 @@ if TYPE_CHECKING:
         FixedExpense,
         Income,
         Instalment,
-        OnboardingProgress,
         PastPurchase,
         WantedProduct,
     )
