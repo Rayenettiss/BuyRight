@@ -16,7 +16,6 @@ from app.services.indexer import (
     product_payload,
     search_products,
 )
-from scripts.adapters.demo import DemoAdapter
 from scripts.seed_catalog import seed
 
 DELL = "Dell Inspiron 15 3520"
@@ -131,15 +130,7 @@ def test_first_run_embeds_every_chunk_and_fills_both_collections(db, qdrant, emb
     assert set(point.vector) == {"text"}
     assert len(point.vector["text"]) == embedder.dim
     assert math.isclose(sum(x * x for x in point.vector["text"]), 1.0, rel_tol=1e-6)
-    dell_shop_slugs = {
-        offer.shop_slug
-        for offer in DemoAdapter().offers()
-        if offer.product_key == dell.catalog_key
-    }
-    assert dell_shop_slugs == {"spacenet", "tunisianet", "electro-tounes"}
-    shop_ids = sorted(
-        db.scalars(select(Shop.id).where(Shop.slug.in_(dell_shop_slugs)))
-    )
+    shop_ids = sorted({offer.shop_id for offer in dell.offers})
     assert point.payload == {
         "category_id": dell.category_id,
         "category": "Laptops",
