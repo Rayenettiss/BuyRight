@@ -1,24 +1,32 @@
-"""Personal product list (M5-04): catalog products + the user's verdict.
+"""Personal product list (M5-04, M5-03): catalog products + the user's verdict and score.
 
 The verdict depends on the user's money, so it can't be computed in SQL.
 SQL narrows the products (category, shop, search, active shops, available
 offers); verdicts, verdict filtering, sorting and paging happen in Python.
 That is fine at catalog sizes of a few thousand products; past that, verdicts
-should be cached per user.
+and scores should be cached per user.
+
+The score (rule 15) is computed on the *whole* scored set (every product with
+a usable offer, each on its best offer across all active shops) before any
+category, verdict, search or shop filter, so a product has the same score in
+the list, with or without filters, and in its detail.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
+from qdrant_client import QdrantClient
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.catalog import Product, ProductOffer, Shop
 from app.models.user import User
 from app.schemas.products import ProductSort
+from app.scoring.types import Reason, ScoreBreakdown, ScoreResult
+from app.services.embedder import Embedder
 from app.services.financial import (
     BudgetData,
     IncomeData,
@@ -26,6 +34,7 @@ from app.services.financial import (
     available_to_spend,
     monthly_remainder,
 )
+from app.services.recommendations import score_rated
 from app.verdict.engine import compute_verdict
 from app.verdict.types import FinancialContext, ProductCandidate, Verdict, VerdictResult
 
@@ -34,7 +43,7 @@ ZERO = Decimal("0")
 # An unavailable offer is never recommended or used for a verdict.
 UNAVAILABLE = "unavailable"
 
-# Rule 13: products are ranked by verdict first.
+# Rule 14: products are ranked by verdict first.
 VERDICT_RANK: dict[Verdict | None, int] = {
     Verdict.IN_BUDGET: 0,
     Verdict.STRETCH: 1,
@@ -48,8 +57,17 @@ class RatedProduct:
     product: Product
     best_offer: ProductOffer | None
     result: VerdictResult
-    score: int | None = None  # set by the scoring task
+    score: int | None = None  # rule 15; None when the product has no usable offer
+    breakdown: ScoreBreakdown | None = None
+    reasons: tuple[Reason, ...] = ()
 
+
+def with_score(item: RatedProduct, scores: dict[int, ScoreResult]) -> RatedProduct:
+    """The rated product with its score, breakdown and reasons (if it has any)."""
+    scored = scores.get(item.product.id)
+    if scored is None:
+        return item
+    return replace(item, score=scored.score, breakdown=scored.breakdown, reasons=scored.reasons)
 
 # ── Financial context ────────────────────────────────────────────────
 
@@ -148,7 +166,7 @@ def _sort_key(sort: ProductSort):
         return item.best_offer.price
 
     def by_verdict(item: RatedProduct):
-        # Score is None until the scoring task lands: -1 keeps the order stable.
+        # Rule 14: verdict tier, then the better score, then the cheaper price.
         score = item.score if item.score is not None else -1
         return (VERDICT_RANK[item.result.verdict], -score, price(item), item.product.id)
 
@@ -164,6 +182,39 @@ def _sort_key(sort: ProductSort):
     return by_verdict
 
 
+def score_catalog(
+    db: Session,
+    user: User,
+    ctx: FinancialContext,
+    qdrant: QdrantClient | None,
+    embedder: Embedder | None,
+) -> dict[int, ScoreResult]:
+    """Scores of every product with a usable offer (the scored set, D6).
+
+    Each product is rated on its best offer across all active shops, whatever
+    shop the caller filters on.
+    """
+    usable_offer = (
+        select(ProductOffer.id)
+        .join(ProductOffer.shop)
+        .where(
+            ProductOffer.product_id == Product.id,
+            Shop.is_active.is_(True),
+            ProductOffer.availability != UNAVAILABLE,
+        )
+    )
+    products = db.scalars(
+        select(Product)
+        .where(usable_offer.exists())
+        .options(
+            selectinload(Product.offers).selectinload(ProductOffer.shop),
+            selectinload(Product.category),
+        )
+    ).all()
+    rated = [rate(product, ctx) for product in products]
+    return score_rated(db, user, ctx, rated, qdrant, embedder)
+
+
 def list_products(
     db: Session,
     user: User,
@@ -176,8 +227,14 @@ def list_products(
     search: str | None = None,
     sort: ProductSort = ProductSort.VERDICT,
     today: date | None = None,
+    qdrant: QdrantClient | None = None,
+    embedder: Embedder | None = None,
 ) -> tuple[list[RatedProduct], int, bool]:
-    """Returns (page of rated products, total after filters, has_budget)."""
+    """Returns (page of rated products, total after filters, has_budget).
+
+    *qdrant* and *embedder* feed the semantic part of the score; without them
+    (or if they fail) the score is still computed, minus that part.
+    """
     # Only products with at least one usable offer (EXISTS, not JOIN + DISTINCT:
     # products.specifications is JSON, which Postgres can't compare for DISTINCT).
     usable_offer = (
@@ -204,8 +261,9 @@ def list_products(
         stmt = stmt.where(or_(Product.name.ilike(term), Product.brand.ilike(term)))
 
     ctx = build_financial_context(user, today)
+    scores = score_catalog(db, user, ctx, qdrant, embedder)
     rated = [rate(product, ctx, shop_id) for product in db.scalars(stmt).all()]
-    rated = [item for item in rated if item.best_offer is not None]
+    rated = [with_score(item, scores) for item in rated if item.best_offer is not None]
 
     if verdicts:
         wanted = set(verdicts)
@@ -217,7 +275,12 @@ def list_products(
 
 
 def get_product(
-    db: Session, user: User, product_id: int, today: date | None = None
+    db: Session,
+    user: User,
+    product_id: int,
+    today: date | None = None,
+    qdrant: QdrantClient | None = None,
+    embedder: Embedder | None = None,
 ) -> tuple[RatedProduct, bool] | None:
     product = db.scalar(
         select(Product)
@@ -227,4 +290,8 @@ def get_product(
     if product is None:
         return None
     ctx = build_financial_context(user, today)
-    return rate(product, ctx), ctx.has_budget
+    item = rate(product, ctx)
+    if item.best_offer is None:
+        return item, ctx.has_budget  # nothing to buy: no score, no reasons
+    scores = score_catalog(db, user, ctx, qdrant, embedder)
+    return with_score(item, scores), ctx.has_budget

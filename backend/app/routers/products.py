@@ -1,12 +1,15 @@
 """GET /products and GET /products/{id} (M5-04): the catalog with the
 logged-in user's verdict, filterable by category, shop and verdict, sortable
-by verdict (rule 13), price or score."""
+by verdict (rule 14), price or score. Each product also carries its
+recommendation score, breakdown and reasons (rule 15)."""
 
 from fastapi import APIRouter, Depends, Path, Query
+from qdrant_client import QdrantClient
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
+from app.core.embedding import get_embedder, get_optional_qdrant
 from app.core.errors import AppError
 from app.models.user import User
 from app.schemas.catalog import OfferRead, ShopRead
@@ -16,11 +19,30 @@ from app.schemas.products import (
     ProductListItem,
     ProductListPage,
     ProductSort,
+    ReasonRead,
+    ScoreBreakdownRead,
 )
 from app.services import products as service
+from app.services.embedder import Embedder
 from app.verdict.types import Verdict
 
 router = APIRouter(prefix="/api/v1/products", tags=["products"])
+
+
+def _breakdown(item: service.RatedProduct) -> ScoreBreakdownRead | None:
+    b = item.breakdown
+    if b is None:
+        return None
+    return ScoreBreakdownRead(
+        need_match=b.need_match,
+        payment_fit=b.payment_fit,
+        value_for_price=b.value_for_price,
+        budget_fit=b.budget_fit,
+    )
+
+
+def _reasons(item: service.RatedProduct) -> list[ReasonRead]:
+    return [ReasonRead(code=str(r.code), text=r.text) for r in item.reasons]
 
 
 def _list_item(item: service.RatedProduct) -> ProductListItem:
@@ -43,6 +65,8 @@ def _list_item(item: service.RatedProduct) -> ProductListItem:
         verdict=item.result.verdict,
         reason=item.result.reason,
         score=item.score,
+        score_breakdown=_breakdown(item),
+        reasons=_reasons(item),
     )
 
 
@@ -59,6 +83,8 @@ def list_products(
     sort: ProductSort = Query(ProductSort.VERDICT),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    qdrant: QdrantClient | None = Depends(get_optional_qdrant),
+    embedder: Embedder | None = Depends(get_embedder),
 ) -> ProductListPage:
     items, total, has_budget = service.list_products(
         db,
@@ -70,6 +96,8 @@ def list_products(
         verdicts=verdict,
         search=search,
         sort=sort,
+        qdrant=qdrant,
+        embedder=embedder,
     )
     return ProductListPage(
         items=[_list_item(item) for item in items],
@@ -85,8 +113,10 @@ def get_product(
     product_id: int = Path(gt=0),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    qdrant: QdrantClient | None = Depends(get_optional_qdrant),
+    embedder: Embedder | None = Depends(get_embedder),
 ) -> ProductDetail:
-    found = service.get_product(db, user, product_id)
+    found = service.get_product(db, user, product_id, qdrant=qdrant, embedder=embedder)
     if found is None:
         raise AppError(404, "PRODUCT_NOT_FOUND", "Product not found")
     item, has_budget = found
@@ -117,5 +147,7 @@ def get_product(
             else None
         ),
         score=item.score,
+        score_breakdown=_breakdown(item),
+        reasons=_reasons(item),
         has_budget=has_budget,
     )
