@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { PageContainer, PageHeader, PRIMARY_LINK, SECONDARY_LINK } from "@/components/app/PageContainer";
 import { clearTokens } from "@/lib/auth/storage";
 import { redirectTo } from "@/lib/navigation";
 import {
@@ -21,7 +21,6 @@ function formatShopName(name: string): string {
 }
 
 export function ScanScreen() {
-  const router = useRouter();
   const [job, setJob] = useState<ScrapeJob | null>(null);
   const [availableShops, setAvailableShops] = useState<ShopItem[]>([]);
   const [selectedShopIds, setSelectedShopIds] = useState<number[]>([]);
@@ -183,40 +182,35 @@ export function ScanScreen() {
   // what is missing (not the placeholder shop list below).
   if (setupMissing) {
     return (
-      <div className="flex flex-1 items-start justify-center px-4 py-8 md:px-12 md:py-16">
-        <section className="w-full max-w-xl rounded-lg border border-line bg-surface p-6 shadow-card md:p-8">
-          <h1 className="font-display text-heading-2 text-ink">Pick your shops first</h1>
-          <p className="mt-2 text-body text-muted">
+      <PageContainer>
+        <PageHeader title="Pick your shops first" />
+        <section className="w-full max-w-2xl rounded-lg border border-line bg-surface p-6 shadow-card md:p-8">
+          <p className="text-body text-muted">
             Choose at least one shop and one category you like. We only scan the shops you
             choose.
           </p>
-          <Link
-            href="/onboarding?step=4"
-            className="mt-6 inline-flex h-12 items-center justify-center rounded-md bg-primary px-6 text-body font-semibold text-on-primary hover:bg-primary-hover"
-          >
+          <Link href="/onboarding?step=4" className={`${PRIMARY_LINK} mt-6`}>
             Pick your shops and categories
           </Link>
         </section>
-      </div>
+      </PageContainer>
     );
   }
 
   return (
-    <div className="flex-1 w-full bg-[#f8fafc] flex flex-col items-center justify-center p-6 md:p-10 overflow-y-auto">
-      <div className="w-full max-w-[620px] bg-white rounded-2xl border border-slate-200/80 shadow-xs p-8 md:p-10">
-        {/* Card Header */}
-        <div className="mb-6">
-          <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight">
-            Scanning your shops
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            This takes about a minute. We&apos;re finding products that fit your budget.
-          </p>
-        </div>
-
+    <PageContainer>
+      <PageHeader
+        title={isFinished ? (job?.status === "failed" ? "Scan failed" : "Scan finished") : "Scanning your shops"}
+        description={
+          isFinished
+            ? "Your products are ready. Open the dashboard to see your top picks."
+            : "This takes about a minute. We\u2019re finding products that fit your budget."
+        }
+      />
+      <div className="w-full max-w-2xl rounded-lg border border-line bg-surface p-6 shadow-card md:p-8">
         {/* Partial or Error Notice */}
         {isPartial && (
-          <div className="mb-6 p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-xs text-amber-900">
+          <div className="mb-6 p-3.5 bg-amber-50 border border-amber-200 rounded-md flex items-start gap-3 text-xs text-amber-900">
             <svg className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
@@ -230,7 +224,7 @@ export function ScanScreen() {
         )}
 
         {errorNotice && (
-          <div className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3 text-xs text-red-900">
+          <div className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-md flex items-start gap-3 text-xs text-red-900">
             <svg className="w-4 h-4 text-red-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="10" strokeWidth={2} />
               <path strokeLinecap="round" strokeWidth={2} d="M12 8v4m0 4h.01" />
@@ -249,16 +243,16 @@ export function ScanScreen() {
         {/* Progress Bar & Counter */}
         <div className="mb-6">
           <div className="flex items-center justify-between text-xs font-semibold mb-2">
-            <span className="text-slate-800">
+            <span className="text-ink">
               {isFinished
                 ? `Scanned ${completedTasks} of ${totalTasks} shops`
                 : `Scanning ${completedTasks + (displayTasks.some((t) => t.status === "running") ? 1 : 0)} of ${totalTasks} shops`}
             </span>
-            <span className="text-slate-900 font-bold">{progressPct}%</span>
+            <span className="text-ink font-bold">{progressPct}%</span>
           </div>
-          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div className="w-full h-2 bg-selected rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#0b1849] rounded-full transition-all duration-500 ease-out"
+              className="h-full bg-primary rounded-full transition-all duration-500 ease-out"
               style={{ width: `${Math.max(progressPct, 4)}%` }}
             />
           </div>
@@ -273,17 +267,17 @@ export function ScanScreen() {
               return (
                 <div
                   key={task.id || idx}
-                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-2xl border border-slate-200/90 bg-white transition-all shadow-2xs"
+                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-lg border border-line bg-surface transition-all "
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="w-7 h-7 rounded-full bg-[#0E7A53] text-white flex items-center justify-center shrink-0">
+                    <div className="w-7 h-7 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
                     </div>
                     <div>
-                      <p className="text-sm sm:text-base font-bold text-slate-900">{formattedName}</p>
-                      <p className="text-xs text-slate-500 mt-0.5">{task.products_found} products found</p>
+                      <p className="text-sm sm:text-base font-bold text-ink">{formattedName}</p>
+                      <p className="text-xs text-muted mt-0.5">{task.products_found} products found</p>
                       {task.error_message ? (
                         <p className="text-xs text-amber-700 mt-0.5" title={task.error_message}>
                           Live read unavailable, showing the products already saved.
@@ -291,7 +285,7 @@ export function ScanScreen() {
                       ) : null}
                     </div>
                   </div>
-                  <span className="text-xs sm:text-sm font-semibold text-[#0E7A53]">Done</span>
+                  <span className="text-xs sm:text-sm font-semibold text-primary">Done</span>
                 </div>
               );
             }
@@ -300,20 +294,20 @@ export function ScanScreen() {
               return (
                 <div
                   key={task.id || idx}
-                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-2xl border-2 border-blue-600 bg-white shadow-xs transition-all"
+                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-lg border-2 border-primary bg-surface shadow-xs transition-all"
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="w-7 h-7 rounded-full border-2 border-blue-600 border-t-transparent animate-spin shrink-0" />
+                    <div className="w-7 h-7 rounded-full border-2 border-primary border-t-transparent animate-spin shrink-0" />
                     <div>
-                      <p className="text-sm sm:text-base font-bold text-slate-900">{formattedName}</p>
-                      <p className="text-xs text-blue-600 mt-0.5">
+                      <p className="text-sm sm:text-base font-bold text-ink">{formattedName}</p>
+                      <p className="text-xs text-primary mt-0.5">
                         {task.products_found > 0
                           ? `Reading prices... ${task.products_found} found so far`
                           : "Reading prices... scanning catalog"}
                       </p>
                     </div>
                   </div>
-                  <span className="text-xs sm:text-sm font-semibold text-blue-600">Scanning</span>
+                  <span className="text-xs sm:text-sm font-semibold text-primary">Scanning</span>
                 </div>
               );
             }
@@ -322,7 +316,7 @@ export function ScanScreen() {
               return (
                 <div
                   key={task.id || idx}
-                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-2xl border border-red-200 bg-red-50/20 transition-all"
+                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-lg border border-red-200 bg-red-50/20 transition-all"
                 >
                   <div className="flex items-center gap-3.5">
                     <div className="w-7 h-7 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
@@ -331,7 +325,7 @@ export function ScanScreen() {
                       </svg>
                     </div>
                     <div>
-                      <p className="text-sm sm:text-base font-bold text-slate-900">{formattedName}</p>
+                      <p className="text-sm sm:text-base font-bold text-ink">{formattedName}</p>
                       <p className="text-xs text-red-600 mt-0.5">{task.error_message || "Connection failed"}</p>
                     </div>
                   </div>
@@ -344,93 +338,85 @@ export function ScanScreen() {
             return (
               <div
                 key={task.id || idx}
-                className="flex items-center justify-between p-4 sm:p-4.5 rounded-2xl border border-slate-200/90 bg-white transition-all shadow-2xs"
+                className="flex items-center justify-between p-4 sm:p-4.5 rounded-lg border border-line bg-surface transition-all "
               >
                 <div className="flex items-center gap-3.5">
-                  <div className="w-7 h-7 rounded-full border border-dashed border-slate-300 flex items-center justify-center shrink-0" />
+                  <div className="w-7 h-7 rounded-full border border-dashed border-line flex items-center justify-center shrink-0" />
                   <div>
-                    <p className="text-sm sm:text-base font-bold text-slate-800">{formattedName}</p>
-                    <p className="text-xs sm:text-sm text-slate-400 mt-0.5">Waiting to start</p>
+                    <p className="text-sm sm:text-base font-bold text-ink">{formattedName}</p>
+                    <p className="text-xs sm:text-sm text-muted mt-0.5">Waiting to start</p>
                   </div>
                 </div>
-                <span className="text-xs sm:text-sm font-medium text-slate-400">Next</span>
+                <span className="text-xs sm:text-sm font-medium text-muted">Next</span>
               </div>
             );
           })}
         </div>
 
         {/* What happens next */}
-        <div className="mb-6 pt-5 border-t border-slate-100">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">
+        <div className="mb-6 pt-5 border-t border-line">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted mb-4">
             WHAT HAPPENS NEXT
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-full bg-[#0E7A53] text-white flex items-center justify-center text-xs shrink-0 font-bold">
+              <div className="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs shrink-0 font-bold">
                 ✓
               </div>
-              <span className="text-xs sm:text-sm font-medium text-slate-800">Read prices and details</span>
+              <span className="text-xs sm:text-sm font-medium text-ink">Read prices and details</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-full bg-[#0b1849] text-white flex items-center justify-center text-xs shrink-0 font-bold">
+              <div className="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs shrink-0 font-bold">
                 2
               </div>
-              <span className="text-xs sm:text-sm font-medium text-slate-800 leading-snug">Check against your budget</span>
+              <span className="text-xs sm:text-sm font-medium text-ink leading-snug">Check against your budget</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-xs shrink-0 font-bold">
+              <div className="w-6 h-6 rounded-full bg-selected text-muted flex items-center justify-center text-xs shrink-0 font-bold">
                 3
               </div>
-              <span className="text-xs sm:text-sm font-medium text-slate-400 leading-snug">Rank by how well they fit</span>
+              <span className="text-xs sm:text-sm font-medium text-muted leading-snug">Rank by how well they fit</span>
             </div>
           </div>
         </div>
 
         {/* Info callout */}
-        <div className="mb-8 p-4 bg-[#F0F6FF] border border-blue-100/90 rounded-2xl flex items-start gap-3">
-          <div className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
+        <div className="mb-8 p-4 bg-selected border border-line rounded-lg flex items-start gap-3">
+          <div className="w-5 h-5 rounded-full bg-surface text-primary flex items-center justify-center shrink-0 mt-0.5">
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <p className="text-xs sm:text-sm text-blue-900 leading-relaxed">
+          <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
             You can leave this page. We&apos;ll keep scanning and tell you when your first results are ready.
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-between gap-4 pt-2">
-          <button
-            type="button"
-            onClick={() => setIsEditModalOpen(true)}
-            className="px-6 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-          >
+        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+          <button type="button" onClick={() => setIsEditModalOpen(true)} className={SECONDARY_LINK}>
             Edit my shops
           </button>
 
-          <button
-            type="button"
-            disabled={!isFinished && (job?.total_products || 0) === 0}
-            onClick={() => {
-              router.push("/results");
-            }}
-            className={`px-7 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-              isFinished || (job?.total_products || 0) > 0
-                ? "bg-[#0b1849] hover:bg-[#12246b] text-white shadow-xs cursor-pointer"
-                : "bg-[#8A9BAE] text-white cursor-not-allowed"
-            }`}
-          >
-            See my results
-          </button>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
+            {isFinished ? (
+              <Link href="/results" className={SECONDARY_LINK}>
+                See all results
+              </Link>
+            ) : null}
+            <Link href="/" className={PRIMARY_LINK}>
+              Go to dashboard
+            </Link>
+          </div>
         </div>
       </div>
 
       {/* Edit Shops Modal */}
       {isEditModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6 border border-slate-200">
-            <h2 className="text-base font-bold text-slate-900 mb-1">Select shops to scan</h2>
-            <p className="text-xs text-slate-500 mb-4">
+          <div className="w-full max-w-md bg-surface rounded-lg shadow-xl p-6 border border-line">
+            <h2 className="text-base font-bold text-ink mb-1">Select shops to scan</h2>
+            <p className="text-xs text-muted mb-4">
               Choose which shops BuyRight will scan for matching products.
             </p>
 
@@ -441,7 +427,7 @@ export function ScanScreen() {
                 return (
                   <label
                     key={shop.id}
-                    className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors"
+                    className="flex items-center justify-between p-3 rounded-md border border-line hover:bg-page cursor-pointer transition-colors"
                   >
                     <div className="flex items-center gap-3">
                       <input
@@ -454,11 +440,11 @@ export function ScanScreen() {
                             setSelectedShopIds(selectedShopIds.filter((id) => id !== shop.id));
                           }
                         }}
-                        className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
+                        className="w-4 h-4 text-primary rounded border-line focus:ring-blue-500"
                       />
-                      <span className="text-xs font-semibold text-slate-900">{displayName}</span>
+                      <span className="text-xs font-semibold text-ink">{displayName}</span>
                     </div>
-                    <span className="text-[11px] text-slate-400">{shop.base_url.replace(/^https?:\/\//, "")}</span>
+                    <span className="text-[11px] text-muted">{shop.base_url.replace(/^https?:\/\//, "")}</span>
                   </label>
                 );
               })}
@@ -468,7 +454,7 @@ export function ScanScreen() {
               <button
                 type="button"
                 onClick={() => setIsEditModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-ink-secondary hover:bg-selected rounded-lg transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -479,7 +465,7 @@ export function ScanScreen() {
                   setIsEditModalOpen(false);
                   await startOrResumeScan(selectedShopIds);
                 }}
-                className="px-5 py-2 text-xs font-semibold bg-[#0b1849] hover:bg-blue-950 text-white rounded-lg transition-colors cursor-pointer"
+                className="px-5 py-2 text-xs font-semibold bg-primary hover:bg-primary-hover text-on-primary rounded-lg transition-colors cursor-pointer"
               >
                 {isStarting ? "Starting..." : "Rescan selected shops"}
               </button>
@@ -487,6 +473,6 @@ export function ScanScreen() {
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

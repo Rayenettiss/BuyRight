@@ -71,7 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           loading={hasVerdicts && summary.isPending}
           budgetHref={`/onboarding?step=${stepOf(setup.data.readiness.missing_for_verdicts[0] ?? "budget")}`}
         />
-        <main className="flex flex-1 flex-col overflow-y-auto">{children}</main>
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">{children}</main>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ProductCard } from "@/components/products/ProductCard";
 import { ResultsToolbar } from "@/components/results/ResultsToolbar";
+import { PageContainer, PageHeader, SECONDARY_LINK } from "@/components/app/PageContainer";
 import { Button } from "@/components/ui/Button";
 import { isApiError } from "@/lib/api/errors";
 import {
@@ -15,10 +16,9 @@ import {
   type ProductListParams,
   type ProductVerdictCounts,
 } from "@/lib/api/products";
-import type { ProductSortOrder, VerdictFilter, VerdictStatus } from "@/types/products";
+import type { ProductSortOrder, VerdictFilter } from "@/types/products";
 import { toApiVerdict } from "@/types/products";
 
-const VERDICT_STATUSES: VerdictStatus[] = ["fits", "stretch", "over"];
 const PAGE_SIZE = 20;
 const EMPTY_COUNTS: ProductVerdictCounts = {
   fits: 0,
@@ -29,7 +29,7 @@ const EMPTY_COUNTS: ProductVerdictCounts = {
 
 function LoadingState() {
   return (
-    <div aria-label="Chargement des résultats" aria-busy="true" className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <div aria-label="Loading results" aria-busy="true" className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
       {Array.from({ length: 3 }, (_, index) => (
         <div key={index} className="overflow-hidden rounded-lg border border-line bg-surface">
           <div className="aspect-[4/3] animate-pulse bg-card" />
@@ -110,7 +110,7 @@ export function ResultsClient() {
     const items = productsQuery.data?.items ?? [];
     const filtered = filter === "no-verdict" ? items.filter((item) => item.verdict === null) : [...items];
     if (sortOrder === "name-ascending") {
-      return filtered.sort((left, right) => left.name.localeCompare(right.name, "fr"));
+      return filtered.sort((left, right) => left.name.localeCompare(right.name, "en"));
     }
     return filtered;
   }, [filter, productsQuery.data?.items, sortOrder]);
@@ -126,20 +126,16 @@ export function ResultsClient() {
   const totalProducts = Object.values(counts).reduce((sum, count) => sum + count, 0);
 
   return (
-    <main className="min-h-screen flex-1 bg-page px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 sm:gap-8">
-        <header className="flex flex-col gap-3">
-          <p className="text-label uppercase text-primary">Recommandations BuyRight</p>
-          <div>
-            <h1 className="font-display text-heading-1 text-ink">Vos résultats</h1>
-            <p className="mt-2 max-w-2xl text-body text-muted">
-              Comparez les produits et repérez leur verdict en un coup d’œil.
-            </p>
-          </div>
-          <p className="rounded-md border border-line bg-surface px-4 py-3 text-small text-muted">
-            Les produits, prix et verdicts sont chargés depuis votre catalogue BuyRight.
-          </p>
-        </header>
+    <PageContainer>
+      <PageHeader
+        title="Your results"
+        description="Compare products and see their verdict at a glance."
+        actions={
+          <Link href="/" className={SECONDARY_LINK}>
+            Back to dashboard
+          </Link>
+        }
+      />
 
         {productsQuery.isLoading ? <LoadingState /> : null}
 
@@ -147,13 +143,13 @@ export function ResultsClient() {
           <MessageState
             title={
               isApiError(productsQuery.error) && productsQuery.error.status === 401
-                ? "Connexion requise"
-                : "Impossible de charger les résultats"
+                ? "Sign-in required"
+                : "We couldn\u2019t load your results"
             }
             message={
               isApiError(productsQuery.error) && productsQuery.error.status === 401
-                ? "Votre session a expiré. Reconnectez-vous pour afficher vos recommandations."
-                : "Les recommandations ne sont pas disponibles pour le moment. Réessayez dans un instant."
+                ? "Your session has expired. Sign in again to see your recommendations."
+                : "Recommendations are not available right now. Try again in a moment."
             }
           >
             {isApiError(productsQuery.error) && productsQuery.error.status === 401 ? (
@@ -161,7 +157,7 @@ export function ResultsClient() {
                 href="/login"
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-5 text-body font-semibold text-on-primary hover:bg-primary-hover"
               >
-                Se connecter
+                Sign in
               </Link>
             ) : (
               <button
@@ -169,7 +165,7 @@ export function ResultsClient() {
                 onClick={() => void productsQuery.refetch()}
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-5 text-body font-semibold text-on-primary hover:bg-primary-hover"
               >
-                Réessayer
+                Try again
               </button>
             )}
           </MessageState>
@@ -177,8 +173,8 @@ export function ResultsClient() {
 
         {!productsQuery.isLoading && !productsQuery.isError && totalProducts === 0 ? (
           <MessageState
-            title="Aucun résultat pour le moment"
-            message="Aucun produit correspondant n’est actuellement disponible dans le catalogue."
+            title="No results yet"
+            message="No matching product is available in the catalogue right now."
           />
         ) : null}
 
@@ -201,29 +197,29 @@ export function ResultsClient() {
 
             {visibleProducts.length === 0 ? (
               <MessageState
-                title="Aucun produit pour ce verdict"
-                message="Essayez un autre filtre pour afficher davantage de résultats."
+                title="No product for this verdict"
+                message="Try another filter to see more results."
               />
             ) : (
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {visibleProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <ProductCard key={product.id} product={product} showVerdict={productsQuery.data?.has_budget ?? true} />
                 ))}
               </div>
             )}
 
             {pageCount > 1 ? (
-              <nav aria-label="Pages de résultats" className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+              <nav aria-label="Result pages" className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
                 <Button
                   variant="primary"
                   className="w-full sm:w-36"
                   disabled={page <= 1}
                   onClick={() => setPage((current) => Math.max(current - 1, 1))}
                 >
-                  Précédent
+                  Previous
                 </Button>
                 <p aria-live="polite" className="text-small text-muted">
-                  Page {page} sur {pageCount} · {resultCount} produits
+                  Page {page} of {pageCount} · {resultCount} products
                 </p>
                 <Button
                   variant="primary"
@@ -231,7 +227,7 @@ export function ResultsClient() {
                   disabled={page >= pageCount}
                   onClick={() => setPage((current) => Math.min(current + 1, pageCount))}
                 >
-                  Suivant
+                  Next
                 </Button>
               </nav>
             ) : null}
@@ -249,14 +245,10 @@ export function ResultsClient() {
             }}
             disabled={filter === "all" && sortOrder === "default" && page === 1}
           >
-            Réinitialiser les filtres
+            Reset filters
           </Button>
         </div>
 
-        <p className="text-center text-small text-muted">
-          {VERDICT_STATUSES.length} verdicts disponibles · Les verdicts affichés viennent de BuyRight.
-        </p>
-      </div>
-    </main>
+    </PageContainer>
   );
 }
