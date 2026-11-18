@@ -52,6 +52,12 @@ WEIGHT_RANGE = Decimal("0.2")
 #: Normalised wanted-product similarity from which "matches_wanted" is shown.
 MATCHES_WANTED_THRESHOLD = Decimal("0.7")
 
+#: Raw cosine similarity under which a wanted product is not considered close:
+#: it neither gives "matches_wanted" nor lends its price range, unless it shares
+#: the product's category. Min-max normalisation alone would let the least bad
+#: match of an unrelated set look good.
+MIN_RAW_SIMILARITY = 0.60
+
 #: payment_fit by how the product is reachable.
 PAYMENT_FIT_CASH = 100
 PAYMENT_FIT_INSTALMENT = 75
@@ -91,14 +97,18 @@ def score_products(
         are unavailable: the semantic part of ``need_match`` is then dropped.
     """
     value_by_product = _value_for_price(inputs)
-    category_size = _category_sizes(inputs)
+    cheapest_prices = _cheapest_prices(inputs)
     sem = _normalised_similarities(inputs, prefs, sims)
 
     results: dict[int, ScoreResult] = {}
     for item in inputs:
         pid = item.product_id
         need = _need_match(item, prefs, sims, sem)
-        payment = payment_fit(item.verdict.verdict, item.verdict.stretch_via)
+        payment = payment_fit(
+            item.verdict.verdict,
+            item.verdict.stretch_via,
+            has_instalment_plan=item.verdict.feasible_instalment is not None,
+        )
         budget = budget_fit(item.price, ctx)
         value = value_by_product[pid]
 
@@ -111,22 +121,33 @@ def score_products(
         results[pid] = ScoreResult(
             score=_mean_score(breakdown),
             breakdown=breakdown,
-            reasons=_reasons(item, ctx, need, breakdown, category_size),
+            reasons=_reasons(item, ctx, need, cheapest_prices),
         )
     return results
 
 
-def payment_fit(verdict: Verdict | None, via: StretchVia | None) -> int | None:
-    """How comfortably the product can be paid (``None`` without a budget)."""
+def payment_fit(
+    verdict: Verdict | None,
+    via: StretchVia | None,
+    *,
+    has_instalment_plan: bool = False,
+) -> int | None:
+    """How comfortably the product can be paid (``None`` without a budget).
+
+    A STRETCH with a feasible instalment plan scores 75 whatever ``via`` says
+    (the verdict engine reports payday first, but a plan is the surer way to
+    pay). Without a plan: payday 50, anything else 25.
+    """
     if verdict is None:
         return None
     if verdict is Verdict.IN_BUDGET:
         return PAYMENT_FIT_CASH
     if verdict is Verdict.STRETCH:
-        return {
-            StretchVia.INSTALMENT: PAYMENT_FIT_INSTALMENT,
-            StretchVia.PAYDAY: PAYMENT_FIT_PAYDAY,
-        }.get(via, PAYMENT_FIT_OVERSHOOT)  # overshoot, or an unknown reason
+        if has_instalment_plan or via is StretchVia.INSTALMENT:
+            return PAYMENT_FIT_INSTALMENT
+        if via is StretchVia.PAYDAY:
+            return PAYMENT_FIT_PAYDAY
+        return PAYMENT_FIT_OVERSHOOT  # overshoot, or an unknown reason
     return PAYMENT_FIT_OVER_BUDGET
 
 
@@ -181,11 +202,15 @@ def _value_for_price(inputs: Sequence[ProductScoreInput]) -> dict[int, Decimal]:
     return values
 
 
-def _category_sizes(inputs: Sequence[ProductScoreInput]) -> dict[int, int]:
-    sizes: dict[int, int] = {}
+def _cheapest_prices(inputs: Sequence[ProductScoreInput]) -> dict[int, Decimal]:
+    """Lowest price of each category that has at least 2 distinct prices.
+
+    Categories with a single price (or a single product) have no "cheapest".
+    """
+    prices_by_category: dict[int, set[Decimal]] = {}
     for item in inputs:
-        sizes[item.category_id] = sizes.get(item.category_id, 0) + 1
-    return sizes
+        prices_by_category.setdefault(item.category_id, set()).add(item.price)
+    return {cat: min(prices) for cat, prices in prices_by_category.items() if len(prices) > 1}
 
 
 # ── need_match ───────────────────────────────────────────────────────
@@ -298,14 +323,16 @@ def _need_match(
     if sem.wanted is not None:
         wanted_similarity = sem.wanted[pid]
         best = _best_by_similarity(pid, prefs, sims)
-        wanted_label = best.label if best is not None else None
+        if best is not None and best[1] >= MIN_RAW_SIMILARITY:
+            wanted_label = best[0].label
     return _Need(value, category_match, wanted_similarity, wanted_label, in_range_label)
 
 
 def _best_by_similarity(
     pid: int, prefs: UserPreferenceInput, sims: Similarities | None
-) -> WantedInput | None:
-    """The wanted product closest to this product (raw similarity > 0)."""
+) -> tuple[WantedInput, float] | None:
+    """The wanted product closest to this product, with its raw similarity
+    (raw similarity > 0)."""
     if sims is None:
         return None
     best: WantedInput | None = None
@@ -314,18 +341,24 @@ def _best_by_similarity(
         score = sims.wanted.get(wanted.id, {}).get(pid, 0.0)
         if score > best_score:
             best, best_score = wanted, score
-    return best
+    return (best, best_score) if best is not None else None
 
 
 def _best_wanted(
     item: ProductScoreInput, prefs: UserPreferenceInput, sims: Similarities | None
 ) -> WantedInput | None:
-    """Wanted product used for the price range: the closest one by vectors,
-    else (no vectors, or no similar wanted product) the first one in the
-    product's category."""
+    """Wanted product used for the price range.
+
+    The closest one by vectors, accepted only when its raw similarity reaches
+    ``MIN_RAW_SIMILARITY`` or it is in the product's category; otherwise (or
+    without vectors) the first wanted product in the product's category, else
+    ``None``.
+    """
     by_vectors = _best_by_similarity(item.product_id, prefs, sims)
     if by_vectors is not None:
-        return by_vectors
+        wanted, raw = by_vectors
+        if raw >= MIN_RAW_SIMILARITY or wanted.category_id == item.category_id:
+            return wanted
     return next((w for w in prefs.wanted if w.category_id == item.category_id), None)
 
 
@@ -336,8 +369,7 @@ def _reasons(
     item: ProductScoreInput,
     ctx: FinancialContext,
     need: _Need,
-    breakdown: ScoreBreakdown,
-    category_size: dict[int, int],
+    cheapest_prices: dict[int, Decimal],
 ) -> tuple[Reason, ...]:
     """Up to MAX_REASONS true statements, strongest first.
 
@@ -353,9 +385,11 @@ def _reasons(
                 f"Within your budget ({ctx.available_amount} DT available)",
             )
         )
-    elif result.verdict is Verdict.STRETCH and result.stretch_via is StretchVia.PAYDAY:
-        found.append(Reason(ReasonCode.PAYABLE_AFTER_PAYDAY, "Affordable after your next payday"))
-    elif result.verdict is Verdict.STRETCH and result.stretch_via is StretchVia.INSTALMENT:
+    elif result.verdict is Verdict.STRETCH:
+        if result.stretch_via is StretchVia.PAYDAY:
+            found.append(
+                Reason(ReasonCode.PAYABLE_AFTER_PAYDAY, "Affordable after your next payday")
+            )
         plan = result.feasible_instalment
         if plan is not None:
             found.append(
@@ -381,7 +415,7 @@ def _reasons(
         found.append(
             Reason(ReasonCode.MATCHES_CATEGORY, f"Matches your interest in {item.category_name}")
         )
-    if breakdown.value_for_price == 100 and category_size[item.category_id] > 1:
+    if cheapest_prices.get(item.category_id) == item.price:
         found.append(Reason(ReasonCode.CHEAPEST_IN_CATEGORY, f"Cheapest in {item.category_name}"))
 
     return tuple(found[:MAX_REASONS])
