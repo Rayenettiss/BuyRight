@@ -31,6 +31,7 @@ function formatPrice(price: string, currency: string): string {
     return new Intl.NumberFormat("fr-TN", {
       style: "currency",
       currency,
+      minimumFractionDigits: 0,
       maximumFractionDigits: 3,
     }).format(amount);
   } catch {
@@ -205,19 +206,49 @@ function VerdictSection({ product }: { product: ProductDetail }) {
   );
 }
 
-function ScoreSection({ score }: { score: number | null }) {
+const CRITERIA: { key: "need_match" | "payment_fit" | "value_for_price" | "budget_fit"; label: string }[] = [
+  { key: "need_match", label: "Matches what you want" },
+  { key: "payment_fit", label: "Easy to pay" },
+  { key: "value_for_price", label: "Price vs similar products" },
+  { key: "budget_fit", label: "Share of your budget" },
+];
+
+function ScoreSection({ product }: { product: ProductDetail }) {
+  const { score, score_breakdown: breakdown, reasons } = product;
   return (
     <section className="rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6">
       <h2 className="font-display text-heading-3 text-ink">BuyRight score</h2>
       <p className="mt-3 font-display text-figure text-ink">
         {score === null ? "Not available" : `${score}/100`}
       </p>
-      <div className="mt-4 rounded-md bg-page p-4">
-        <h3 className="text-label font-semibold text-ink">Score details</h3>
-        <p className="mt-2 text-small leading-relaxed text-muted">
-          The score breakdown is not available yet.
-        </p>
-      </div>
+      {breakdown ? (
+        <dl className="mt-4 space-y-3">
+          {CRITERIA.map(({ key, label }) => {
+            const value = breakdown[key];
+            return (
+              <div key={key}>
+                <div className="flex items-baseline justify-between gap-3 text-small">
+                  <dt className="text-ink-secondary">{label}</dt>
+                  <dd className="font-semibold text-ink">{value === null ? "No budget" : value}</dd>
+                </div>
+                <div className="mt-1 h-1.5 rounded-pill bg-page" aria-hidden="true">
+                  <div className="h-full rounded-pill bg-primary" style={{ width: `${value ?? 0}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </dl>
+      ) : null}
+      {reasons.length > 0 ? (
+        <div className="mt-5 rounded-md bg-page p-4">
+          <h3 className="text-label font-semibold text-ink">Why we recommend it</h3>
+          <ul className="mt-2 space-y-1 text-small leading-relaxed text-ink-secondary">
+            {reasons.map((reason) => (
+              <li key={reason.code}>• {reason.text}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -280,7 +311,7 @@ function ProductDetailView({ product }: { product: ProductDetail }) {
         <ProductImage product={product} />
         <div className="flex flex-col gap-5">
           <VerdictSection product={product} />
-          <ScoreSection score={product.score} />
+          <ScoreSection product={product} />
         </div>
       </div>
 

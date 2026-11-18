@@ -21,6 +21,7 @@ export function formatPrice(price: string, currency: string): string {
     return new Intl.NumberFormat("fr-TN", {
       style: "currency",
       currency,
+      minimumFractionDigits: 0,
       maximumFractionDigits: 3,
     }).format(amount);
   } catch {
@@ -55,7 +56,7 @@ export function ProductCard({ product, showVerdict = true }: ProductCardProps) {
 
   return (
     <article className="relative flex h-full flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card transition-shadow focus-within:shadow-raised hover:shadow-raised">
-      <div className="relative aspect-[16/10] overflow-hidden bg-card">
+      <div className="relative aspect-[2/1] overflow-hidden bg-card">
         {showImage ? (
           <Image
             src={product.image_url!}
