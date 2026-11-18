@@ -22,6 +22,8 @@ from __future__ import annotations
 import math
 from decimal import Decimal
 
+from app.core.money import format_dt
+
 from .types import (
     FinancialContext,
     InstalmentOption,
@@ -81,7 +83,7 @@ def compute_verdict(
         return VerdictResult(
             verdict=Verdict.OVER_BUDGET,
             reason=(
-                f"Your available amount is negative ({ctx.available_amount} DT). "
+                f"Your available amount is negative ({format_dt(ctx.available_amount)} DT). "
                 "Every purchase is over budget."
             ),
             cash_allowed=False,
@@ -101,13 +103,13 @@ def compute_verdict(
         limit_part = ""
         if ctx.monthly_limit_remaining is not None:
             limit_part = (
-                f", remaining limit: {ctx.monthly_limit_remaining} DT"
+                f", remaining limit: {format_dt(ctx.monthly_limit_remaining)} DT"
             )
         return VerdictResult(
             verdict=Verdict.IN_BUDGET,
             reason=(
-                f"This {price} DT product is within your budget "
-                f"(available: {ctx.available_amount} DT{limit_part})."
+                f"This {format_dt(price)} DT product is within your budget "
+                f"(available: {format_dt(ctx.available_amount)} DT{limit_part})."
             ),
             cash_allowed=True,
         )
@@ -251,16 +253,16 @@ def _stretch_reason(
     """
     if after_payday:
         return (
-            f"This {price} DT product is above your available amount "
-            f"({ctx.available_amount} DT) but fits after your next "
-            f"payment of {ctx.next_payday_amount} DT."
+            f"This {format_dt(price)} DT product is above your available amount "
+            f"({format_dt(ctx.available_amount)} DT) but fits after your next "
+            f"payment of {format_dt(ctx.next_payday_amount)} DT."
         )
 
     if feasible is not None:
         return (
-            f"This {price} DT product is payable in "
-            f"{feasible.num_months} x {feasible.monthly_amount} DT/month "
-            f"(max instalment: {ctx.max_instalment} DT)."
+            f"This {format_dt(price)} DT product is payable in "
+            f"{feasible.num_months} x {format_dt(feasible.monthly_amount)} DT/month "
+            f"(max instalment: {format_dt(ctx.max_instalment)} DT)."
         )
 
     if small_overshoot:
@@ -273,12 +275,12 @@ def _stretch_reason(
         else:
             pct = Decimal(0)
         return (
-            f"This {price} DT product is slightly above your "
-            f"available amount ({ctx.available_amount} DT, +{pct}%)."
+            f"This {format_dt(price)} DT product is slightly above your "
+            f"available amount ({format_dt(ctx.available_amount)} DT, +{pct}%)."
         )
 
     # Fallback — should not happen if the caller checked the conditions.
-    return f"This {price} DT product is a stretch."
+    return f"This {format_dt(price)} DT product is a stretch."
 
 
 def _over_budget_reason(price: Decimal, ctx: FinancialContext) -> str:
@@ -287,8 +289,8 @@ def _over_budget_reason(price: Decimal, ctx: FinancialContext) -> str:
         price, ctx.available_amount, ctx.monthly_remainder
     )
     base = (
-        f"This {price} DT product is over your budget "
-        f"(available: {ctx.available_amount} DT)."
+        f"This {format_dt(price)} DT product is over your budget "
+        f"(available: {format_dt(ctx.available_amount)} DT)."
     )
     if months is not None and months > 0:
         return f"{base} Savings needed: about {months} months."

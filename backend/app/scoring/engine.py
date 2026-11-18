@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
+from app.core.money import format_dt
 from app.verdict.types import FinancialContext, StretchVia, Verdict
 
 from .types import (
@@ -382,7 +383,7 @@ def _reasons(
         found.append(
             Reason(
                 ReasonCode.WITHIN_BUDGET,
-                f"Within your budget ({ctx.available_amount} DT available)",
+                f"Within your budget ({format_dt(ctx.available_amount)} DT available)",
             )
         )
     elif result.verdict is Verdict.STRETCH:
@@ -395,7 +396,7 @@ def _reasons(
             found.append(
                 Reason(
                     ReasonCode.INSTALMENT_FITS,
-                    f"Payable in {plan.num_months} x {plan.monthly_amount} DT/month",
+                    f"Payable in {plan.num_months} x {format_dt(plan.monthly_amount)} DT/month",
                 )
             )
 
