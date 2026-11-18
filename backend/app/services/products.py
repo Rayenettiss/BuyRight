@@ -148,7 +148,7 @@ def rate(product: Product, ctx: FinancialContext, shop_id: int | None = None) ->
             best_offer=None,
             result=VerdictResult(
                 verdict=None,
-                reason="Ce produit n'est disponible dans aucune boutique active.",
+                reason="This product is not available in any active shop.",
                 cash_allowed=False,
             ),
         )

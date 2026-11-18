@@ -130,7 +130,7 @@ class TestRule6:
         )
         assert result.verdict is Verdict.OVER_BUDGET
         assert result.cash_allowed is False
-        assert "négatif" in result.reason
+        assert "negative" in result.reason
 
     def test_months_to_save_with_negative_available(self) -> None:
         """Shortfall includes the negative hole the user must climb out of."""
@@ -205,7 +205,7 @@ class TestRule11AfterPayday:
             _product(price),
         )
         assert result.verdict is Verdict.STRETCH, desc
-        assert "versement" in result.reason
+        assert "payment" in result.reason
 
     def test_payday_does_not_help_if_limit_is_the_blocker(self) -> None:
         """Price within available but exceeds limit — payday can't fix that."""
@@ -245,7 +245,7 @@ class TestRule11Instalment:
         result = compute_verdict(ctx, _product("700", instalments=(plan,)))
         assert result.verdict is Verdict.STRETCH
         assert result.feasible_instalment == plan
-        assert "mois" in result.reason
+        assert "/month" in result.reason
 
     def test_picks_lowest_monthly_amount(self) -> None:
         ctx = _ctx(
@@ -374,7 +374,7 @@ class TestRule12:
         result = compute_verdict(ctx, _product("1000"))
         assert result.verdict is Verdict.OVER_BUDGET
         assert result.months_to_save is None
-        assert "impossible" in result.reason.lower()
+        assert "not possible" in result.reason.lower()
 
     def test_impossible_to_save_negative_remainder(self) -> None:
         ctx = _ctx(
@@ -390,7 +390,7 @@ class TestRule12:
             max_inst="0", remainder="200",
         )
         result = compute_verdict(ctx, _product("1000"))
-        assert "5 mois" in result.reason
+        assert "5 months" in result.reason
 
 
 # =====================================================================
@@ -492,7 +492,7 @@ class TestEdgeCases:
             ctx, _product("480", instalments=(plan,))
         )
         assert result.verdict is Verdict.STRETCH
-        assert "versement" in result.reason
+        assert "payment" in result.reason
 
     def test_months_to_save_fractional_rounds_up(self) -> None:
         """ceil(901/200) = 5, not 4."""
