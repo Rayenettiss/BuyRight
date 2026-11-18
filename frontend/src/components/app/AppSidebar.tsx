@@ -29,7 +29,9 @@ const NAV: { label: string; href: string; Icon: ComponentType<SVGProps<SVGSVGEle
 ];
 
 function isActive(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  // Discover covers the dashboard, the results and the product pages.
+  if (href === "/") return pathname === "/" || pathname === "/results" || pathname.startsWith("/products/");
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function initials(name: string): string {

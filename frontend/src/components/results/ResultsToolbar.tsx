@@ -11,11 +11,11 @@ interface ResultsToolbarProps {
 }
 
 const FILTERS: { value: VerdictFilter; label: string }[] = [
-  { value: "all", label: "Tous" },
+  { value: "all", label: "All" },
   { value: "fits", label: VERDICT_LABELS.fits },
   { value: "stretch", label: VERDICT_LABELS.stretch },
   { value: "over", label: VERDICT_LABELS.over },
-  { value: "no-verdict", label: "Aucun verdict" },
+  { value: "no-verdict", label: "No verdict" },
 ];
 
 export function ResultsToolbar({
@@ -28,12 +28,12 @@ export function ResultsToolbar({
 }: ResultsToolbarProps) {
   return (
     <section
-      aria-label="Filtres et tri des résultats"
+      aria-label="Filters and sorting"
       className="flex flex-col gap-5 rounded-lg border border-line bg-surface p-4 sm:p-5"
     >
       <div className="flex flex-col gap-3">
-        <h2 className="text-label uppercase text-muted">Filtrer par verdict</h2>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer par verdict">
+        <h2 className="text-label uppercase text-muted">Filter by verdict</h2>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by verdict">
           {FILTERS.map((option) => {
             const count = option.value === "all" ? resultCount : counts[option.value];
             const selected = filter === option.value;
@@ -60,20 +60,20 @@ export function ResultsToolbar({
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p aria-live="polite" className="text-small text-muted">
-          {resultCount} {resultCount === 1 ? "résultat" : "résultats"}
+          {resultCount} {resultCount === 1 ? "result" : "results"}
         </p>
         <label className="flex items-center gap-3 text-small font-semibold text-ink" htmlFor="results-sort">
-          Trier par
+          Sort by
           <select
             id="results-sort"
             value={sortOrder}
             onChange={(event) => onSortChange(event.target.value as ProductSortOrder)}
             className="min-h-11 rounded-md border border-line bg-surface px-3 text-small font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            <option value="default">Verdict BuyRight</option>
-            <option value="price-ascending">Prix : croissant</option>
-            <option value="price-descending">Prix : décroissant</option>
-            <option value="name-ascending">Nom : A à Z (page courante)</option>
+            <option value="default">BuyRight verdict</option>
+            <option value="price-ascending">Price: low to high</option>
+            <option value="price-descending">Price: high to low</option>
+            <option value="name-ascending">Name: A to Z (current page)</option>
           </select>
         </label>
       </div>
