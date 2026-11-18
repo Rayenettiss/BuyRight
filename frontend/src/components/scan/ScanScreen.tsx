@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clearTokens } from "@/lib/auth/storage";
 import { redirectTo } from "@/lib/navigation";
@@ -10,7 +10,6 @@ import {
   getJob,
   listJobs,
   listShops,
-  simulateJob,
   type ShopItem,
 } from "@/lib/api/jobs";
 import type { ScrapeJob, ShopTask } from "@/types/jobs";
@@ -28,12 +27,9 @@ export function ScanScreen() {
   const [selectedShopIds, setSelectedShopIds] = useState<number[]>([]);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
-  const [isSimulating, setIsSimulating] = useState(false);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
   // The server refuses a first scan until the profile and shopping screens are saved.
   const [setupMissing, setSetupMissing] = useState(false);
-
-  const simulationTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Load available shops for editing
   useEffect(() => {
@@ -131,7 +127,7 @@ export function ScanScreen() {
 
   // Periodic polling while scan is running on the server
   useEffect(() => {
-    if (!job || isSimulating) return;
+    if (!job) return;
     if (job.status !== "running" && job.status !== "pending") return;
 
     const interval = setInterval(async () => {
@@ -142,117 +138,14 @@ export function ScanScreen() {
     }, 1500);
 
     return () => clearInterval(interval);
-  }, [job, pollJob, isSimulating]);
+  }, [job, pollJob]);
 
-  // Clean up timer on unmount
-  useEffect(() => {
-    return () => {
-      if (simulationTimerRef.current) clearTimeout(simulationTimerRef.current);
-    };
-  }, []);
+  // Derive task states
+  const tasks: ShopTask[] = useMemo(() => {
+    return job?.shop_tasks || [];
+  }, [job]);
 
-  // --- LIVE FAKE TEST SIMULATION ---
-  const runFakeScanSimulation = useCallback(async () => {
-    setIsSimulating(true);
-    setErrorNotice(null);
-
-    // If a backend job exists, also trigger backend simulation
-    if (job?.id) {
-      simulateJob(job.id).catch(() => {});
-    }
-
-    const activeSelectedShops = availableShops.filter((s) =>
-      selectedShopIds.length > 0 ? selectedShopIds.includes(s.id) : true
-    );
-    const initialTasks: ShopTask[] =
-      activeSelectedShops.length > 0
-        ? activeSelectedShops.map((s) => ({
-            id: s.id,
-            shop_id: s.id,
-            shop_name: s.name,
-            status: "pending" as const,
-            products_found: 0,
-            error_message: null,
-            started_at: null,
-            finished_at: null,
-          }))
-        : [
-            { id: 1, shop_id: 1, shop_name: "Mytek", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-            { id: 2, shop_id: 2, shop_name: "Tunisianet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-            { id: 3, shop_id: 3, shop_name: "Wiki", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-            { id: 53, shop_id: 53, shop_name: "SpaceNet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-            { id: 54, shop_id: 54, shop_name: "Electro Tounes", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-          ];
-
-    const sampleCounts = [214, 96, 150, 180, 115, 230];
-    const productCounts = initialTasks.map((_, idx) => sampleCounts[idx % sampleCounts.length]);
-
-    // Reset to initial 0% state exactly like the design mockup
-    setJob({
-      id: job?.id || 999,
-      status: "running",
-      total_products: 0,
-      progress_pct: 0,
-      started_at: new Date().toISOString(),
-      finished_at: null,
-      shop_tasks: initialTasks,
-    });
-
-    const sleep = (ms: number) => new Promise((resolve) => {
-      simulationTimerRef.current = setTimeout(resolve, ms);
-    });
-
-    let accumulatedProducts = 0;
-    const currentTasks = [...initialTasks];
-
-    for (let i = 0; i < currentTasks.length; i++) {
-      // 1. Set current shop to Scanning
-      currentTasks[i] = {
-        ...currentTasks[i],
-        status: "running",
-        products_found: Math.floor(productCounts[i] / 2),
-      };
-      setJob((prev) => ({
-        id: prev?.id || 999,
-        status: "running",
-        total_products: accumulatedProducts,
-        progress_pct: Math.floor((i / currentTasks.length) * 100),
-        started_at: prev?.started_at || null,
-        finished_at: null,
-        shop_tasks: [...currentTasks],
-      }));
-
-      await sleep(1800);
-
-      // 2. Complete current shop
-      const count = productCounts[i];
-      accumulatedProducts += count;
-      currentTasks[i] = {
-        ...currentTasks[i],
-        status: "completed",
-        products_found: count,
-        finished_at: new Date().toISOString(),
-      };
-      const pct = Math.floor(((i + 1) / currentTasks.length) * 100);
-
-      setJob({
-        id: job?.id || 999,
-        status: i === currentTasks.length - 1 ? "completed" : "running",
-        total_products: accumulatedProducts,
-        progress_pct: pct,
-        started_at: new Date().toISOString(),
-        finished_at: i === currentTasks.length - 1 ? new Date().toISOString() : null,
-        shop_tasks: [...currentTasks],
-      });
-
-      await sleep(1000);
-    }
-
-    setIsSimulating(false);
-  }, [job, availableShops, selectedShopIds]);
-
-  // Calculations for UI
-  const tasks: ShopTask[] = job?.shop_tasks || [];
+  // Fallback visual mock if backend hasn't generated tasks yet
   const fallbackTasks: ShopTask[] = useMemo(() => {
     const activeSelectedShops = availableShops.filter((s) =>
       selectedShopIds.length > 0 ? selectedShopIds.includes(s.id) : true
@@ -311,35 +204,14 @@ export function ScanScreen() {
   return (
     <div className="flex-1 w-full bg-[#f8fafc] flex flex-col items-center justify-center p-6 md:p-10 overflow-y-auto">
       <div className="w-full max-w-[620px] bg-white rounded-2xl border border-slate-200/80 shadow-xs p-8 md:p-10">
-        {/* Card Header with Quick Test Button */}
-        <div className="flex items-start justify-between gap-4 mb-6">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight">
-              Scanning your shops
-            </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              This takes about a minute. We&apos;re finding products that fit your budget.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={runFakeScanSimulation}
-            disabled={isSimulating}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50/80 hover:bg-blue-100/80 text-blue-800 text-[11px] font-semibold transition-all shrink-0 cursor-pointer shadow-2xs"
-            title="Simulate scanning Shop 1, then Shop 2, Shop 3, Shop 4"
-          >
-            <svg
-              className={`w-3.5 h-3.5 text-blue-700 ${isSimulating ? "animate-spin" : ""}`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            {isSimulating ? "Testing..." : "Run fake test"}
-          </button>
+        {/* Card Header */}
+        <div className="mb-6">
+          <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight">
+            Scanning your shops
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">
+            This takes about a minute. We&apos;re finding products that fit your budget.
+          </p>
         </div>
 
         {/* Partial or Error Notice */}
@@ -540,7 +412,7 @@ export function ScanScreen() {
             type="button"
             disabled={!isFinished && (job?.total_products || 0) === 0}
             onClick={() => {
-              router.push("/search");
+              router.push("/results");
             }}
             className={`px-7 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
               isFinished || (job?.total_products || 0) > 0
