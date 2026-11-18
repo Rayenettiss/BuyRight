@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
+import { PageContainer } from "@/components/app/PageContainer";
 import { ArrowRightIcon, CheckCircleIcon, CheckIcon } from "@/components/ui/icons";
 import { getSetup } from "@/lib/api/onboarding";
 import { SETUP_KEY } from "@/lib/onboarding/keys";
@@ -120,5 +121,5 @@ export function SetupStatus() {
     );
   }
 
-  return <div className="flex flex-1 items-start justify-center px-4 py-8 md:px-12 md:py-16">{content}</div>;
+  return <PageContainer>{content}</PageContainer>;
 }

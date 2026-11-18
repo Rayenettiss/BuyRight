@@ -1,6 +1,6 @@
-import { SetupStatus } from "@/components/home/SetupStatus";
+import { Dashboard } from "@/components/home/Dashboard";
 
-/** Discover. For now it only shows where the user's setup stands. */
+/** Discover: the dashboard (setup, scan progress, summary and top picks). */
 export default function HomePage() {
-  return <SetupStatus />;
+  return <Dashboard />;
 }
