@@ -55,6 +55,8 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
+> After every `git pull`, run `alembic upgrade head` (from `backend`) before starting the API. A new migration on a database that has not run it makes every login and page fail with a 500, so the API now refuses to start and prints this command instead.
+
 - API docs: http://localhost:8000/docs
 - Health check: http://localhost:8000/api/v1/health
 
