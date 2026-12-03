@@ -56,8 +56,10 @@ MATCHES_WANTED_THRESHOLD = Decimal("0.7")
 #: Raw cosine similarity under which a wanted product is not considered close:
 #: it neither gives "matches_wanted" nor lends its price range, unless it shares
 #: the product's category. Min-max normalisation alone would let the least bad
-#: match of an unrelated set look good.
-MIN_RAW_SIMILARITY = 0.60
+#: match of an unrelated set look good. The value depends on the embedding model:
+#: 0.45 is the starting point for paraphrase-multilingual-mpnet-base-v2, whose
+#: scores run lower than e5's (check it with index_catalog --query on real data).
+MIN_RAW_SIMILARITY = 0.45
 
 #: payment_fit by how the product is reachable.
 PAYMENT_FIT_CASH = 100

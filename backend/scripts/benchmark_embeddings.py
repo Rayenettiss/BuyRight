@@ -43,7 +43,7 @@ from app.services.search_metrics import (
     reciprocal_rank,
 )
 
-DEFAULT_MODELS = "intfloat/multilingual-e5-small,BAAI/bge-m3"
+DEFAULT_MODELS = "sentence-transformers/paraphrase-multilingual-mpnet-base-v2,intfloat/multilingual-e5-small"
 FALLBACK_MODELS = "intfloat/multilingual-e5-small,intfloat/multilingual-e5-large"
 VARIANTS = ("names", "identity", "all_chunks")
 TOP_K = 10

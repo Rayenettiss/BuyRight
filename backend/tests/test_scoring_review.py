@@ -76,7 +76,7 @@ def _two_tvs_and_sofa(raw_tv: float):
 
 @pytest.mark.parametrize(
     ("raw", "expect_match"),
-    [(0.55, False), (MIN_RAW_SIMILARITY - 0.01, False), (0.60, True), (0.85, True)],
+    [(MIN_RAW_SIMILARITY - 0.10, False), (MIN_RAW_SIMILARITY - 0.01, False), (MIN_RAW_SIMILARITY, True), (0.85, True)],
 )
 def test_raw_similarity_floor_for_unrelated_category(raw, expect_match):
     inputs, prefs, sims = _two_tvs_and_sofa(raw)
@@ -88,7 +88,7 @@ def test_raw_similarity_floor_for_unrelated_category(raw, expect_match):
 
 
 def test_tv_never_gets_the_sofa_price_range():
-    inputs, prefs, sims = _two_tvs_and_sofa(0.55)
+    inputs, prefs, sims = _two_tvs_and_sofa(MIN_RAW_SIMILARITY - 0.10)
 
     result = score_products(inputs, prefs, ctx(), sims)[1]
 
@@ -103,7 +103,7 @@ def test_same_category_wanted_product_still_gives_the_range_reason():
     result = score_products(inputs, prefs, ctx(), sims)[1]
 
     assert ReasonCode.IN_PRICE_RANGE in codes(result)
-    assert ReasonCode.MATCHES_WANTED not in codes(result)  # raw < 0.60
+    assert ReasonCode.MATCHES_WANTED not in codes(result)  # raw < MIN_RAW_SIMILARITY
 
 
 # ── 3. cheapest_in_category ──────────────────────────────────────────
