@@ -72,12 +72,6 @@ function Results({ job }: { job: ScrapeJob }) {
         </Banner>
       ) : null}
 
-      {!hasBudget ? (
-        <Banner action={{ label: "Set your budget", href: "/onboarding?step=3" }}>
-          <strong className="font-semibold">Set your budget to see verdicts.</strong> We need it to tell what you can afford.
-        </Banner>
-      ) : null}
-
       {total === 0 ? (
         <MessageCard
           title="No products found"

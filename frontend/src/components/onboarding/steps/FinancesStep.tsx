@@ -21,6 +21,7 @@ import {
   type FinancesValues,
 } from "@/lib/onboarding/schemas";
 import type { StepProps } from "@/lib/onboarding/types";
+import { refreshAfterBudgetChange } from "@/lib/budget/refresh";
 import {
   MoneyField,
   Panel,
@@ -127,7 +128,8 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
         instalments: values.instalments,
         salary_day: values.salary_day,
       });
-      await queryClient.invalidateQueries({ queryKey: ["onboarding"] });
+      // Header amount and every verdict follow the new figures (rule 5).
+      await refreshAfterBudgetChange(queryClient);
       onComplete();
     } catch {
       setSubmitError("Unable to save your incomes and expenses. Please try again.");
