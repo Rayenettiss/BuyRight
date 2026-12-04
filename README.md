@@ -57,7 +57,7 @@ uvicorn app.main:app --reload
 
 > After every `git pull`, run `alembic upgrade head` (from `backend`) before starting the API. A new migration on a database that has not run it makes every login and page fail with a 500, so the API now refuses to start and prints this command instead.
 
-> Demo data: `python -m scripts.seed_catalog` (from `backend`) adds the 3 shops, the categories and 16 sample products. With internet, `python -m scripts.preload_shops` then saves real products (up to 300 per shop; `--max-products N` to change), prices and photos from the shop sites, so a scan works offline afterwards (`SCAN_MODE=catalog`).
+> Demo data: `python -m scripts.seed_catalog` (from `backend`) adds the 3 shops, the categories and 16 sample products. With internet, `python -m scripts.preload_shops` then reads the 3 shops at the same time for 5 minutes (`--minutes N` to change) and saves real products, prices and photos from the shop sites, so a scan works offline afterwards (`SCAN_MODE=catalog`).
 
 - API docs: http://localhost:8000/docs
 - Health check: http://localhost:8000/api/v1/health
