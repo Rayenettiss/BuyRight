@@ -33,7 +33,7 @@ def test_preload_saves_offers_and_reports_failures(db, monkeypatch, capsys):
     seed(db)
     monkeypatch.setattr(preload_shops, "SessionLocal", lambda: _Same(db))
     real = preload_shops.preload
-    monkeypatch.setattr(preload_shops, "preload", lambda slug, *args: real(slug, *args, adapter_factory=Fake))
+    monkeypatch.setattr(preload_shops, "preload", lambda slug, *args, **_: real(slug, *args, adapter_factory=Fake))
 
     assert preload_shops.main(["--max-pages", "1", "--sequential"]) == 1  # spacenet failed
 
@@ -62,7 +62,7 @@ def test_shops_run_at_the_same_time_with_the_time_limit(monkeypatch, capsys):
     calls = []
     both_started = threading.Barrier(3, timeout=5)  # fails if the shops run one by one
 
-    def fake_preload(slug, max_products, time_budget=None):
+    def fake_preload(slug, max_products, time_budget=None, **_):
         calls.append((slug, max_products, time_budget))
         both_started.wait()
         if slug == "spacenet":
@@ -81,8 +81,25 @@ def test_shops_run_at_the_same_time_with_the_time_limit(monkeypatch, capsys):
 def test_minutes_zero_means_no_time_limit(monkeypatch):
     calls = []
     monkeypatch.setattr(
-        preload_shops, "preload", lambda slug, n, budget=None: calls.append(budget) or 1
+        preload_shops, "preload", lambda slug, n, budget=None, **_: calls.append(budget) or 1
     )
 
     assert preload_shops.main(["--shop", "tunisianet", "--minutes", "0"]) == 0
     assert calls == [None]
+
+
+def test_each_product_is_printed_as_it_is_read(capsys):
+    from scripts.adapters.base import CatalogOffer, CatalogProduct
+
+    show = preload_shops.printer("tunisianet", verbose=True)
+    show("plan", 2)
+    show("product", (CatalogProduct("k", "HP 250 G9", "HP", None, "Laptops", {}),
+                     CatalogOffer("k", "tunisianet", "e", Decimal("1499"), "https://x.test/1")))
+    show("skipped", ("https://x.test/2", "not a product page"))
+    show("stopped", "time is up")
+
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "[tunisianet] 2 product pages to read"
+    assert out[1] == "[tunisianet]    1  HP 250 G9  |  1,499 TND  |  Laptops"
+    assert "skip  https://x.test/2  (not a product page)" in out[2]
+    assert out[3] == "[tunisianet] stopped: time is up"

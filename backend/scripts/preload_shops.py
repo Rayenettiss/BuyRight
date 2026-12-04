@@ -12,6 +12,7 @@ it again brings new products. Same adapters and save code as the scan.
 """
 
 import argparse
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime, timedelta
@@ -23,12 +24,43 @@ from app.core.db import SessionLocal
 from app.models.catalog import ProductOffer, Shop
 from app.services.scan_runner import ADAPTERS, save_collected
 
+_print_lock = threading.Lock()
+
+
+def _say(text: str) -> None:
+    with _print_lock:  # shops run in parallel: one whole line at a time
+        print(text, flush=True)
+
+
+def printer(slug: str, *, verbose: bool = False):
+    """on_progress callback that prints each product as it is read."""
+    count = 0
+
+    def on_progress(kind: str, detail) -> None:
+        nonlocal count
+        if kind == "plan":
+            _say(f"[{slug}] {detail} product pages to read")
+        elif kind == "product":
+            product, offer = detail
+            count += 1
+            price = f"{offer.price:,.0f} {offer.currency}" if offer else "no price"
+            _say(f"[{slug}] {count:>4}  {product.name[:70]}  |  {price}  |  {product.category}")
+        elif kind == "skipped" and verbose:
+            url, reason = detail
+            _say(f"[{slug}]  skip  {url}  ({reason[:80]})")
+        elif kind == "stopped":
+            _say(f"[{slug}] stopped: {str(detail)[:120]}")
+
+    return on_progress
+
 
 def preload(
     slug: str,
     max_products: int,
     time_budget: float | None = None,
     adapter_factory=None,
+    *,
+    on_progress=None,
 ) -> int:
     """Read one shop and save its products; returns the offers saved."""
     with SessionLocal() as db:
@@ -48,7 +80,12 @@ def preload(
 
             module_name, class_name = ADAPTERS[slug]
             adapter_class = getattr(importlib.import_module(module_name), class_name)
-            adapter = adapter_class(max_pages=max_products, time_budget=time_budget, skip_urls=recent)
+            adapter = adapter_class(
+                max_pages=max_products,
+                time_budget=time_budget,
+                skip_urls=recent,
+                on_progress=on_progress,
+            )
         else:
             adapter = adapter_factory(slug)
         with adapter as live:
@@ -72,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--sequential", action="store_true", help="read the shops one after the other"
     )
+    parser.add_argument("--quiet", action="store_true", help="only print the totals")
+    parser.add_argument("--verbose", action="store_true", help="also print skipped pages and why")
     args = parser.parse_args(argv)
 
     slugs = list(ADAPTERS) if args.shop == "all" else [args.shop]
@@ -82,7 +121,9 @@ def main(argv: list[str] | None = None) -> int:
 
     def run(slug: str) -> tuple[str, str, bool]:
         try:
-            return slug, f"{preload(slug, args.max_products, budget)} offers saved", True
+            progress = None if args.quiet else printer(slug, verbose=args.verbose)
+            saved = preload(slug, args.max_products, budget, on_progress=progress)
+            return slug, f"{saved} offers saved", True
         except Exception as exc:  # one blocked shop must not stop the others
             return slug, f"failed ({' '.join(str(exc).split())[:160]})", False
 

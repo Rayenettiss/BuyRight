@@ -15,6 +15,7 @@ import ssl
 import time
 import unicodedata
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
@@ -328,6 +329,9 @@ class WebCatalogAdapter:
     prefer_keywords: tuple[str, ...] = ()
     #: Product URLs not to fetch again (read recently, still in the catalog).
     skip_urls: frozenset[str] = field(default_factory=frozenset)
+    #: Called as the collection goes: ("plan", n URLs to read), ("product",
+    #: (product, offer or None)), ("skipped", (url, reason)), ("stopped", reason).
+    on_progress: Callable[[str, object], None] | None = None
 
     def __post_init__(self):
         # On Windows, Schannel trusts roots installed by system software such
@@ -538,22 +542,32 @@ class WebCatalogAdapter:
             return self._cache
         products, offers = {}, {}
         started = time.monotonic()
-        for url in self._sitemap_urls():
+        report = self.on_progress or (lambda _kind, _detail: None)
+        urls = self._sitemap_urls()
+        report("plan", len(urls))
+        for url in urls:
             if self.time_budget is not None and time.monotonic() - started > self.time_budget:
                 logger.info("%s: time budget reached after %d products", self.shop_slug, len(offers))
+                report("stopped", "time is up")
                 break
             if not self._allowed(url):
+                report("skipped", (url, "disallowed by robots.txt"))
                 continue
             try:
                 response = self._get(url)
             except CollectionError as exc:
                 if any(f"{status} " in str(exc) for status in (403, 429)):
+                    report("stopped", str(exc))
                     raise
                 logger.warning("Skipping unavailable product page %s: %s", url, exc)
+                report("skipped", (url, str(exc)))
                 continue
             parsed = parse_product_page(response.text, str(response.url), self.shop_slug)
+            if not parsed:
+                report("skipped", (url, "not a product page"))
             if parsed:
                 product, offer = parsed
+                report("product", (product, offer))
                 # Prefer a record with real details if the same product occurs
                 # more than once in overlapping sitemap shards.
                 previous = products.get(product.source_key)

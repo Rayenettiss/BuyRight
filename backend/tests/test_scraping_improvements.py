@@ -290,3 +290,12 @@ def test_scan_skips_fresh_pages_and_still_counts_them(db, monkeypatch):
     task = db.scalar(select(ShopTask).where(ShopTask.job_id == job.id))
     assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 1
     assert task.error_message is None
+
+
+def test_progress_reports_each_product_and_skips():
+    events = []
+    handler, _ = _site([("/p/1-laptop.html", ""), ("/p/2-laptop.html", "")])
+
+    _collect(handler, on_progress=lambda kind, detail: events.append(kind))
+
+    assert events == ["plan", "product", "product"]
