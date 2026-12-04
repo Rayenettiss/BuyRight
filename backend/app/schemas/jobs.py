@@ -21,6 +21,8 @@ class ShopTaskRead(BaseModel):
     error_message: str | None
     started_at: datetime | None
     finished_at: datetime | None
+    # 0 before the shop starts, 100 once it ended; live numbers while it runs.
+    progress_pct: int = 0
 
 
 class ScrapeJobRead(BaseModel):

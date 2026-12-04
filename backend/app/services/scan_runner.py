@@ -23,10 +23,11 @@ from app.core.db import SessionLocal
 from app.core.embedding import get_embedder
 from app.core.qdrant import get_qdrant
 from app.models.catalog import Product, ProductOffer, Shop
-from app.models.jobs import ScrapeJob, ShopTask, ShopTaskStatus
+from app.models.jobs import JobStatus, ScrapeJob, ShopTask, ShopTaskStatus
 from app.models.profile import Category
 from app.services.indexer import index_products
 from app.services.jobs import complete_shop_task, fail_shop_task, start_shop_task
+from app.services.scan_events import hub
 
 log = logging.getLogger("app")
 
@@ -263,31 +264,55 @@ class _LiveSaver:
     """The adapter's on_progress: saves each product read, as soon as it is read."""
 
     def __init__(self, db: Session, shop: Shop, task: ShopTask, indexer: _LiveIndexer) -> None:
-        self.db, self.shop, self.task, self.indexer = db, shop, task, indexer
+        self.db, self.shop, self.indexer = db, shop, indexer
+        self.task = task
+        self.job_id, self.task_id = task.job_id, task.id
         self.offers: set[str] = set()  # external ids saved in this run
         self._categories: dict[str, int] | None = None
+        self._category_names: dict[int, str] = {}
 
     def __call__(self, kind: str, detail: object) -> None:
-        if kind != "product":
-            return
-        try:
-            self._save(*detail)  # type: ignore[misc]
-        except Exception as exc:  # one bad product must not stop the read
-            self.db.rollback()
-            log.warning("Could not save a product of %s as it was read: %s", self.shop.slug, _short(exc))
+        if kind == "plan":
+            hub.task_plan(self.job_id, self.task_id, int(detail))  # type: ignore[call-overload]
+        elif kind == "skipped":
+            hub.task_page(self.job_id, self.task_id)
+        elif kind == "product":
+            try:
+                self._save(*detail)  # type: ignore[misc]
+            except Exception as exc:  # one bad product must not stop the read
+                self.db.rollback()
+                log.warning(
+                    "Could not save a product of %s as it was read: %s", self.shop.slug, _short(exc)
+                )
+                hub.task_page(self.job_id, self.task_id)
 
     def _save(self, item, offer) -> None:
         db = self.db
         if self._categories is None:
             self._categories = _category_ids(db)
+            self._category_names = {c.id: c.name for c in db.scalars(select(Category))}
         product = _upsert_product(db, self._categories, item)
         if product is None:
+            hub.task_page(self.job_id, self.task_id)
             return
         db.flush()
         if offer is not None and _upsert_offer(db, self.shop, product, offer, datetime.now(UTC)):
             self.offers.add(offer.external_id)
         self.task.products_found = len(self.offers)
+        event = {
+            "type": "product",
+            "task_id": self.task_id,
+            "shop_name": self.shop.name,
+            "product_id": product.id,
+            "name": product.name,
+            "price": str(offer.price) if offer is not None else None,
+            "currency": offer.currency if offer is not None else None,
+            "image_url": product.image_url,
+            "category": self._category_names.get(product.category_id),
+        }
         db.commit()
+        hub.publish(self.job_id, event)
+        hub.task_page(self.job_id, self.task_id, len(self.offers))
         self.indexer.add([product.id])
         if self.indexer.due():
             self.indexer.flush(db)
@@ -332,6 +357,7 @@ def _run_task(
     shop = task.shop
     start_shop_task(db, task.id)
     db.commit()
+    hub.task_started(task.job_id, task.id, settings.scan_shop_seconds)
 
     reason = "live scan is switched off"
     if settings.scan_mode == "live":
@@ -388,6 +414,9 @@ def run_scan_job(
         )
         if job is None:
             return
+        hub.begin_job(
+            job.id, [(t.id, t.shop_id, t.shop.name, str(t.status)) for t in job.shop_tasks]
+        )
         for task in job.shop_tasks:
             if task.status != ShopTaskStatus.PENDING:
                 continue
@@ -398,6 +427,15 @@ def run_scan_job(
                 log.exception("Scan task %s crashed", task.id)
                 fail_shop_task(db, task.id, error_message="Something went wrong while reading this shop.")
                 db.commit()
+            db.refresh(task)
+            hub.task_finished(job.id, task.id, str(task.status), task.products_found)
+            db.refresh(job)
+            hub.publish_job(job.id, str(job.status))
+        db.refresh(job)
+        if job.status in (JobStatus.COMPLETED, JobStatus.PARTIAL, JobStatus.FAILED):
+            hub.finish_job(job.id, str(job.status), job.total_products)
+        else:
+            hub.forget_job(job.id)
     finally:
         if owns_session:
             db.close()

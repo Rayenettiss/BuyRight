@@ -26,6 +26,7 @@ from app.models.profile import user_shops
 from app.models.user import User
 from app.schemas.jobs import ScrapeJobCreated, ScrapeJobRead, ShopTaskRead
 from app.services.onboarding import require_scan_ready
+from app.services.scan_events import hub, task_progress_pct
 
 log = logging.getLogger(__name__)
 
@@ -35,8 +36,15 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-def _shop_task_read(task: ShopTask) -> ShopTaskRead:
+def _task_pct(task: ShopTask, live: dict | None) -> int:
+    if live is not None and task.id in live["tasks"]:
+        return live["tasks"][task.id]["progress_pct"]
+    return task_progress_pct(str(task.status), 0, 0, 0.0, None)
+
+
+def _shop_task_read(task: ShopTask, live: dict | None = None) -> ShopTaskRead:
     return ShopTaskRead(
+        progress_pct=_task_pct(task, live),
         id=task.id,
         shop_id=task.shop_id,
         shop_name=task.shop.name,
@@ -62,6 +70,7 @@ def _progress_pct(job: ScrapeJob) -> int:
 
 
 def _job_read(job: ScrapeJob) -> ScrapeJobRead:
+    live = hub.progress(job.id)
     return ScrapeJobRead(
         id=job.id,
         status=job.status,
@@ -69,7 +78,7 @@ def _job_read(job: ScrapeJob) -> ScrapeJobRead:
         progress_pct=_progress_pct(job),
         started_at=job.started_at,
         finished_at=job.finished_at,
-        shop_tasks=[_shop_task_read(t) for t in job.shop_tasks],
+        shop_tasks=[_shop_task_read(t, live) for t in job.shop_tasks],
     )
 
 
@@ -187,6 +196,26 @@ def get_job(db: Session, user: User, job_id: int) -> ScrapeJobRead:
     if job is None:
         raise AppError(404, "JOB_NOT_FOUND", "Scrape job not found")
     return _job_read(job)
+
+
+def job_snapshot(db: Session, user: User, job_id: int) -> dict:
+    """The WebSocket's first message: the job as GET /jobs/{id} gives it, plus the
+    pages planned/done of each shop and the job's percentage (live when the job
+    runs in this process, else worked out from the task statuses)."""
+    job = get_job(db, user, job_id)
+    live = hub.progress(job_id)
+    data = job.model_dump(mode="json")
+    if live is not None:
+        data["progress_pct"] = live["progress_pct"]
+    elif job.shop_tasks:
+        data["progress_pct"] = int(
+            sum(t.progress_pct for t in job.shop_tasks) / len(job.shop_tasks)
+        )
+    for task in data["shop_tasks"]:
+        state = live["tasks"].get(task["id"]) if live else None
+        task["pages_planned"] = state["pages_planned"] if state else 0
+        task["pages_done"] = state["pages_done"] if state else 0
+    return {"type": "snapshot", **data}
 
 
 def list_jobs(db: Session, user: User) -> list[ScrapeJobRead]:
