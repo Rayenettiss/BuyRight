@@ -8,14 +8,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageContainer, PageHeader } from "@/components/app/PageContainer";
 import { SetupStatus } from "@/components/home/SetupStatus";
 import { CheckCircleIcon } from "@/components/ui/icons";
-import { getJob, listJobs } from "@/lib/api/jobs";
+import { listJobs } from "@/lib/api/jobs";
 import { getFinancialSummary, getSetup } from "@/lib/api/onboarding";
 import { getProductVerdictCounts, getProducts, productQueryKeys, type ProductListParams } from "@/lib/api/products";
-import { failedShopNames, isActiveStatus, JOBS_KEY, jobKey } from "@/lib/dashboard";
+import { failedShopNames, isActiveStatus, JOBS_KEY } from "@/lib/dashboard";
 import { SETUP_KEY, SUMMARY_KEY } from "@/lib/onboarding/keys";
 import { stepOf } from "@/lib/onboarding/screens";
 import type { ScrapeJob } from "@/types/jobs";
 import { Banner, InlineError, MessageCard } from "./Notice";
+import { LiveFinds } from "@/components/scan/LiveFinds";
+import { useJobStream } from "@/lib/scan/useJobStream";
 import { ScanProgressCard } from "./ScanProgressCard";
 import { SummaryStrip } from "./SummaryStrip";
 import { TopPicks, TopPicksSkeleton } from "./TopPicks";
@@ -108,26 +110,10 @@ function DashboardBody() {
   const jobs = useQuery({ queryKey: JOBS_KEY, queryFn: listJobs });
   const latest = jobs.data?.[0];
 
-  // Poll the running job every 2 s until it ends.
-  const detail = useQuery({
-    queryKey: jobKey(latest?.id ?? 0),
-    queryFn: () => getJob(latest!.id),
-    enabled: latest !== undefined && isActiveStatus(latest.status),
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status !== undefined && !isActiveStatus(status) ? false : 2000;
-    },
-  });
-  const job = detail.data && detail.data.id === latest?.id ? detail.data : latest;
-  const justEnded = job !== undefined && latest !== undefined && isActiveStatus(latest.status) && !isActiveStatus(job.status);
-
-  // The scan ended: refresh the job list and the products.
-  useEffect(() => {
-    if (justEnded) {
-      void queryClient.invalidateQueries({ queryKey: ["jobs", "list"] });
-      void queryClient.invalidateQueries({ queryKey: ["products"] });
-    }
-  }, [justEnded, queryClient]);
+  // Follow a running scan live (WebSocket, polling as a fallback). When it ends
+  // the stream refreshes the job list and the products.
+  const stream = useJobStream(latest !== undefined && isActiveStatus(latest.status) ? latest.id : null);
+  const job = stream.job && stream.job.id === latest?.id ? stream.job : latest;
 
   // Back on the dashboard (pages stay mounted): a scan may have started or ended on /scan.
   useEffect(() => {
@@ -158,7 +144,14 @@ function DashboardBody() {
     );
   }
 
-  if (isActiveStatus(job.status)) return <ScanProgressCard job={job} />;
+  if (isActiveStatus(job.status)) {
+    return (
+      <>
+        <ScanProgressCard job={job} connection={stream.connection} />
+        <LiveFinds products={stream.products} connection={stream.connection} active />
+      </>
+    );
+  }
 
   if (job.status === "failed") {
     return (
