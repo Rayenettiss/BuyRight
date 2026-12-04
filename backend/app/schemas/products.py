@@ -4,6 +4,7 @@ Unlike /catalog/products (public, raw catalog), /products is personal: each
 product carries the verdict computed for the logged-in user's budget.
 """
 
+from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
@@ -18,6 +19,7 @@ class ProductSort(StrEnum):
     PRICE_ASC = "price_asc"
     PRICE_DESC = "price_desc"
     SCORE = "score"  # highest score first, then the verdict order
+    NEWEST = "newest"  # freshest offer (last_checked_at) first, then id
 
 
 class ScoreBreakdownRead(BaseModel):
@@ -53,6 +55,8 @@ class ProductListItem(BaseModel):
     score: int | None  # 0-100 (rule 15)
     score_breakdown: ScoreBreakdownRead | None
     reasons: list[ReasonRead]  # up to 3, strongest first
+    # When a shop last read one of its offers (the freshest); None if never read.
+    last_seen_at: datetime | None
 
 
 class ProductListPage(BaseModel):
@@ -89,4 +93,5 @@ class ProductDetail(BaseModel):
     score: int | None  # None when no shop has the product available
     score_breakdown: ScoreBreakdownRead | None
     reasons: list[ReasonRead]  # [] when no shop has the product available
+    last_seen_at: datetime | None  # freshest offer's last_checked_at
     has_budget: bool

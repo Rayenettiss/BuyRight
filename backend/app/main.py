@@ -1,4 +1,5 @@
 import logging
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -9,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.db import engine
+from app.core.embedding import get_embedder
 from app.core.errors import AppError
 from app.core.migration_check import check_database_is_current
 from app.routers import (
@@ -36,6 +38,9 @@ _app_logger.setLevel(logging.INFO)
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     check_database_is_current(engine)
+    # Load the embedding model now, off the startup path, so the first scan or
+    # product list does not wait for it (get_embedder never raises).
+    threading.Thread(target=get_embedder, name="warm-embedder", daemon=True).start()
     yield
 
 

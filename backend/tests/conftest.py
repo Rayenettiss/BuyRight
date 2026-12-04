@@ -64,6 +64,13 @@ def _scan_never_reads_live_shops(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "scan_mode", "catalog")
 
 
+@pytest.fixture(autouse=True)
+def _scan_never_loads_the_embedding_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A scan indexes what it reads; tests pass their own embedder and Qdrant."""
+    monkeypatch.setattr("app.services.scan_runner.get_embedder", lambda: None)
+    monkeypatch.setattr("app.main.get_embedder", lambda: None)  # the startup warm-up
+
+
 @pytest.fixture
 def rate_limit_on(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "rate_limit_enabled", True)
