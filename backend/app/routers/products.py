@@ -67,6 +67,7 @@ def _list_item(item: service.RatedProduct) -> ProductListItem:
         score=item.score,
         score_breakdown=_breakdown(item),
         reasons=_reasons(item),
+        last_seen_at=service.last_seen_at(product),
     )
 
 
@@ -149,5 +150,6 @@ def get_product(
         score=item.score,
         score_breakdown=_breakdown(item),
         reasons=_reasons(item),
+        last_seen_at=service.last_seen_at(product),
         has_budget=has_budget,
     )

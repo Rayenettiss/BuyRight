@@ -15,7 +15,7 @@ the list, with or without filters, and in its detail.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from qdrant_client import QdrantClient
@@ -163,6 +163,12 @@ def rate(product: Product, ctx: FinancialContext, shop_id: int | None = None) ->
 # ── List and detail ──────────────────────────────────────────────────
 
 
+def last_seen_at(product: Product) -> datetime | None:
+    """When a shop last read one of the product's offers (the freshest), if ever."""
+    seen = [o.last_checked_at for o in product.offers if o.last_checked_at is not None]
+    return max(seen, default=None)
+
+
 def _sort_key(sort: ProductSort):
     def price(item: RatedProduct) -> Decimal:
         assert item.best_offer is not None  # listed products always have one
@@ -173,6 +179,13 @@ def _sort_key(sort: ProductSort):
         score = item.score if item.score is not None else -1
         return (VERDICT_RANK[item.result.verdict], -score, price(item), item.product.id)
 
+    if sort is ProductSort.NEWEST:
+        def newest(item: RatedProduct):
+            seen = last_seen_at(item.product)
+            # Never-read products come last.
+            return (seen is None, -(seen.timestamp()) if seen else 0.0, item.product.id)
+
+        return newest
     if sort is ProductSort.PRICE_ASC:
         return lambda item: (price(item), item.product.id)
     if sort is ProductSort.PRICE_DESC:
