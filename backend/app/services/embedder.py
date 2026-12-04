@@ -9,7 +9,9 @@ import hashlib
 import math
 from typing import Protocol, runtime_checkable
 
-DEFAULT_MODEL = "intfloat/multilingual-e5-small"
+#: Multilingual (~50 languages, French and Arabic included), 768 dimensions, no prefixes.
+DEFAULT_MODEL = "sentence-transformers/paraphrase-multilingual-mpnet-base-v2"
+_E5_SMALL = "intfloat/multilingual-e5-small"
 _E5_SMALL_DIM = 384
 
 
@@ -41,7 +43,7 @@ class FastEmbedEmbedder:
         self._query_prefix = "query: " if is_e5 else ""
 
         supported = {m["model"] for m in TextEmbedding.list_supported_models()}
-        if model_name == DEFAULT_MODEL and model_name not in supported:
+        if model_name == _E5_SMALL and model_name not in supported:
             from fastembed.common.model_description import ModelSource, PoolingType
 
             TextEmbedding.add_custom_model(
