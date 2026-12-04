@@ -96,7 +96,7 @@ def test_a_live_read_saves_products_and_completes_the_shop(db, live, category):
     shop = _shop(db, "scan-live-ok")
     job = _job(db, [shop])
 
-    run_scan_job(job.id, session=db, adapter_factory=lambda slug: FakeAdapter(slug, count=3))
+    run_scan_job(job.id, session=db, adapter_factory=lambda slug, *_: FakeAdapter(slug, count=3))
 
     task = _tasks(db, job)["scan-live-ok"]
     assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 3
@@ -121,7 +121,7 @@ def test_when_the_live_read_fails_the_saved_products_are_used_and_the_task_says_
     _saved_offer(db, shop, category, "scan-fallback-gone", availability="unavailable")
     job = _job(db, [shop])
 
-    run_scan_job(job.id, session=db, adapter_factory=lambda slug: FakeAdapter(slug, error=RuntimeError("HTTP 403 refused")))
+    run_scan_job(job.id, session=db, adapter_factory=lambda slug, *_: FakeAdapter(slug, error=RuntimeError("HTTP 403 refused")))
 
     task = _tasks(db, job)["scan-fallback"]
     assert task.status == ShopTaskStatus.COMPLETED
@@ -134,7 +134,7 @@ def test_a_shop_with_no_live_read_and_no_saved_products_fails(db, live, category
     shop = _shop(db, "scan-empty")
     job = _job(db, [shop])
 
-    run_scan_job(job.id, session=db, adapter_factory=lambda slug: FakeAdapter(slug, error=RuntimeError("timeout")))
+    run_scan_job(job.id, session=db, adapter_factory=lambda slug, *_: FakeAdapter(slug, error=RuntimeError("timeout")))
 
     task = _tasks(db, job)["scan-empty"]
     assert task.status == ShopTaskStatus.FAILED and "timeout" in task.error_message
@@ -145,7 +145,7 @@ def test_one_failed_shop_makes_the_job_partial(db, live, category):
     good, bad = _shop(db, "scan-mix-good"), _shop(db, "scan-mix-bad")
     job = _job(db, [good, bad])
 
-    def factory(slug):
+    def factory(slug, *_):
         return FakeAdapter(slug) if slug == "scan-mix-good" else FakeAdapter(slug, error=RuntimeError("down"))
 
     run_scan_job(job.id, session=db, adapter_factory=factory)
@@ -160,7 +160,7 @@ def test_a_read_that_returns_nothing_falls_back_to_the_saved_products(db, live, 
     _saved_offer(db, shop, category, "scan-nothing-a")
     job = _job(db, [shop])
 
-    run_scan_job(job.id, session=db, adapter_factory=lambda slug: FakeAdapter(slug, count=0))
+    run_scan_job(job.id, session=db, adapter_factory=lambda slug, *_: FakeAdapter(slug, count=0))
 
     task = _tasks(db, job)["scan-nothing"]
     assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 1
@@ -172,7 +172,7 @@ def test_catalog_mode_never_calls_the_adapter(db, category):
     _saved_offer(db, shop, category, "scan-catalog-mode-a")
     job = _job(db, [shop])
 
-    def factory(_slug):
+    def factory(_slug, *_):
         raise AssertionError("the adapter must not be used in catalog mode")
 
     run_scan_job(job.id, session=db, adapter_factory=factory)
@@ -191,12 +191,19 @@ def test_a_shop_without_an_adapter_uses_the_saved_products(db, live, category):
     assert _tasks(db, job)["scan-no-adapter"].status == ShopTaskStatus.COMPLETED
 
 
-def test_products_of_an_unknown_category_are_skipped(db, category):
+def test_products_of_an_unknown_category_go_to_accessories(db, category):
+    accessories = db.scalar(select(Category).where(Category.name == "Accessories"))
+    if accessories is None:
+        accessories = Category(name="Accessories")
+        db.add(accessories)
+        db.flush()
     shop = _shop(db, "scan-unknown-category")
     products = [CatalogProduct("k1", "Thing", None, None, "No Such Category", {})]
     offers = [CatalogOffer("k1", shop.slug, "e1", Decimal("5"), "https://x.test/1")]
 
-    assert save_collected(db, shop, products, offers) == 0
+    assert save_collected(db, shop, products, offers) == 1
+    saved = db.scalar(select(Product).where(Product.catalog_key == "k1"))
+    assert saved.category_id == accessories.id
 
 
 def test_an_unknown_job_is_ignored(db):

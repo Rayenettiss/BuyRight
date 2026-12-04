@@ -40,8 +40,13 @@ class Settings(BaseSettings):
     # First scan: "live" reads each selected shop with its adapter and falls back to
     # the products already saved for that shop; "catalog" only uses the saved products.
     scan_mode: str = "live"
-    # Pages read per shop during a scan (SpaceNet waits 10 s between pages).
-    scan_max_pages: int = 3
+    # Product pages read per shop during a scan, at most (SpaceNet waits 10 s
+    # between pages, so it reaches fewer within the time budget).
+    scan_max_products: int = 40
+    # Seconds spent reading one shop during a scan; what was read is kept.
+    scan_shop_seconds: float = 120
+    # Product pages read within this many hours are not fetched again.
+    scan_fresh_hours: float = 12
 
 
 settings = Settings()

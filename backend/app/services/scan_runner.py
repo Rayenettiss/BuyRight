@@ -8,9 +8,11 @@ fails. The job ends completed, partial or failed (see jobs._maybe_finalize_job).
 
 import importlib
 import logging
+import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from datetime import UTC, datetime
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -33,16 +35,85 @@ ADAPTERS: dict[str, tuple[str, str]] = {
     "electro-tounes": ("scripts.adapters.electro_tounes", "ElectroTounesAdapter"),
 }
 
-AdapterFactory = Callable[[str], AbstractContextManager]
+@dataclass(frozen=True)
+class ScanOptions:
+    """What a live read of one shop should fetch."""
+
+    max_products: int = 40
+    time_budget: float | None = None
+    prefer_keywords: tuple[str, ...] = ()
+    skip_urls: frozenset[str] = field(default_factory=frozenset)
 
 
-def default_adapter_factory(slug: str) -> AbstractContextManager:
+AdapterFactory = Callable[[str, ScanOptions], AbstractContextManager]
+
+#: The seed may have renamed a category (seed_catalog.CATEGORY_ALIASES).
+_CATEGORY_ALIASES = {"smartphones": "phones", "phones": "smartphones"}
+
+_STOPWORDS = {"pour", "avec", "sans", "the", "and", "for", "with", "une", "des", "les", "plus"}
+
+
+def default_adapter_factory(slug: str, options: ScanOptions | None = None) -> AbstractContextManager:
     """The live adapter of a shop (raises LookupError when the shop has none)."""
     if slug not in ADAPTERS:
         raise LookupError(f"No live adapter for {slug}")
+    options = options or ScanOptions()
     module_name, class_name = ADAPTERS[slug]
     adapter_class = getattr(importlib.import_module(module_name), class_name)
-    return adapter_class(max_pages=settings.scan_max_pages)
+    return adapter_class(
+        max_pages=options.max_products,
+        time_budget=options.time_budget,
+        prefer_keywords=options.prefer_keywords,
+        skip_urls=options.skip_urls,
+    )
+
+
+def interest_keywords(category_names: list[str], wanted_labels: list[str]) -> tuple[str, ...]:
+    """Words a product URL of interest would contain, in the shops' French and English.
+
+    A category gives the plain words of its pattern in web_catalog.CATEGORY_PATTERNS
+    ("Laptops" -> "pc portable", "laptop", ...); a wanted product gives its own words.
+    """
+    from scripts.adapters.web_catalog import CATEGORY_PATTERNS
+
+    words: list[str] = []
+    wanted_categories = {name.casefold() for name in category_names}
+    for pattern, category in CATEGORY_PATTERNS:
+        if category.casefold() in wanted_categories:
+            for part in pattern.split("|"):
+                plain = part.replace("\\b", "").replace("[- ]", " ").replace("?", "")
+                if re.fullmatch(r"[a-z ]{3,}", plain):
+                    words.append(plain.strip())
+    for label in wanted_labels:
+        for word in re.findall(r"[a-z0-9]{3,}", label.casefold()):
+            if word not in _STOPWORDS:
+                words.append(word)
+    return tuple(dict.fromkeys(words))
+
+
+def scan_options(db: Session, user_id: int, shop_id: int) -> ScanOptions:
+    """Options from settings, the user's interests and what was read recently."""
+    from app.models.user import User
+
+    user = db.get(User, user_id)
+    keywords = ()
+    if user is not None:
+        keywords = interest_keywords(
+            [c.name for c in user.categories], [w.label for w in user.wanted_products]
+        )
+    fresh_since = datetime.now(UTC) - timedelta(hours=settings.scan_fresh_hours)
+    fresh = db.scalars(
+        select(ProductOffer.product_url).where(
+            ProductOffer.shop_id == shop_id,
+            ProductOffer.last_checked_at >= fresh_since,
+        )
+    ).all()
+    return ScanOptions(
+        max_products=settings.scan_max_products,
+        time_budget=settings.scan_shop_seconds,
+        prefer_keywords=keywords,
+        skip_urls=frozenset(fresh),
+    )
 
 
 def save_collected(db: Session, shop: Shop, products: list, offers: list) -> int:
@@ -52,9 +123,11 @@ def save_collected(db: Session, shop: Shop, products: list, offers: list) -> int
     Offers the read did not reach are left alone (a scan reads only a few pages).
     """
     categories = {c.name.casefold(): c.id for c in db.scalars(select(Category))}
+    fallback_category = categories.get("accessories")
     saved_products: dict[str, Product] = {}
     for item in products:
-        category_id = categories.get(item.category.casefold())
+        name = item.category.casefold()
+        category_id = categories.get(name) or categories.get(_CATEGORY_ALIASES.get(name, "")) or fallback_category
         if category_id is None:
             continue
         product = db.scalar(select(Product).where(Product.catalog_key == item.source_key))
@@ -95,6 +168,23 @@ def save_collected(db: Session, shop: Shop, products: list, offers: list) -> int
     return saved
 
 
+def _fresh_offer_count(db: Session, shop_id: int) -> int:
+    """Available offers of the shop read within the fresh window."""
+    fresh_since = datetime.now(UTC) - timedelta(hours=settings.scan_fresh_hours)
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(ProductOffer)
+            .where(
+                ProductOffer.shop_id == shop_id,
+                ProductOffer.availability != UNAVAILABLE,
+                ProductOffer.last_checked_at >= fresh_since,
+            )
+        )
+        or 0
+    )
+
+
 def _saved_offer_count(db: Session, shop_id: int) -> int:
     return (
         db.scalar(
@@ -119,11 +209,14 @@ def _run_task(db: Session, task: ShopTask, adapter_factory: AdapterFactory) -> N
     reason = "live scan is switched off"
     if settings.scan_mode == "live":
         try:
-            with adapter_factory(shop.slug) as adapter:
+            options = scan_options(db, task.job.user_id, shop.id)
+            with adapter_factory(shop.slug, options) as adapter:
                 products, offers = adapter.products(), adapter.offers()
             saved = save_collected(db, shop, products, offers)
-            if saved > 0:
-                complete_shop_task(db, task.id, products_found=saved)
+            # Pages skipped because they were read recently still count.
+            found = max(saved, _fresh_offer_count(db, shop.id))
+            if found > 0:
+                complete_shop_task(db, task.id, products_found=found)
                 db.commit()
                 return
             reason = "the shop returned no products"
