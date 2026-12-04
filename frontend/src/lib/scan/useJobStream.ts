@@ -318,7 +318,24 @@ export function useJobStream(jobId: number | null): JobStream {
   if (jobId === null || state.jobId !== jobId) return emptyStream();
   const { jobId: _jobId, ...stream } = state;
   void _jobId;
-  return stream;
+  return withLiveTotals(stream);
+}
+
+const FINISHED: ReadonlySet<string> = new Set(["completed", "partial", "failed"]);
+
+/**
+ * Shops in a stable order (task id), and the job's percentage as the mean of its
+ * shops' percentages. The server sends the job's own percentage only when a shop
+ * finishes, so a running shop at 80 % would leave the overall bar at 0 %. Same
+ * formula as the backend: finished shops count 100.
+ */
+function withLiveTotals(stream: JobStream): JobStream {
+  const tasks = [...stream.tasks].sort((a, b) => a.id - b.id);
+  if (!stream.job || tasks.length === 0) return { ...stream, tasks };
+  const shopPct = (task: ShopTask) => (FINISHED.has(task.status) ? 100 : Math.max(0, Math.min(99, task.progress_pct ?? 0)));
+  const mean = Math.round(tasks.reduce((sum, task) => sum + shopPct(task), 0) / tasks.length);
+  const progress_pct = FINISHED.has(stream.job.status) ? 100 : Math.max(stream.job.progress_pct ?? 0, Math.min(99, mean));
+  return { ...stream, tasks, job: { ...stream.job, progress_pct, shop_tasks: tasks } };
 }
 
 const EMPTY: JobStream = { job: null, tasks: [], products: [], connection: "connecting", error: null };

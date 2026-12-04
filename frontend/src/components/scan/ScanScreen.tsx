@@ -154,13 +154,8 @@ export function ScanScreen() {
         progress_pct: 0,
       }));
     }
-    return [
-      { id: 1, shop_id: 1, shop_name: "Mytek", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null, progress_pct: 0 },
-      { id: 2, shop_id: 2, shop_name: "Tunisianet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null, progress_pct: 0 },
-      { id: 3, shop_id: 3, shop_name: "Wiki", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null, progress_pct: 0 },
-      { id: 53, shop_id: 53, shop_name: "SpaceNet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null, progress_pct: 0 },
-      { id: 54, shop_id: 54, shop_name: "Electro Tounes", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null, progress_pct: 0 },
-    ];
+    // No placeholder shops: until the user's shops load, show none.
+    return [];
   }, [availableShops, selectedShopIds]);
 
   const displayTasks = tasks.length > 0 ? tasks : fallbackTasks;
