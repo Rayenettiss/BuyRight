@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { PageContainer, PageHeader, PRIMARY_LINK, SECONDARY_LINK } from "@/components/app/PageContainer";
 import { clearTokens } from "@/lib/auth/storage";
 import { redirectTo } from "@/lib/navigation";
@@ -12,15 +13,15 @@ import {
   listShops,
   type ShopItem,
 } from "@/lib/api/jobs";
+import { LiveFinds } from "@/components/scan/LiveFinds";
+import { LiveIndicator, OverallProgress, ShopProgressList } from "@/components/scan/ScanProgress";
+import { useJobStream } from "@/lib/scan/useJobStream";
 import type { ScrapeJob, ShopTask } from "@/types/jobs";
 
 const STORAGE_ACTIVE_JOB = "buyright.active_scan_job_id";
 
-function formatShopName(name: string): string {
-  return name?.trim() || "Shop";
-}
-
 export function ScanScreen() {
+  const queryClient = useQueryClient();
   const [job, setJob] = useState<ScrapeJob | null>(null);
   const [availableShops, setAvailableShops] = useState<ShopItem[]>([]);
   const [selectedShopIds, setSelectedShopIds] = useState<number[]>([]);
@@ -61,6 +62,8 @@ export function ScanScreen() {
       const created = await createFirstScrape(customShopIds);
       localStorage.setItem(STORAGE_ACTIVE_JOB, String(created.id));
       await pollJob(created.id);
+      // The dashboard (kept mounted) must see the new job.
+      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
     } catch (err: unknown) {
       const apiErr = err as { code?: string; message?: string; status?: number };
       if (apiErr?.code === "JOB_ALREADY_RUNNING") {
@@ -86,7 +89,7 @@ export function ScanScreen() {
     } finally {
       setIsStarting(false);
     }
-  }, [pollJob]);
+  }, [pollJob, queryClient]);
 
   // Initial resume from storage or recent jobs (Progress survives leaving the page)
   useEffect(() => {
@@ -124,25 +127,14 @@ export function ScanScreen() {
     resume();
   }, [startOrResumeScan]);
 
-  // Periodic polling while scan is running on the server
-  useEffect(() => {
-    if (!job) return;
-    if (job.status !== "running" && job.status !== "pending") return;
-
-    const interval = setInterval(async () => {
-      const shouldContinue = await pollJob(job.id);
-      if (!shouldContinue) {
-        clearInterval(interval);
-      }
-    }, 1500);
-
-    return () => clearInterval(interval);
-  }, [job, pollJob]);
+  // Follow the running scan live; the hook falls back to polling by itself.
+  const stream = useJobStream(job && (job.status === "running" || job.status === "pending") ? job.id : null);
+  const liveJob = stream.job && stream.job.id === job?.id ? stream.job : job;
 
   // Derive task states
   const tasks: ShopTask[] = useMemo(() => {
-    return job?.shop_tasks || [];
-  }, [job]);
+    return liveJob?.shop_tasks || [];
+  }, [liveJob]);
 
   // Fallback visual mock if backend hasn't generated tasks yet
   const fallbackTasks: ShopTask[] = useMemo(() => {
@@ -159,14 +151,15 @@ export function ScanScreen() {
         error_message: null,
         started_at: null,
         finished_at: null,
+        progress_pct: 0,
       }));
     }
     return [
-      { id: 1, shop_id: 1, shop_name: "Mytek", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-      { id: 2, shop_id: 2, shop_name: "Tunisianet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-      { id: 3, shop_id: 3, shop_name: "Wiki", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-      { id: 53, shop_id: 53, shop_name: "SpaceNet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
-      { id: 54, shop_id: 54, shop_name: "Electro Tounes", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null },
+      { id: 1, shop_id: 1, shop_name: "Mytek", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null, progress_pct: 0 },
+      { id: 2, shop_id: 2, shop_name: "Tunisianet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null, progress_pct: 0 },
+      { id: 3, shop_id: 3, shop_name: "Wiki", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null, progress_pct: 0 },
+      { id: 53, shop_id: 53, shop_name: "SpaceNet", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null, progress_pct: 0 },
+      { id: 54, shop_id: 54, shop_name: "Electro Tounes", status: "pending", products_found: 0, error_message: null, started_at: null, finished_at: null, progress_pct: 0 },
     ];
   }, [availableShops, selectedShopIds]);
 
@@ -174,9 +167,9 @@ export function ScanScreen() {
   const totalTasks = displayTasks.length;
   const completedTasks = displayTasks.filter((t) => t.status === "completed").length;
   const failedTasks = displayTasks.filter((t) => t.status === "failed").length;
-  const isFinished = job?.status === "completed" || job?.status === "partial" || job?.status === "failed";
-  const isPartial = job?.status === "partial" || (isFinished && failedTasks > 0 && completedTasks > 0);
-  const progressPct = job ? job.progress_pct : 0;
+  const isFinished = liveJob?.status === "completed" || liveJob?.status === "partial" || liveJob?.status === "failed";
+  const isPartial = liveJob?.status === "partial" || (isFinished && failedTasks > 0 && completedTasks > 0);
+  const progressPct = liveJob ? liveJob.progress_pct : 0;
 
   // No scan can start until the profile and shopping screens are saved: show only
   // what is missing (not the placeholder shop list below).
@@ -200,7 +193,7 @@ export function ScanScreen() {
   return (
     <PageContainer>
       <PageHeader
-        title={isFinished ? (job?.status === "failed" ? "Scan failed" : "Scan finished") : "Scanning your shops"}
+        title={isFinished ? (liveJob?.status === "failed" ? "Scan failed" : "Scan finished") : "Scanning your shops"}
         description={
           isFinished
             ? "Your products are ready. Open the dashboard to see your top picks."
@@ -217,7 +210,7 @@ export function ScanScreen() {
             <div>
               <p className="font-semibold">Partial scan completed</p>
               <p className="text-amber-800 text-[11px] mt-0.5">
-                Some shops could not be reached, but {job?.total_products ?? 0} products were successfully retrieved from reachable shops.
+                Some shops could not be reached, but {liveJob?.total_products ?? 0} products were successfully retrieved from reachable shops.
               </p>
             </div>
           </div>
@@ -240,117 +233,20 @@ export function ScanScreen() {
           </div>
         )}
 
-        {/* Progress Bar & Counter */}
-        <div className="mb-6">
-          <div className="flex items-center justify-between text-xs font-semibold mb-2">
-            <span className="text-ink">
+        <div className="mb-6 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-small font-semibold text-ink">
               {isFinished
                 ? `Scanned ${completedTasks} of ${totalTasks} shops`
                 : `Scanning ${completedTasks + (displayTasks.some((t) => t.status === "running") ? 1 : 0)} of ${totalTasks} shops`}
-            </span>
-            <span className="text-ink font-bold">{progressPct}%</span>
+            </p>
+            <LiveIndicator connection={stream.connection} />
           </div>
-          <div className="w-full h-2 bg-selected rounded-full overflow-hidden">
-            <div
-              className="h-full bg-primary rounded-full transition-all duration-500 ease-out"
-              style={{ width: `${Math.max(progressPct, 4)}%` }}
-            />
-          </div>
+          <OverallProgress pct={progressPct} />
         </div>
 
-        {/* Stack of Shop Tasks (Mytek, Tunisianet, Wiki, ...) */}
-        <div className="space-y-3.5 mb-8">
-          {displayTasks.map((task, idx) => {
-            const formattedName = formatShopName(task.shop_name);
-
-            if (task.status === "completed") {
-              return (
-                <div
-                  key={task.id || idx}
-                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-lg border border-line bg-surface transition-all "
-                >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-7 h-7 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                    </div>
-                    <div>
-                      <p className="text-sm sm:text-base font-bold text-ink">{formattedName}</p>
-                      <p className="text-xs text-muted mt-0.5">{task.products_found} products found</p>
-                      {task.error_message ? (
-                        <p className="text-xs text-amber-700 mt-0.5" title={task.error_message}>
-                          Live read unavailable, showing the products already saved.
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                  <span className="text-xs sm:text-sm font-semibold text-primary">Done</span>
-                </div>
-              );
-            }
-
-            if (task.status === "running") {
-              return (
-                <div
-                  key={task.id || idx}
-                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-lg border-2 border-primary bg-surface shadow-xs transition-all"
-                >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-7 h-7 rounded-full border-2 border-primary border-t-transparent animate-spin shrink-0" />
-                    <div>
-                      <p className="text-sm sm:text-base font-bold text-ink">{formattedName}</p>
-                      <p className="text-xs text-primary mt-0.5">
-                        {task.products_found > 0
-                          ? `Reading prices... ${task.products_found} found so far`
-                          : "Reading prices... scanning catalog"}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-xs sm:text-sm font-semibold text-primary">Scanning</span>
-                </div>
-              );
-            }
-
-            if (task.status === "failed") {
-              return (
-                <div
-                  key={task.id || idx}
-                  className="flex items-center justify-between p-4 sm:p-4.5 rounded-lg border border-red-200 bg-red-50/20 transition-all"
-                >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-7 h-7 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </div>
-                    <div>
-                      <p className="text-sm sm:text-base font-bold text-ink">{formattedName}</p>
-                      <p className="text-xs text-red-600 mt-0.5">{task.error_message || "Connection failed"}</p>
-                    </div>
-                  </div>
-                  <span className="text-xs sm:text-sm font-semibold text-red-600">Failed</span>
-                </div>
-              );
-            }
-
-            // Pending state (matches mockup)
-            return (
-              <div
-                key={task.id || idx}
-                className="flex items-center justify-between p-4 sm:p-4.5 rounded-lg border border-line bg-surface transition-all "
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-7 h-7 rounded-full border border-dashed border-line flex items-center justify-center shrink-0" />
-                  <div>
-                    <p className="text-sm sm:text-base font-bold text-ink">{formattedName}</p>
-                    <p className="text-xs sm:text-sm text-muted mt-0.5">Waiting to start</p>
-                  </div>
-                </div>
-                <span className="text-xs sm:text-sm font-medium text-muted">Next</span>
-              </div>
-            );
-          })}
+        <div className="mb-8">
+          <ShopProgressList tasks={displayTasks} />
         </div>
 
         {/* What happens next */}
@@ -411,6 +307,8 @@ export function ScanScreen() {
         </div>
       </div>
 
+      <LiveFinds products={stream.products} connection={stream.connection} active={!isFinished} />
+
       {/* Edit Shops Modal */}
       {isEditModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
@@ -423,7 +321,7 @@ export function ScanScreen() {
             <div className="space-y-2.5 mb-6 max-h-60 overflow-y-auto">
               {availableShops.map((shop) => {
                 const isChecked = selectedShopIds.includes(shop.id);
-                const displayName = formatShopName(shop.name);
+                const displayName = shop.name?.trim() || "Shop";
                 return (
                   <label
                     key={shop.id}
