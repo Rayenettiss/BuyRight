@@ -11,9 +11,12 @@ interface ProductCardProps {
   product: ProductListItem;
   /** False when the user has no budget yet (rule 20): no verdict badge is shown. */
   showVerdict?: boolean;
+  /** Keeps the space of the reason line when there is none yet (live finds: no jump when it arrives). */
+  reserveReason?: boolean;
 }
 
 export function formatPrice(price: string, currency: string): string {
+  if (!price) return "Price unavailable";
   const amount = Number(price);
   if (!Number.isFinite(amount)) return `${price} ${currency}`;
 
@@ -48,7 +51,7 @@ function ProductImageFallback({ name }: { name: string }) {
   );
 }
 
-export function ProductCard({ product, showVerdict = true }: ProductCardProps) {
+export function ProductCard({ product, showVerdict = true, reserveReason = false }: ProductCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = Boolean(product.image_url) && !imageFailed;
   const reason = product.reasons[0]?.text || product.reason;
@@ -99,8 +102,10 @@ export function ProductCard({ product, showVerdict = true }: ProductCardProps) {
           ) : null}
         </div>
 
-        {showVerdict && reason ? (
-          <p className="line-clamp-2 border-t border-line pt-3 text-small text-ink-secondary">{reason}</p>
+        {showVerdict && (reason || reserveReason) ? (
+          <p className={`line-clamp-2 border-t border-line pt-3 text-small text-ink-secondary ${reserveReason ? "min-h-[calc(2lh+0.75rem+1px)]" : ""}`}>
+            {reason}
+          </p>
         ) : null}
       </div>
     </article>
