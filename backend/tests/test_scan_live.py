@@ -18,6 +18,7 @@ from app.models.catalog import Product, ProductOffer, Shop
 from app.models.jobs import JobStatus, ScrapeJob, ShopTask, ShopTaskStatus
 from app.models.profile import Category
 from app.models.user import User
+from app.schemas.products import ProductSort
 from app.services import products as products_service
 from app.services.embedder import FakeEmbedder
 from app.services.scan_runner import run_scan_job
@@ -156,6 +157,7 @@ def _index_run(db, shop, qdrant, embedder, count=10, hook=None):
         adapter_factory=lambda slug, o: StreamingAdapter(slug, o, count=count, hook=hook),
         embedder_factory=lambda: embedder,
         qdrant_factory=lambda: qdrant,
+        index_in_background=False,  # the test session cannot be shared with a thread
     )
     return job
 
@@ -351,3 +353,120 @@ def test_a_scan_streams_snapshot_task_product_job_and_done(db, client, live, cat
     assert kinds.index("job") < kinds.index("done") == len(kinds) - 1
     assert events[-1] == {"type": "done", "status": "completed", "total_products": 3}
     assert [e for e in events if e["type"] == "job"][-1]["progress_pct"] == 100
+
+
+def test_a_scan_does_not_wait_for_a_slow_embedder(live, monkeypatch):
+    """Indexing runs in its own thread: saving and events are not delayed by the model.
+
+    Uses committed rows (the worker has its own session), removed at the end.
+    """
+    import time
+
+    from sqlalchemy import delete
+
+    from app.core.db import SessionLocal
+    from app.services.scan_events import hub
+
+    published, release = [], threading.Event()
+    real_publish = hub.publish
+    monkeypatch.setattr(hub, "publish", lambda job_id, event: (published.append(event["type"]), real_publish(job_id, event))[1])
+
+    class SlowEmbedder(FakeEmbedder):
+        def embed_passages(self, texts):
+            release.wait(10)  # the model "is loading"
+            return super().embed_passages(texts)
+
+    qdrant, embedder = QdrantClient(":memory:"), SlowEmbedder()
+    suffix = str(int(time.time() * 1000))
+    with SessionLocal() as setup:
+        category = setup.scalar(select(Category).where(Category.name == "Laptops"))
+        made_category = category is None
+        if made_category:
+            category = Category(name="Laptops")
+            setup.add(category)
+        shop = _shop(setup, f"live-slow-{suffix}")
+        user = _user(setup, f"live-slow-{suffix}@example.com")
+        job, _ = _job(setup, shop, user=user)
+        setup.commit()
+        shop_id, user_id, job_id, category_id = shop.id, user.id, job.id, category.id
+
+    try:
+        started = time.monotonic()
+        run_scan_job(
+            job_id,
+            adapter_factory=lambda slug, o: StreamingAdapter(slug, o, count=10),
+            embedder_factory=lambda: embedder,
+            qdrant_factory=lambda: qdrant,
+        )
+        elapsed = time.monotonic() - started
+        # The embedder is still blocked, yet the shop is read, saved and reported.
+        assert not release.is_set() and elapsed < 5
+        assert published.count("product") == 10 and published[-1] == "done"
+        with SessionLocal() as check:
+            assert len(check.scalars(select(ProductOffer).where(ProductOffer.shop_id == shop_id)).all()) == 10
+            task = check.scalar(select(ShopTask).where(ShopTask.job_id == job_id))
+            assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 10
+        assert qdrant.collection_exists(settings.qdrant_products_collection) is False or (
+            qdrant.count(settings.qdrant_products_collection).count == 0
+        )
+        release.set()  # the model is ready: the worker catches up
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if qdrant.collection_exists(settings.qdrant_products_collection) and (
+                qdrant.count(settings.qdrant_products_collection).count == 10
+            ):
+                break
+            time.sleep(0.1)
+        assert qdrant.count(settings.qdrant_products_collection).count == 10
+    finally:
+        release.set()
+        time.sleep(0.3)
+        with SessionLocal() as clean:
+            ids = clean.scalars(select(Product.id).join(ProductOffer).where(ProductOffer.shop_id == shop_id)).all()
+            from app.models.catalog import ProductChunk
+
+            clean.execute(delete(ProductChunk).where(ProductChunk.product_id.in_(ids)))
+            clean.execute(delete(ProductOffer).where(ProductOffer.shop_id == shop_id))
+            clean.execute(delete(Product).where(Product.id.in_(ids)))
+            clean.execute(delete(ShopTask).where(ShopTask.job_id == job_id))
+            clean.execute(delete(ScrapeJob).where(ScrapeJob.id == job_id))
+            clean.execute(delete(Shop).where(Shop.id == shop_id))
+            clean.execute(delete(User).where(User.id == user_id))
+            if made_category:
+                clean.execute(delete(Category).where(Category.id == category_id))
+            clean.commit()
+
+
+def test_offers_saved_as_read_keep_their_own_time_so_newest_puts_the_last_read_first(db, live, category):
+    shop = _shop(db, "live-ties")
+    job, user = _job(db, shop)
+    stamps = []
+
+    def hook(n):
+        stamps.append(db.scalar(select(ProductOffer.last_checked_at).where(ProductOffer.external_id == f"ext-{n}", ProductOffer.shop_id == shop.id)))
+
+    run_scan_job(job.id, session=db, adapter_factory=lambda slug, o: StreamingAdapter(slug, o, count=4, hook=hook))
+
+    db.expire_all()
+    after = [
+        db.scalar(select(ProductOffer.last_checked_at).where(ProductOffer.external_id == f"ext-{n}", ProductOffer.shop_id == shop.id))
+        for n in range(4)
+    ]
+    assert after == stamps and len(set(stamps)) == 4  # the end-of-shop pass rewrote nothing
+    listed, _, _ = products_service.list_products(db, user, search=NAME, sort=ProductSort.NEWEST, page_size=100)
+    assert [p.product.name for p in listed] == [f"{NAME} laptop {n}" for n in (3, 2, 1, 0)]
+
+
+def test_newest_ties_go_to_the_higher_id(db, category):
+    shop = _shop(db, "live-tie-id")
+    user = _user(db, "live-tie-id@example.com")
+    stamp = datetime.now(UTC)
+    for n in range(3):
+        product = Product(catalog_key=f"tie-{n}", name=f"{NAME}T {n}", category_id=category.id)
+        db.add(product)
+        db.flush()
+        db.add(ProductOffer(product_id=product.id, shop_id=shop.id, external_id=f"t{n}", price=Decimal("5"),
+                            currency="TND", product_url="https://x.test/t", availability="in_stock", last_checked_at=stamp))
+    db.flush()
+    listed, _, _ = products_service.list_products(db, user, search=f"{NAME}T", sort=ProductSort.NEWEST)
+    assert [p.product.name for p in listed] == [f"{NAME}T {n}" for n in (2, 1, 0)]

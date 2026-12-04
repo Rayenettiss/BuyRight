@@ -182,8 +182,8 @@ def _sort_key(sort: ProductSort):
     if sort is ProductSort.NEWEST:
         def newest(item: RatedProduct):
             seen = last_seen_at(item.product)
-            # Never-read products come last.
-            return (seen is None, -(seen.timestamp()) if seen else 0.0, item.product.id)
+            # Never-read products come last; ties: the later-saved (higher id) first.
+            return (seen is None, -(seen.timestamp()) if seen else 0.0, -item.product.id)
 
         return newest
     if sort is ProductSort.PRICE_ASC:

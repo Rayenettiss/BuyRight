@@ -8,7 +8,9 @@ fails. The job ends completed, partial or failed (see jobs._maybe_finalize_job).
 
 import importlib
 import logging
+import queue
 import re
+import threading
 import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -181,9 +183,13 @@ def _upsert_offer(
 
 
 def _save_collected(
-    db: Session, shop: Shop, products: list, offers: list
+    db: Session, shop: Shop, products: list, offers: list, already_saved: set[str] = frozenset()
 ) -> tuple[int, list[int]]:
-    """save_collected, also returning the ids of the products saved."""
+    """save_collected, also returning the ids of the products saved.
+
+    Offers whose external id is in ``already_saved`` (saved as they were read) are
+    counted but not written again: their ``last_checked_at`` keeps the moment each
+    one was read, which is what ``sort=newest`` orders by."""
     categories = _category_ids(db)
     saved_products: dict[str, Product] = {}
     for item in products:
@@ -198,7 +204,9 @@ def _save_collected(
         product = saved_products.get(item.product_key)
         if product is None:
             continue
-        if _upsert_offer(db, shop, product, item, checked_at):
+        if item.shop_slug == shop.slug and item.external_id in already_saved:
+            saved += 1
+        elif _upsert_offer(db, shop, product, item, checked_at):
             saved += 1
     db.flush()
     return saved, [p.id for p in saved_products.values()]
@@ -214,23 +222,35 @@ def save_collected(db: Session, shop: Shop, products: list, offers: list) -> int
 
 
 class _LiveIndexer:
-    """Indexes the products a scan saved, in batches. Never raises.
+    """Indexes the products a scan saved, in batches, off the scan's path. Never raises.
 
-    The embedder and Qdrant are looked up on first use (injectable for tests).
-    If either is missing or indexing fails once, a single warning is logged and
-    indexing stops for the rest of the run: a scan never fails because of it.
+    In the background mode (default) the batches go to a queue read by one daemon
+    thread, with its own database session: the scan never waits for the embedding
+    model to load or for embedding. The run may end before indexing does (the CLI
+    ``index_catalog`` catches up with anything missed). Without ``background`` the
+    batch is indexed at once with the caller's session (tests).
+
+    The embedder and Qdrant are looked up on first use (injectable for tests). If
+    either is missing or indexing fails once, one warning is logged and indexing
+    stops for the rest of the run: a scan never fails because of it.
     """
 
     def __init__(
         self,
         embedder_factory: Callable[[], object] | None = None,
         qdrant_factory: Callable[[], object] | None = None,
+        session_factory: Callable[[], Session] | None = None,
+        background: bool = True,
     ) -> None:
         self._embedder_factory = embedder_factory or get_embedder
         self._qdrant_factory = qdrant_factory or get_qdrant
+        self._session_factory = session_factory or SessionLocal
+        self._background = background
         self._disabled = False
         self._pending: dict[int, None] = {}
         self._last = time.monotonic()
+        self._queue: queue.Queue[list[int] | None] = queue.Queue()
+        self._thread: threading.Thread | None = None
 
     def add(self, product_ids) -> None:
         if not self._disabled:
@@ -243,11 +263,40 @@ class _LiveIndexer:
         )
 
     def flush(self, db: Session) -> None:
+        """Hand the pending products over for indexing (they must be committed)."""
         ids = list(self._pending)
         self._pending.clear()
         self._last = time.monotonic()
         if not ids or self._disabled:
             return
+        if not self._background:
+            self._index(db, ids)
+            return
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._work, name="scan-indexer", daemon=True)
+            self._thread.start()
+        self._queue.put(ids)
+
+    def close(self) -> None:
+        """No more batches: the worker stops once it has indexed the ones queued."""
+        if self._thread is not None:
+            self._queue.put(None)
+
+    def _work(self) -> None:
+        while (ids := self._queue.get()) is not None:
+            if self._disabled:
+                continue
+            db: Session | None = None
+            try:
+                db = self._session_factory()
+                self._index(db, ids)
+            except Exception as exc:
+                self._stop(exc)
+            finally:
+                if db is not None:
+                    db.close()
+
+    def _index(self, db: Session, ids: list[int]) -> None:
         try:
             embedder = self._embedder_factory()
             if embedder is None:
@@ -256,6 +305,10 @@ class _LiveIndexer:
             db.commit()
         except Exception as exc:
             db.rollback()
+            self._stop(exc)
+
+    def _stop(self, exc: Exception) -> None:
+        if not self._disabled:
             self._disabled = True
             log.warning("Live indexing stopped, products stay saved: %s", _short(exc))
 
@@ -368,7 +421,7 @@ def _run_task(
                 products, offers = adapter.products(), adapter.offers()
             # Saving again what the events already saved changes nothing (upserts);
             # an adapter that sends no events is saved here.
-            saved, product_ids = _save_collected(db, shop, products, offers)
+            saved, product_ids = _save_collected(db, shop, products, offers, live.offers)
             db.commit()  # saved for good before indexing, which may roll back
             indexer.add(product_ids)
             indexer.flush(db)
@@ -401,11 +454,15 @@ def run_scan_job(
     adapter_factory: AdapterFactory = default_adapter_factory,
     embedder_factory: Callable[[], object] | None = None,
     qdrant_factory: Callable[[], object] | None = None,
+    index_session_factory: Callable[[], Session] | None = None,
+    index_in_background: bool = True,
 ) -> None:
     """Process every pending task of a job. Meant for a FastAPI background task."""
     owns_session = session is None
     db = session or SessionLocal()
-    indexer = _LiveIndexer(embedder_factory, qdrant_factory)
+    indexer = _LiveIndexer(
+        embedder_factory, qdrant_factory, index_session_factory, index_in_background
+    )
     try:
         job = db.scalar(
             select(ScrapeJob)
@@ -437,5 +494,6 @@ def run_scan_job(
         else:
             hub.forget_job(job.id)
     finally:
+        indexer.close()
         if owns_session:
             db.close()
