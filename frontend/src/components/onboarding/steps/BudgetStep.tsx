@@ -23,6 +23,7 @@ import {
   type BudgetValues,
 } from "@/lib/onboarding/schemas";
 import type { StepProps } from "@/lib/onboarding/types";
+import { refreshAfterBudgetChange } from "@/lib/budget/refresh";
 import {
   Chip,
   MoneyField,
@@ -106,7 +107,8 @@ export function BudgetStep({ onComplete, onBack, onSkip }: StepProps) {
     setSubmitError("");
     try {
       await saveBudget(values);
-      await queryClient.invalidateQueries({ queryKey: ["onboarding"] });
+      // Header amount and every verdict follow the new figures (rule 5).
+      await refreshAfterBudgetChange(queryClient);
       onComplete();
     } catch {
       setSubmitError("Unable to save your budget. Please try again.");

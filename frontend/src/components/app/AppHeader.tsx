@@ -6,24 +6,29 @@ import { useState, type FormEvent } from "react";
 
 import { CameraIcon, MenuIcon, SearchIcon, WalletIcon } from "@/components/ui/icons";
 
-function formatDt(value: string): string {
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return value;
-  return `${amount.toLocaleString("fr-TN", { maximumFractionDigits: 3 })} DT`;
+import { formatDt } from "@/lib/budget/format";
+
+/** The parts of GET /me/financial-summary the chip shows (rule 2). */
+export interface HeaderSummary {
+  available: string;
+  wallet_balance: string;
+  savings: string;
+  instalments_before_next_payday: string;
+  negative_available_warning: boolean;
 }
 
 interface AppHeaderProps {
   onOpenMenu: () => void;
   /** Money and budget screens saved: the amount means something (rule 20). */
   hasVerdicts: boolean;
-  /** "Available to spend" from GET /me/financial-summary. */
-  available: string | undefined;
+  /** GET /me/financial-summary, once loaded. */
+  summary: HeaderSummary | undefined;
   loading: boolean;
   /** Where "Set your budget" leads: the first of the money or budget screens still to do. */
   budgetHref: string;
 }
 
-export function AppHeader({ onOpenMenu, hasVerdicts, available, loading, budgetHref }: AppHeaderProps) {
+export function AppHeader({ onOpenMenu, hasVerdicts, summary, loading, budgetHref }: AppHeaderProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
 
@@ -72,16 +77,29 @@ export function AppHeader({ onOpenMenu, hasVerdicts, available, loading, budgetH
       <div className="ml-auto shrink-0">
         {loading ? (
           <span aria-hidden="true" className="block h-12 w-36 animate-pulse rounded-pill bg-selected" />
-        ) : hasVerdicts && available !== undefined ? (
-          <div className="flex items-center gap-3 rounded-pill bg-selected py-1.5 pl-1.5 pr-3 sm:pr-5">
+        ) : hasVerdicts && summary ? (
+          <Link
+            href="/wallet"
+            title={`Wallet ${formatDt(summary.wallet_balance)} − savings ${formatDt(summary.savings)} − instalments before payday ${formatDt(summary.instalments_before_next_payday)}`}
+            aria-label={`Available to spend: ${formatDt(summary.available)}. Open the wallet.`}
+            className={`flex items-center gap-3 rounded-pill py-1.5 pl-1.5 pr-3 transition-colors sm:pr-5 ${
+              summary.negative_available_warning ? "bg-signal-over-tint hover:bg-line" : "bg-selected hover:bg-line"
+            }`}
+          >
             <span className="hidden size-9 items-center justify-center rounded-pill bg-surface text-ink sm:flex">
               <WalletIcon className="size-5" />
             </span>
             <span className="flex flex-col leading-tight">
               <span className="hidden text-small font-semibold text-ink-secondary sm:block">Available to spend</span>
-              <span className="text-small font-semibold text-ink">{formatDt(available)}</span>
+              <span
+                className={`text-small font-semibold tabular-nums ${
+                  summary.negative_available_warning ? "text-signal-over" : "text-ink"
+                }`}
+              >
+                {formatDt(summary.available)}
+              </span>
             </span>
-          </div>
+          </Link>
         ) : (
           <Link
             href={budgetHref}
