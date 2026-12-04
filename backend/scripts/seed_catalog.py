@@ -35,6 +35,12 @@ CATEGORIES = [
     "Kitchen Appliances",
     "Gaming Consoles",
     "Gaming Accessories",
+    # Categories the shop adapters also produce (web_catalog.CATEGORY_PATTERNS).
+    "Peripherals",
+    "Processors",
+    "Graphics Cards",
+    "Power Protection",
+    "Printer Consumables",
 ]
 CATEGORY_ALIASES = {"smartphones": "phones"}
 

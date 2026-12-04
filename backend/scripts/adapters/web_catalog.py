@@ -6,6 +6,7 @@ policy file cannot be fetched. It does not execute JavaScript or evade blocks.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import logging
 import os
@@ -14,8 +15,9 @@ import ssl
 import time
 import unicodedata
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from urllib.parse import unquote, urljoin, urlparse
 from urllib.robotparser import RobotFileParser
@@ -28,6 +30,18 @@ USER_AGENT = "BuyRightCatalogBot/1.0 (+https://github.com/Rayenettiss/BuyRight)"
 logger = logging.getLogger(__name__)
 MAX_SITEMAPS = 20
 MAX_PRODUCT_PAGES = 250
+#: Product URLs read from the sitemaps before choosing which ones to fetch.
+MAX_CANDIDATE_URLS = 5000
+MAX_REDIRECTS = 3
+#: Longest wait honoured from a Retry-After header, in seconds.
+MAX_RETRY_AFTER = 60.0
+#: Usual sitemap locations, tried (if robots.txt allows) when robots.txt declares none.
+DEFAULT_SITEMAPS = ("/sitemap.xml", "/sitemap_index.xml", "/1_index_sitemap.xml")
+HEADERS = {
+    "User-Agent": USER_AGENT,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "fr-TN,fr;q=0.9,en;q=0.8,ar;q=0.6",
+}
 
 
 class CollectionError(RuntimeError):
@@ -149,28 +163,41 @@ def _parse_price(value):
         return None
 
 
+#: Text patterns -> catalog category. Every target exists in seed_catalog's
+#: categories, so no collected product is dropped for an unknown category.
+#: Order matters: the first match wins (dishwasher before washing machine...).
+CATEGORY_PATTERNS = (
+    (r"toner|cartouche|consommable", "Printer Consumables"),
+    (r"processeur|\bprocessors?\b|\bcpu\b|intel\s+core|amd\s+ryzen", "Processors"),
+    (r"carte graphique|graphics cards?|geforce|radeon|\bgpu\b", "Graphics Cards"),
+    (r"lave[- ]vaisselle|dishwashers?", "Dishwashers"),
+    (r"lave[- ]linge|machine a laver|seche[- ]linge|washing machines?", "Washing Machines"),
+    (r"refrigerateur|frigo|congelateur|refrigerators?|freezers?", "Refrigerators"),
+    (r"machine a cafe|cafetiere|expresso|espresso|coffee", "Coffee Machines"),
+    (r"aspirateur|vacuum", "Vacuum Cleaners"),
+    (r"micro[- ]?ondes|microwave|four electrique|mixeur|blender|robot (?:patissier|de cuisine|culinaire)|friteuse|air ?fryer|bouilloire|kettle|plaque de cuisson", "Kitchen Appliances"),
+    (r"laptop|pc portable|notebook|ordinateur portable|macbook|chromebook", "Laptops"),
+    (r"desktop|pc de bureau|ordinateur de bureau|all[- ]in[- ]one|unite centrale", "Desktop PCs"),
+    (r"souris|\bmouse\b|clavier|\bkeyboard\b|webcam|\bperipherals\b", "Peripherals"),
+    (r"onduleur|\bups\b|alimentation[-_ ]secourue|power protection", "Power Protection"),
+    (r"barre de son|soundbar|home ?cinema", "Home Cinema"),
+    (r"manette|controller|volant gaming|gamepad|joystick", "Gaming Accessories"),
+    (r"casque|ecouteurs?|earbuds|airpods|headphones?|headset|enceinte|haut[- ]parleur|speakers?|\baudio\b", "Audio"),
+    (r"smartphone|telephone|iphone|samsung galaxy|redmi", "Smartphones"),
+    (r"tablette|\btablets?\b|ipad", "Tablets"),
+    (r"ecran|\bmonitors?\b|moniteur", "Monitors"),
+    (r"imprimante|\bprinters?\b", "Printers"),
+    (r"televiseur|television|\btvs?\b|qled|oled|mini led|smart tv", "TVs"),
+    (r"console|playstation|xbox|nintendo switch|gaming consoles?", "Gaming Consoles"),
+)
+
+
 def _category(value, text, url=None):
     normalized_url = unquote(str(url or ""))
     combined = " ".join(str(part or "") for part in (value, text, normalized_url))
     normalized = unicodedata.normalize("NFKD", combined).casefold()
     normalized = "".join(char for char in normalized if not unicodedata.combining(char))
-    for pattern, category in (
-        (r"toner|cartouche|consommable", "Printer Consumables"),
-        (r"processeur|\bprocessors?\b|\bcpu\b|intel\s+core|amd\s+ryzen", "Processors"),
-        (r"carte graphique|graphics cards?|geforce|radeon|\bgpu\b", "Graphics Cards"),
-        (r"laptop|pc portable|notebook|ordinateur portable", "Laptops"),
-        (r"desktop|pc de bureau|ordinateur de bureau", "Desktop PCs"),
-        (r"souris|\bmouse\b|clavier|\bkeyboard\b|webcam|casque|headset|\bperipherals\b", "Peripherals"),
-        (r"onduleur|\bups\b|alimentation[-_ ]secourue|power protection", "Power Protection"),
-        (r"smartphone|telephone|iphone|samsung galaxy", "Smartphones"),
-        (r"tablette|\btablets?\b|ipad", "Tablets"),
-        (r"ecran|\bmonitors?\b|moniteur", "Monitors"),
-        (r"imprimante|\bprinter\b", "Printers"),
-        (r"televiseur|television|\btvs?\b|qled|oled|mini led", "TVs"),
-        (r"refrigerateur|frigo|refrigerators?", "Refrigerators"),
-        (r"lave[- ]linge|machine a laver|washing machines?", "Washing Machines"),
-        (r"console|playstation|xbox|gaming consoles?", "Gaming Consoles"),
-    ):
+    for pattern, category in CATEGORY_PATTERNS:
         if re.search(pattern, normalized):
             return category
     return "Accessories"
@@ -293,6 +320,14 @@ class WebCatalogAdapter:
     timeout: float = 15.0
     max_pages: int = MAX_PRODUCT_PAGES
     delay_seconds: float = 1.0
+    #: Stop fetching product pages after this many seconds and keep what was
+    #: collected (None: no limit). A scan must finish in reasonable time.
+    time_budget: float | None = None
+    #: Words that make a product URL worth reading first (user's categories,
+    #: wanted products). Matching URLs are fetched before the others.
+    prefer_keywords: tuple[str, ...] = ()
+    #: Product URLs not to fetch again (read recently, still in the catalog).
+    skip_urls: frozenset[str] = field(default_factory=frozenset)
 
     def __post_init__(self):
         # On Windows, Schannel trusts roots installed by system software such
@@ -303,7 +338,7 @@ class WebCatalogAdapter:
         self._client = httpx.Client(
             transport=self.transport,
             timeout=httpx.Timeout(self.timeout),
-            headers={"User-Agent": USER_AGENT},
+            headers=HEADERS,
             verify=verify,
             # Redirects are not followed automatically: every destination would
             # need its own robots check before an HTTP request is made.
@@ -323,49 +358,92 @@ class WebCatalogAdapter:
     def __exit__(self, *_exc):
         self.close()
 
-    def _get(self, url):
-        for attempt in range(3):
+    def _wait_turn(self):
+        request_delay = max(self.delay_seconds, self._crawl_delay)
+        if self._last_request_at is not None and request_delay:
+            remaining = request_delay - (time.monotonic() - self._last_request_at)
+            if remaining > 0:
+                time.sleep(remaining)
+
+    @staticmethod
+    def _retry_after(response) -> float | None:
+        value = response.headers.get("Retry-After")
+        if not value:
+            return None
+        try:
+            return max(0.0, float(value))
+        except ValueError:
             try:
-                request_delay = max(self.delay_seconds, self._crawl_delay)
-                if self._last_request_at is not None and request_delay:
-                    remaining = request_delay - (time.monotonic() - self._last_request_at)
-                    if remaining > 0:
-                        time.sleep(remaining)
+                return max(0.0, parsedate_to_datetime(value).timestamp() - time.time())
+            except (TypeError, ValueError):
+                return None
+
+    def _get(self, url, *, check_robots: bool = True):
+        """GET url politely: crawl delay, a few retries, same-site redirects only.
+
+        429/503 honour Retry-After (up to MAX_RETRY_AFTER) and slow the rest of
+        the collection down; a 403, or a 429 that persists, stops the shop.
+        Each redirect target is checked against robots.txt before it is fetched.
+        """
+        hops = 0
+        attempt = 0
+        while True:
+            try:
+                self._wait_turn()
                 response = self._client.get(url)
                 self._last_request_at = time.monotonic()
-                if response.status_code in (403, 429):
-                    raise CollectionError(
-                        f"HTTP {response.status_code} refused collection for {url}; stopped"
-                    )
-                if response.status_code >= 500:
-                    if attempt < 2:
-                        time.sleep(min(0.5 * (2 ** attempt), 2))
-                        continue
-                response.raise_for_status()
-                if not response.content:
-                    if attempt < 2:
-                        time.sleep(min(0.5 * (2 ** attempt), 2))
-                        continue
-                    raise CollectionError(f"Empty response for {url}")
-                return response
-            except httpx.HTTPStatusError as exc:
-                if exc.response.status_code == 429 or exc.response.status_code >= 500:
-                    if attempt < 2:
-                        time.sleep(min(0.5 * (2 ** attempt), 2))
-                        continue
-                raise CollectionError(f"Request failed for {url}: {exc}") from exc
             except httpx.RequestError as exc:
-                if attempt == 2:
+                if attempt >= 2:
                     raise CollectionError(f"Request failed for {url}: {exc}") from exc
+                attempt += 1
                 time.sleep(min(0.5 * (2 ** attempt), 2))
-        raise CollectionError(f"Request failed for {url}")
+                continue
+
+            status = response.status_code
+            if status in (301, 302, 303, 307, 308) and response.headers.get("location"):
+                target = urljoin(url, response.headers["location"])
+                hops += 1
+                if hops > MAX_REDIRECTS or not self._same_site(target):
+                    raise CollectionError(f"Redirect from {url} to {target} not followed")
+                if check_robots and not self._allowed(target):
+                    raise CollectionError(f"Redirect target {target} is disallowed by robots.txt")
+                url = target
+                continue
+            if status == 403:
+                raise CollectionError(f"HTTP 403 refused collection for {url}; stopped")
+            if status in (429, 503) or status >= 500:
+                wait = self._retry_after(response)
+                if attempt < 2 and (wait is None or wait <= MAX_RETRY_AFTER):
+                    attempt += 1
+                    if status == 429:
+                        # Asked to slow down: double the pace for the rest of the run.
+                        self.delay_seconds = max(self.delay_seconds * 2, 2.0)
+                    time.sleep(wait if wait is not None else min(0.5 * (2 ** attempt), 2))
+                    continue
+                if status == 429:
+                    raise CollectionError(f"HTTP 429 refused collection for {url}; stopped")
+                raise CollectionError(f"Request failed for {url}: HTTP {status}")
+            if status >= 400:
+                raise CollectionError(f"Request failed for {url}: HTTP {status}")
+            if not response.content:
+                if attempt < 2:
+                    attempt += 1
+                    time.sleep(min(0.5 * (2 ** attempt), 2))
+                    continue
+                raise CollectionError(f"Empty response for {url}")
+            return response
+
+    def _same_site(self, url):
+        base, target = urlparse(self.base_url), urlparse(url)
+        strip = lambda host: host.casefold().removeprefix("www.")  # noqa: E731
+        return target.scheme in ("http", "https") and strip(target.netloc) == strip(base.netloc)
 
     def _load_robots(self):
         if self._robots is not None:
             return
         robots_url = urljoin(self.base_url, "/robots.txt")
         try:
-            response = self._get(robots_url)
+            response = self._get(robots_url, check_robots=False)
             self._robots = RobotFileParser(robots_url)
             self._robots.parse(response.text.splitlines())
             # urllib.robotparser does not expose Crawl-delay. Honor published
@@ -381,26 +459,31 @@ class WebCatalogAdapter:
 
     def _allowed(self, url):
         self._load_robots()
-        base = urlparse(self.base_url)
-        target = urlparse(url)
-        if target.scheme not in ("http", "https") or target.netloc.casefold() != base.netloc.casefold():
+        if not self._same_site(url):
             return False
         return bool(self._robots.can_fetch(USER_AGENT, url))
 
-    def _sitemap_urls(self):
+    def _sitemap_root(self, sitemap_url):
+        content = self._get(sitemap_url).content
+        if content[:2] == b"\x1f\x8b":  # .xml.gz served as a file
+            content = gzip.decompress(content)
+        return ET.fromstring(content)
+
+    def _sitemap_entries(self) -> list[tuple[str, str]]:
+        """(product URL, lastmod) from the sitemaps, up to MAX_CANDIDATE_URLS."""
         self._load_robots()
         urls = list(self._robots.site_maps() or [])
         if not urls:
-            return []
-        seen_maps, product_urls = set(), []
+            urls = [urljoin(self.base_url, path) for path in DEFAULT_SITEMAPS]
+        seen_maps, entries, seen_urls = set(), [], set()
         while urls and len(seen_maps) < MAX_SITEMAPS:
             sitemap_url = urls.pop(0)
             if sitemap_url in seen_maps or not self._allowed(sitemap_url):
                 continue
             seen_maps.add(sitemap_url)
             try:
-                root = ET.fromstring(self._get(sitemap_url).content)
-            except (ET.ParseError, CollectionError) as exc:
+                root = self._sitemap_root(sitemap_url)
+            except (ET.ParseError, OSError, CollectionError) as exc:
                 if isinstance(exc, CollectionError) and any(
                     f"{status} " in str(exc) for status in (403, 429)
                 ):
@@ -408,37 +491,57 @@ class WebCatalogAdapter:
                 logger.warning("Skipping unavailable or invalid sitemap %s: %s", sitemap_url, exc)
                 continue
             kind = root.tag.rsplit("}", 1)[-1]
-            children = [
-                (loc.text or "").strip()
-                for loc in root.findall(".//{*}loc")
-                if (loc.text or "").strip()
-            ]
             if kind == "sitemapindex":
-                # Product sitemaps should be traversed before category and CMS
-                # maps so a bounded collection still reaches actual listings.
+                children = [
+                    (loc.text or "").strip()
+                    for loc in root.findall(".//{*}loc")
+                    if (loc.text or "").strip()
+                ]
+                # Product sitemaps first, so a bounded run reaches real listings.
                 children.sort(key=lambda value: ("product" not in value.casefold() and "produit" not in value.casefold(), value))
                 urls[0:0] = children
-            else:
-                map_path = urlparse(sitemap_url).path.casefold()
-                product_map = "product" in map_path or "produit" in map_path
-                for child in children:
-                    path = unquote(urlparse(child).path).casefold()
-                    # Mixed PrestaShop sitemaps list storefront and category
-                    # URLs first; product pages use a numeric id slug and .html.
-                    looks_like_product = bool(re.search(r"(?:^|/)\d+-[^/]+\.html$", path))
-                    if (product_map or looks_like_product) and child not in product_urls:
-                        product_urls.append(child)
-                        if len(product_urls) >= self.max_pages:
-                            break
-            if len(product_urls) >= self.max_pages:
+                continue
+            map_path = urlparse(sitemap_url).path.casefold()
+            product_map = "product" in map_path or "produit" in map_path
+            for node in root.findall(".//{*}url"):
+                loc = (node.findtext("{*}loc") or "").strip()
+                if not loc or loc in seen_urls:
+                    continue
+                path = unquote(urlparse(loc).path).casefold()
+                # Mixed PrestaShop sitemaps list storefront and category URLs
+                # too; product pages use a numeric id slug and .html.
+                looks_like_product = bool(re.search(r"(?:^|/)\d+-[^/]+\.html$", path))
+                if product_map or looks_like_product:
+                    seen_urls.add(loc)
+                    entries.append((loc, (node.findtext("{*}lastmod") or "").strip()))
+            if len(entries) >= MAX_CANDIDATE_URLS:
                 break
-        return product_urls[: self.max_pages]
+        return entries[:MAX_CANDIDATE_URLS]
+
+    def _url_priority(self, url: str) -> int:
+        """How many preferred keywords a product URL mentions (accents ignored)."""
+        if not self.prefer_keywords:
+            return 0
+        slug = unicodedata.normalize("NFKD", unquote(urlparse(url).path)).casefold()
+        slug = "".join(c for c in slug if not unicodedata.combining(c)).replace("-", " ").replace("_", " ")
+        return sum(1 for word in self.prefer_keywords if word and word in slug)
+
+    def _sitemap_urls(self):
+        """Product URLs to fetch: preferred ones first, then the most recent."""
+        entries = [(url, lastmod) for url, lastmod in self._sitemap_entries() if url not in self.skip_urls]
+        entries.sort(key=lambda item: item[1], reverse=True)  # newest lastmod first (stable)
+        entries.sort(key=lambda item: self._url_priority(item[0]), reverse=True)
+        return [url for url, _ in entries[: self.max_pages]]
 
     def _collect(self):
         if self._cache is not None:
             return self._cache
         products, offers = {}, {}
+        started = time.monotonic()
         for url in self._sitemap_urls():
+            if self.time_budget is not None and time.monotonic() - started > self.time_budget:
+                logger.info("%s: time budget reached after %d products", self.shop_slug, len(offers))
+                break
             if not self._allowed(url):
                 continue
             try:
