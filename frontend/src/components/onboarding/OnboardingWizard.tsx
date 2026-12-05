@@ -1,5 +1,7 @@
 "use client";
 
+import { ConnectionProblem } from "@/components/app/ConnectionProblem";
+import { isUnreachable } from "@/lib/api/retry";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -66,7 +68,7 @@ export function OnboardingWizard() {
   // below does not override the way out (/scan or home).
   const [leaving, setLeaving] = useState(false);
 
-  const { data: setup, isPending, isError, refetch } = useQuery({
+  const { data: setup, isPending, isError, refetch, error, failureCount, failureReason } = useQuery({
     queryKey: SETUP_KEY,
     queryFn: getSetup,
   });
@@ -153,6 +155,10 @@ export function OnboardingWizard() {
     goTo(activeStep + 1);
   }
 
+  if (isPending && failureCount > 0 && isUnreachable(failureReason)) {
+    return <ConnectionProblem error={failureReason} retrying onRetry={() => void refetch()} />;
+  }
+
   if (isPending || sendHome) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-page p-6">
@@ -162,20 +168,7 @@ export function OnboardingWizard() {
   }
 
   if (isError) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-page p-6">
-        <section className="w-full max-w-md rounded-lg border border-line bg-surface p-8">
-          <FormAlert message="Unable to load your setup." />
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="mt-4 text-body font-semibold text-primary hover:underline"
-          >
-            Try again
-          </button>
-        </section>
-      </main>
-    );
+    return <ConnectionProblem error={error} retrying={false} onRetry={() => void refetch()} />;
   }
 
   const screen = SETUP_SCREENS[activeStep];
