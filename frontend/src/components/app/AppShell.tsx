@@ -4,14 +4,15 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
-import { FormAlert } from "@/components/auth/FormAlert";
 import { getFinancialSummary, getProfile, getSetup } from "@/lib/api/onboarding";
 import { PROFILE_KEY, SETUP_KEY, SUMMARY_KEY } from "@/lib/onboarding/keys";
 import { stepOf } from "@/lib/onboarding/screens";
+import { isUnreachable } from "@/lib/api/retry";
 import { redirectTo } from "@/lib/navigation";
 import { AppHeader } from "./AppHeader";
 import { AppSidebar } from "./AppSidebar";
 import { BudgetBanner } from "./BudgetBanner";
+import { ConnectionProblem } from "./ConnectionProblem";
 import { SessionSkeleton } from "./SessionSkeleton";
 
 /**
@@ -38,26 +39,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (mustOnboard) redirectTo("/onboarding");
   }, [mustOnboard]);
 
+  // Server unreachable (API starting or restarting): say so while the query keeps
+  // retrying, instead of an endless skeleton; the page comes back on its own.
+  if (setup.isPending && setup.failureCount > 0 && isUnreachable(setup.failureReason)) {
+    return <ConnectionProblem error={setup.failureReason} retrying onRetry={() => void setup.refetch()} />;
+  }
   if (setup.isPending || mustOnboard) return <SessionSkeleton />;
 
   // The first of the money or budget screens still to do (rule 20), else the budget.
   const budgetHref = `/onboarding?step=${stepOf(setup.data?.readiness.missing_for_verdicts[0] ?? "budget")}`;
 
   if (setup.isError) {
-    return (
-      <main className="flex min-h-dvh items-center justify-center bg-page p-6">
-        <section className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-line bg-surface p-8">
-          <FormAlert message="We couldn't load your account. Check your connection and try again." />
-          <button
-            type="button"
-            onClick={() => void setup.refetch()}
-            className="text-left text-body font-semibold text-primary hover:underline"
-          >
-            Try again
-          </button>
-        </section>
-      </main>
-    );
+    return <ConnectionProblem error={setup.error} retrying={false} onRetry={() => void setup.refetch()} />;
   }
 
   return (
