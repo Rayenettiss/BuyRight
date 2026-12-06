@@ -20,6 +20,7 @@ class ProductSort(StrEnum):
     PRICE_DESC = "price_desc"
     SCORE = "score"  # highest score first, then the verdict order
     NEWEST = "newest"  # freshest offer (last_checked_at) first, then id
+    RELEVANCE = "relevance"  # search only: best text match first, then the verdict order
 
 
 class ScoreBreakdownRead(BaseModel):
