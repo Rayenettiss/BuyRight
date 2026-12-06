@@ -23,6 +23,7 @@ from app.routers import (
     onboarding,
     preferences,
     products,
+    search_history,
     setup,
 )
 
@@ -65,6 +66,7 @@ app.include_router(auth.router)
 app.include_router(oauth.router)
 app.include_router(catalog.router)
 app.include_router(products.router)
+app.include_router(search_history.router)
 app.include_router(preferences.router)
 app.include_router(onboarding.router)
 app.include_router(setup.router, prefix="/api/v1")
