@@ -10,6 +10,7 @@ from app.models.profile import (
     WantedProduct,
     user_categories,
 )
+from app.models.search import SearchHistory, SearchResult, SearchType
 from app.models.user import User
 
 __all__ = [
@@ -23,6 +24,9 @@ __all__ = [
     "ProductChunk",
     "ProductOffer",
     "ScrapeJob",
+    "SearchHistory",
+    "SearchResult",
+    "SearchType",
     "Shop",
     "ShopTask",
     "User",
