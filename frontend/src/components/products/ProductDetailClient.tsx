@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { PageContainer } from "@/components/app/PageContainer";
 import { VerdictBadge } from "@/components/products/VerdictBadge";
+import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { getProductDetail } from "@/lib/api/products";
 import { isApiError } from "@/lib/api/errors";
 import type { ProductDetail, ProductOffer } from "@/types/products";
@@ -303,7 +304,10 @@ function ProductDetailView({ product }: { product: ProductDetail }) {
             {product.brand ? <p className="text-body text-muted">{product.brand}</p> : null}
             <h1 className="font-display text-heading-2 text-ink">{product.name}</h1>
           </div>
-          {verdict !== null ? <VerdictBadge verdict={verdict} className="w-fit" /> : null}
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            {verdict !== null ? <VerdictBadge verdict={verdict} className="w-fit" /> : null}
+            <WishlistButton productId={product.id} productName={product.name} variant="full" />
+          </div>
         </div>
       </header>
 

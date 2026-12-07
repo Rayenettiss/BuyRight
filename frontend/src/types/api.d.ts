@@ -381,6 +381,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wishlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Wishlist */
+        get: operations["list_wishlist_api_v1_wishlist_get"];
+        put?: never;
+        /**
+         * Add To Wishlist
+         * @description 201 when saved, 200 when it was already saved. Returns every saved id.
+         */
+        post: operations["add_to_wishlist_api_v1_wishlist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wishlist/ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Wishlist Ids */
+        get: operations["list_wishlist_ids_api_v1_wishlist_ids_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wishlist/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove From Wishlist */
+        delete: operations["remove_from_wishlist_api_v1_wishlist__product_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/preferences": {
         parameters: {
             query?: never;
@@ -1764,6 +1819,72 @@ export interface components {
             /** Price Max */
             price_max: string | null;
         };
+        /** WishlistAdd */
+        WishlistAdd: {
+            /** Product Id */
+            product_id: number;
+        };
+        /**
+         * WishlistIds
+         * @description Saved product ids, so product cards can show a filled heart.
+         */
+        WishlistIds: {
+            /** Product Ids */
+            product_ids: number[];
+        };
+        /** WishlistItemRead */
+        WishlistItemRead: {
+            /** Id */
+            id: number;
+            /** Product Id */
+            product_id: number;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /** Name */
+            name: string;
+            /** Brand */
+            brand: string | null;
+            /** Category Id */
+            category_id: number;
+            /** Image Url */
+            image_url: string | null;
+            /** Saved Price */
+            saved_price: string | null;
+            /** Price */
+            price: string | null;
+            /** Currency */
+            currency: string | null;
+            /** Price Change */
+            price_change: string | null;
+            /** Price Changed */
+            price_changed: boolean;
+            /** Available */
+            available: boolean;
+            /** Shop Name */
+            shop_name: string | null;
+            /** Product Url */
+            product_url: string | null;
+            verdict: components["schemas"]["Verdict"] | null;
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number | null;
+            score_breakdown: components["schemas"]["ScoreBreakdownRead"] | null;
+            /** Reasons */
+            reasons: components["schemas"]["ReasonRead"][];
+        };
+        /** WishlistPage */
+        WishlistPage: {
+            /** Items */
+            items: components["schemas"]["WishlistItemRead"][];
+            /** Total */
+            total: number;
+            /** Has Budget */
+            has_budget: boolean;
+        };
         /** BudgetIn */
         app__routers__setup__BudgetIn: {
             /** Starting Balance */
@@ -2507,6 +2628,108 @@ export interface operations {
             header?: never;
             path: {
                 search_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_wishlist_api_v1_wishlist_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishlistPage"];
+                };
+            };
+        };
+    };
+    add_to_wishlist_api_v1_wishlist_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishlistAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishlistIds"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_wishlist_ids_api_v1_wishlist_ids_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishlistIds"];
+                };
+            };
+        };
+    };
+    remove_from_wishlist_api_v1_wishlist__product_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
             };
             cookie?: never;
         };
