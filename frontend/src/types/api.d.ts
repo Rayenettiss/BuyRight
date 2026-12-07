@@ -1226,7 +1226,7 @@ export interface components {
          * ProductSort
          * @enum {string}
          */
-        ProductSort: "verdict" | "price_asc" | "price_desc" | "score" | "newest";
+        ProductSort: "verdict" | "price_asc" | "price_desc" | "score" | "newest" | "name_asc";
         /** ProfileIn */
         ProfileIn: {
             /** Full Name */
@@ -2074,6 +2074,8 @@ export interface operations {
                 shop_id?: number | null;
                 /** @description Repeat to allow several: ?verdict=in_budget&verdict=stretch */
                 verdict?: components["schemas"]["Verdict"][] | null;
+                /** @description Set false to return only products without a verdict (no-verdict). */
+                has_verdict?: boolean | null;
                 search?: string | null;
                 sort?: components["schemas"]["ProductSort"];
             };

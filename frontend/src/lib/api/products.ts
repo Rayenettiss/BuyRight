@@ -14,6 +14,7 @@ export interface ProductListParams {
   category_id?: number;
   shop_id?: number;
   verdict?: ProductVerdict[];
+  has_verdict?: boolean;
   search?: string;
   sort?: ApiProductSort;
 }
@@ -43,18 +44,18 @@ export async function getProducts(params: ProductListParams): Promise<ProductLis
 
 export async function getProductVerdictCounts(): Promise<ProductVerdictCounts> {
   const baseParams = { page: 1, page_size: 1, sort: "verdict" as const };
-  const [all, fits, stretch, over] = await Promise.all([
-    getProducts(baseParams),
+  const [fits, stretch, over, noVerdict] = await Promise.all([
     getProducts({ ...baseParams, verdict: ["in_budget"] }),
     getProducts({ ...baseParams, verdict: ["stretch"] }),
     getProducts({ ...baseParams, verdict: ["over_budget"] }),
+    getProducts({ ...baseParams, has_verdict: false }),
   ]);
 
   return {
     fits: fits.total,
     stretch: stretch.total,
     over: over.total,
-    "no-verdict": Math.max(all.total - fits.total - stretch.total - over.total, 0),
+    "no-verdict": noVerdict.total,
   };
 }
 

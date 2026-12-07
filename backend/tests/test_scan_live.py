@@ -43,17 +43,36 @@ def category(db):
     return category
 
 
+def _track(db, kind, obj_id):
+    created = db.info.setdefault("created", {"users": [], "shops": [], "categories": [], "jobs": []})
+    created.setdefault(kind, []).append(obj_id)
+
+
+def _is_ws_db(db):
+    return isinstance(db.info.get("created"), dict)
+
+
 def _shop(db, slug):
     shop = Shop(name=slug.title(), slug=slug, base_url=f"https://{slug}.test", domain=f"{slug}.test")
     db.add(shop)
-    db.flush()
+    if _is_ws_db(db):
+        db.commit()  # visible to WS sessions that use separate DB connections (P1.2)
+        db.refresh(shop)
+        _track(db, "shops", shop.id)
+    else:
+        db.flush()
     return shop
 
 
 def _user(db, email):
     user = User(email=email, password_hash="x")
     db.add(user)
-    db.flush()
+    if _is_ws_db(db):
+        db.commit()  # visible to WS sessions that use separate DB connections (P1.2)
+        db.refresh(user)
+        _track(db, "users", user.id)
+    else:
+        db.flush()
     return user
 
 
@@ -63,7 +82,13 @@ def _job(db, shop, user=None, status=JobStatus.RUNNING, task_status=ShopTaskStat
     db.add(job)
     db.flush()
     db.add(ShopTask(job_id=job.id, shop_id=shop.id, status=task_status))
-    db.flush()
+    if _is_ws_db(db):
+        db.commit()  # visible to WS sessions that use separate DB connections (P1.2)
+        db.refresh(job)
+        db.refresh(user)
+        _track(db, "jobs", job.id)
+    else:
+        db.flush()
     return job, user
 
 
@@ -271,19 +296,21 @@ def _close_code(ws):
 
 
 @pytest.fixture
-def finished_job(db):
-    shop = _shop(db, "ws-done")
-    job, user = _job(db, shop, status=JobStatus.COMPLETED, task_status=ShopTaskStatus.COMPLETED)
+def finished_job(ws_db):
+    shop = _shop(ws_db, "ws-done")
+    job, user = _job(ws_db, shop, status=JobStatus.COMPLETED, task_status=ShopTaskStatus.COMPLETED)
     job.total_products = 4
-    task = db.scalar(select(ShopTask).where(ShopTask.job_id == job.id))
+    task = ws_db.scalar(select(ShopTask).where(ShopTask.job_id == job.id))
     task.products_found = 4
-    db.flush()
+    ws_db.commit()  # visible to WS sessions that use separate DB connections (P1.2)
+    ws_db.refresh(job)
+    ws_db.refresh(user)
     return job, user
 
 
-def test_a_finished_job_gets_snapshot_then_done_and_a_normal_close(client, finished_job):
+def test_a_finished_job_gets_snapshot_then_done_and_a_normal_close(ws_client, finished_job):
     job, user = finished_job
-    with client.websocket_connect(_ws_url(job.id)) as ws:
+    with ws_client.websocket_connect(_ws_url(job.id)) as ws:
         ws.send_json(_auth(user.id))
         snapshot = ws.receive_json()
         assert snapshot["type"] == "snapshot" and snapshot["id"] == job.id
@@ -294,9 +321,9 @@ def test_a_finished_job_gets_snapshot_then_done_and_a_normal_close(client, finis
         assert _close_code(ws) == 1000
 
 
-def test_websocket_auth_errors(db, client, finished_job):
+def test_websocket_auth_errors(ws_db, ws_client, finished_job):
     job, user = finished_job
-    stranger = _user(db, "ws-stranger@example.com")
+    stranger = _user(ws_db, "ws-stranger@example.com")
     cases = [
         ({"type": "hello"}, job.id, 4401),
         ({"type": "auth"}, job.id, 4401),
@@ -305,24 +332,52 @@ def test_websocket_auth_errors(db, client, finished_job):
         (_auth(user.id), job.id + 100000, 4404),
     ]
     for message, job_id, code in cases:
-        with client.websocket_connect(_ws_url(job_id)) as ws:
+        with ws_client.websocket_connect(_ws_url(job_id)) as ws:
             ws.send_json(message)
             assert _close_code(ws) == code, message
 
 
-def test_a_scan_streams_snapshot_task_product_job_and_done(db, client, live, category, monkeypatch):
+def test_websocket_supports_multiple_concurrent_clients_for_finished_job(ws_client, finished_job):
+    job, user = finished_job
+    with ws_client.websocket_connect(_ws_url(job.id)) as ws1, ws_client.websocket_connect(_ws_url(job.id)) as ws2:
+        ws1.send_json(_auth(user.id))
+        ws2.send_json(_auth(user.id))
+
+        snap1 = ws1.receive_json()
+        snap2 = ws2.receive_json()
+        assert snap1["type"] == "snapshot" and snap1["id"] == job.id
+        assert snap2["type"] == "snapshot" and snap2["id"] == job.id
+
+        done1 = ws1.receive_json()
+        done2 = ws2.receive_json()
+        assert done1 == {"type": "done", "status": "completed", "total_products": 4}
+        assert done2 == {"type": "done", "status": "completed", "total_products": 4}
+        assert _close_code(ws1) == 1000
+        assert _close_code(ws2) == 1000
+
+
+def test_a_scan_streams_snapshot_task_product_job_and_done(ws_db, ws_client, live, monkeypatch):
     monkeypatch.setattr("app.routers.jobs.POLL_SECONDS", 30.0)
-    shop = _shop(db, "ws-live")
-    job, user = _job(db, shop)
+    # category needed so live saver can map product category; created only for this WS test.
+    category = ws_db.scalar(select(Category).where(Category.name == "Laptops"))
+    if category is None:
+        category = Category(name="Laptops")
+        ws_db.add(category)
+        ws_db.commit()
+        ws_db.refresh(category)
+        _track(ws_db, "categories", category.id)
+    shop = _shop(ws_db, "ws-live")
+    job, user = _job(ws_db, shop)
     errors = []
 
     def scan():
         try:
-            run_scan_job(job.id, session=db, adapter_factory=lambda slug, o: StreamingAdapter(slug, o, count=3))
+            # No shared test Session across threads: run_scan_job opens its own session.
+            run_scan_job(job.id, adapter_factory=lambda slug, o: StreamingAdapter(slug, o, count=3))
         except Exception as exc:  # pragma: no cover
             errors.append(exc)
 
-    with client.websocket_connect(_ws_url(job.id)) as ws:
+    with ws_client.websocket_connect(_ws_url(job.id)) as ws:
         ws.send_json(_auth(user.id))
         snapshot = ws.receive_json()
         assert snapshot["type"] == "snapshot" and snapshot["status"] == "running"
@@ -355,17 +410,22 @@ def test_a_scan_streams_snapshot_task_product_job_and_done(db, client, live, cat
     assert [e for e in events if e["type"] == "job"][-1]["progress_pct"] == 100
 
 
-def test_a_scan_does_not_wait_for_a_slow_embedder(live, monkeypatch):
+def test_a_scan_does_not_wait_for_a_slow_embedder(ws_db, ws_sessionmaker, live, monkeypatch):
     """Indexing runs in its own thread: saving and events are not delayed by the model.
 
-    Uses committed rows (the worker has its own session), removed at the end.
+    Uses committed rows on dedicated buyright_test (worker has its own session), removed at the end.
     """
     import time
 
     from sqlalchemy import delete
 
-    from app.core.db import SessionLocal
+    import app.routers.jobs as jobs_router
+    import app.services.scan_runner as scan_runner
     from app.services.scan_events import hub
+
+    # P1.2 safety in this test too: independent sessions only, on buyright_test.
+    monkeypatch.setattr(jobs_router, "SessionLocal", ws_sessionmaker)
+    monkeypatch.setattr(scan_runner, "SessionLocal", ws_sessionmaker)
 
     published, release = [], threading.Event()
     real_publish = hub.publish
@@ -378,12 +438,20 @@ def test_a_scan_does_not_wait_for_a_slow_embedder(live, monkeypatch):
 
     qdrant, embedder = QdrantClient(":memory:"), SlowEmbedder()
     suffix = str(int(time.time() * 1000))
-    with SessionLocal() as setup:
+    with ws_sessionmaker() as setup:
+        from app.models.catalog import ProductChunk
+        before = {
+            "products": set(setup.scalars(select(Product.id)).all()),
+            "offers": set(setup.scalars(select(ProductOffer.id)).all()),
+            "chunks": set(setup.scalars(select(ProductChunk.id)).all()),
+        }
         category = setup.scalar(select(Category).where(Category.name == "Laptops"))
-        made_category = category is None
-        if made_category:
+        made_category = False
+        if category is None:
             category = Category(name="Laptops")
             setup.add(category)
+            setup.flush()
+            made_category = True
         shop = _shop(setup, f"live-slow-{suffix}")
         user = _user(setup, f"live-slow-{suffix}@example.com")
         job, _ = _job(setup, shop, user=user)
@@ -402,7 +470,7 @@ def test_a_scan_does_not_wait_for_a_slow_embedder(live, monkeypatch):
         # The embedder is still blocked, yet the shop is read, saved and reported.
         assert not release.is_set() and elapsed < 5
         assert published.count("product") == 10 and published[-1] == "done"
-        with SessionLocal() as check:
+        with ws_sessionmaker() as check:
             assert len(check.scalars(select(ProductOffer).where(ProductOffer.shop_id == shop_id)).all()) == 10
             task = check.scalar(select(ShopTask).where(ShopTask.job_id == job_id))
             assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 10
@@ -421,19 +489,57 @@ def test_a_scan_does_not_wait_for_a_slow_embedder(live, monkeypatch):
     finally:
         release.set()
         time.sleep(0.3)
-        with SessionLocal() as clean:
-            ids = clean.scalars(select(Product.id).join(ProductOffer).where(ProductOffer.shop_id == shop_id)).all()
+        with ws_sessionmaker() as clean:
             from app.models.catalog import ProductChunk
 
-            clean.execute(delete(ProductChunk).where(ProductChunk.product_id.in_(ids)))
-            clean.execute(delete(ProductOffer).where(ProductOffer.shop_id == shop_id))
-            clean.execute(delete(Product).where(Product.id.in_(ids)))
+            # Identify only rows created by this test (scan may upsert preexisting products).
+            offer_ids = [
+                i for i in clean.scalars(select(ProductOffer.id).where(ProductOffer.shop_id == shop_id)).all()
+                if i not in before["offers"]
+            ]
+            affected_product_ids = set(
+                clean.scalars(select(ProductOffer.product_id).where(ProductOffer.shop_id == shop_id)).all()
+            )
+            product_ids = [i for i in affected_product_ids if i not in before["products"]]
+            chunk_ids = []
+            if product_ids:
+                chunk_ids.extend(clean.scalars(select(ProductChunk.id).where(ProductChunk.product_id.in_(product_ids))).all())
+            preexisting = [i for i in affected_product_ids if i in before["products"]]
+            if preexisting:
+                chunk_ids.extend(
+                    clean.scalars(
+                        select(ProductChunk.id).where(
+                            ProductChunk.product_id.in_(preexisting),
+                            ProductChunk.id.notin_(before["chunks"] or {0}),
+                        )
+                    ).all()
+                )
+            chunk_ids = [i for i in set(chunk_ids) if i not in before["chunks"]]
+
+            if chunk_ids:
+                clean.execute(delete(ProductChunk).where(ProductChunk.id.in_(chunk_ids)))
+            if offer_ids:
+                clean.execute(delete(ProductOffer).where(ProductOffer.id.in_(offer_ids)))
             clean.execute(delete(ShopTask).where(ShopTask.job_id == job_id))
             clean.execute(delete(ScrapeJob).where(ScrapeJob.id == job_id))
             clean.execute(delete(Shop).where(Shop.id == shop_id))
             clean.execute(delete(User).where(User.id == user_id))
+            if product_ids:
+                still_referenced = set(
+                    clean.scalars(select(ProductOffer.product_id).where(ProductOffer.product_id.in_(product_ids))).all()
+                )
+                safe_products = [i for i in product_ids if i not in still_referenced]
+                if safe_products:
+                    remaining_chunks = set(
+                        clean.scalars(select(ProductChunk.product_id).where(ProductChunk.product_id.in_(safe_products))).all()
+                    )
+                    safe_products = [i for i in safe_products if i not in remaining_chunks]
+                    if safe_products:
+                        clean.execute(delete(Product).where(Product.id.in_(safe_products)))
             if made_category:
-                clean.execute(delete(Category).where(Category.id == category_id))
+                still_used = clean.scalar(select(Product.id).where(Product.category_id == category_id).limit(1))
+                if still_used is None:
+                    clean.execute(delete(Category).where(Category.id == category_id))
             clean.commit()
 
 
@@ -470,3 +576,215 @@ def test_newest_ties_go_to_the_higher_id(db, category):
     db.flush()
     listed, _, _ = products_service.list_products(db, user, search=f"{NAME}T", sort=ProductSort.NEWEST)
     assert [p.product.name for p in listed] == [f"{NAME}T {n}" for n in (2, 1, 0)]
+
+
+def test_ws_fixture_refuses_non_test_database(monkeypatch):
+    """Guardrail: WS committed fixtures must never target the dev DB."""
+    from app.core.config import settings
+    from tests.conftest import _ws_test_database_url
+
+    # Dev DB configured -> fixture rewrites to buyright_test only (never connects to buyright).
+    monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://u:p@localhost:5433/buyright")
+    url = _ws_test_database_url()
+    assert url.endswith("/buyright_test")
+    assert "/buyright?" not in url and not url.endswith("/buyright")
+
+    # Explicit buyright_test is allowed.
+    monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://u:p@localhost:5433/buyright_test")
+    assert _ws_test_database_url().endswith("/buyright_test")
+
+    # Wrong host/port/name refused.
+    monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://u:p@localhost:5432/buyright_test")
+    with pytest.raises(RuntimeError):
+        _ws_test_database_url()
+    monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://u:p@localhost:5433/other_db")
+    with pytest.raises(RuntimeError):
+        _ws_test_database_url()
+
+
+def test_ws_cleanup_preserves_preexisting_products_and_offers(ws_sessionmaker, live, monkeypatch):
+    """A scan may upsert an existing product/offer; cleanup must not delete preexisting data."""
+    import time
+
+    import app.routers.jobs as jobs_router
+    import app.services.scan_runner as scan_runner
+    from app.models.catalog import ProductChunk
+    from tests.conftest import WS_TEST_DB_NAME, _snapshot_ids, _ws_cleanup
+
+    monkeypatch.setattr(jobs_router, "SessionLocal", ws_sessionmaker)
+    monkeypatch.setattr(scan_runner, "SessionLocal", ws_sessionmaker)
+
+    suffix = str(int(time.time() * 1000))
+
+    # Preexisting data (must survive cleanup).
+    with ws_sessionmaker() as setup:
+        dbname = setup.execute(__import__("sqlalchemy").text("select current_database()")).scalar_one()
+        assert dbname == WS_TEST_DB_NAME
+        category = setup.scalar(select(Category).where(Category.name == "Laptops"))
+        made_category = False
+        if category is None:
+            category = Category(name="Laptops")
+            setup.add(category)
+            setup.flush()
+            made_category = True
+        pre_shop = Shop(name="Pre", slug=f"pre-{suffix}", base_url=f"https://pre-{suffix}.test", domain=f"pre-{suffix}.test")
+        pre_user = User(email=f"pre-{suffix}@example.com", password_hash="x")
+        setup.add_all([pre_shop, pre_user])
+        setup.flush()
+        pre_product = Product(
+            catalog_key=f"pre-key-{suffix}",
+            name="Preexisting Product",
+            brand="Acme",
+            description="old",
+            category_id=category.id,
+            specifications={"ram": "8 GB"},
+        )
+        setup.add(pre_product)
+        setup.flush()
+        pre_offer = ProductOffer(
+            shop_id=pre_shop.id,
+            product_id=pre_product.id,
+            external_id=f"pre-off-{suffix}",
+            price=Decimal("10.00"),
+            product_url=f"https://pre-{suffix}.test/old",
+            availability="in_stock",
+        )
+        setup.add(pre_offer)
+        setup.commit()
+        pre = {
+            "shop": pre_shop.id,
+            "user": pre_user.id,
+            "category": category.id,
+            "made_category": made_category,
+            "product": pre_product.id,
+            "offer": pre_offer.id,
+            "product_name": pre_product.name,
+            "offer_price": str(pre_offer.price),
+        }
+
+    created = {"users": [], "shops": [], "categories": [], "jobs": []}
+    job_id = None
+    # Test-created job/shop context and cleanup snapshot (after preexisting rows exist).
+    with ws_sessionmaker() as db:
+        before = _snapshot_ids(db)
+        scan_shop = Shop(name="Scan", slug=f"scan-{suffix}", base_url=f"https://scan-{suffix}.test", domain=f"scan-{suffix}.test")
+        scan_user = User(email=f"scan-{suffix}@example.com", password_hash="x")
+        db.add_all([scan_shop, scan_user])
+        db.flush()
+        job = ScrapeJob(user_id=scan_user.id, status=JobStatus.RUNNING)
+        db.add(job)
+        db.flush()
+        db.add(ShopTask(job_id=job.id, shop_id=scan_shop.id, status=ShopTaskStatus.PENDING))
+        db.commit()
+        created = {"users": [scan_user.id], "shops": [scan_shop.id], "categories": [], "jobs": [job.id]}
+        scan_shop_slug = scan_shop.slug
+        job_id = job.id
+
+    class UpsertAdapter:
+        def __init__(self, slug, options):
+            self.slug = slug
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def products(self):
+            return [
+                CatalogProduct(f"pre-key-{suffix}", "UPDATED NAME", "Acme", "new", "Laptops", {"ram": "8 GB"}),
+                CatalogProduct(f"new-key-{suffix}", "New Product", "Acme", "new2", "Laptops", {"ram": "16 GB"}),
+            ]
+
+        def offers(self):
+            return [
+                # updates preexisting product but creates a NEW offer row for scan shop
+                CatalogOffer(f"pre-key-{suffix}", scan_shop_slug, f"scan-off-{suffix}", Decimal("20.00"), f"https://scan-{suffix}.test/p1", "in_stock"),
+                CatalogOffer(f"new-key-{suffix}", scan_shop_slug, f"scan-off2-{suffix}", Decimal("30.00"), f"https://scan-{suffix}.test/p2", "in_stock"),
+            ]
+
+    try:
+        run_scan_job(job_id, adapter_factory=lambda slug, o: UpsertAdapter(slug, o))
+
+        with ws_sessionmaker() as check:
+            # preexisting product still exists (was upserted)
+            pre_product = check.get(Product, pre["product"])
+            assert pre_product is not None
+            assert pre_product.name == "UPDATED NAME"
+            # preexisting offer still exists and unchanged
+            pre_offer = check.get(ProductOffer, pre["offer"])
+            assert pre_offer is not None
+            assert pre_offer.external_id == f"pre-off-{suffix}"
+            # scan created offer for preexisting product + new product/offer
+            scan_offers = list(check.scalars(select(ProductOffer).where(ProductOffer.shop_id == created["shops"][0])).all())
+            assert len(scan_offers) == 2
+            assert {o.external_id for o in scan_offers} == {f"scan-off-{suffix}", f"scan-off2-{suffix}"}
+
+        # Cleanup only test-created rows
+        with ws_sessionmaker() as clean:
+            _ws_cleanup(clean, created, before)
+
+        with ws_sessionmaker() as verify:
+            # preexisting rows preserved
+            assert verify.get(Product, pre["product"]) is not None
+            assert verify.get(ProductOffer, pre["offer"]) is not None
+            assert verify.get(Shop, pre["shop"]) is not None
+            assert verify.get(User, pre["user"]) is not None
+            # test-created rows removed
+            assert verify.get(ScrapeJob, job_id) is None
+            assert verify.get(Shop, created["shops"][0]) is None
+            assert verify.get(User, created["users"][0]) is None
+            assert list(verify.scalars(select(ProductOffer).where(ProductOffer.shop_id == created["shops"][0])).all()) == []
+            # new product created by scan (not preexisting) should be removed
+            new_prod = verify.scalar(select(Product).where(Product.catalog_key == f"new-key-{suffix}"))
+            assert new_prod is None
+            # preexisting product's preexisting offer remains; scan-created offer on it removed
+            remaining_for_pre = list(verify.scalars(select(ProductOffer).where(ProductOffer.product_id == pre["product"])).all())
+            assert [o.id for o in remaining_for_pre] == [pre["offer"]]
+    finally:
+        # Manual cleanup of preexisting rows we created for this test.
+        with ws_sessionmaker() as clean:
+            from app.models.catalog import ProductChunk
+
+            scan_shop_ids = [sid for sid in created.get("shops", []) if sid is not None]
+            scan_external_ids = [f"scan-off-{suffix}", f"scan-off2-{suffix}"]
+
+            # 1) Scan-created offers first (they may reference the preexisting product).
+            if scan_shop_ids:
+                clean.execute(
+                    __import__("sqlalchemy").delete(ProductOffer).where(
+                        ProductOffer.shop_id.in_(scan_shop_ids),
+                        ProductOffer.external_id.in_(scan_external_ids),
+                    )
+                )
+
+            # 2) Preexisting offer created by this test.
+            clean.execute(__import__("sqlalchemy").delete(ProductOffer).where(ProductOffer.id == pre["offer"]))
+
+            # 3) Preexisting product chunks then preexisting product (created by this test).
+            clean.execute(__import__("sqlalchemy").delete(ProductChunk).where(ProductChunk.product_id == pre["product"]))
+            clean.execute(__import__("sqlalchemy").delete(Product).where(Product.id == pre["product"]))
+
+            # 4) New product created by scan (if still present): chunks, remaining offers, product.
+            new_prod = clean.scalar(select(Product).where(Product.catalog_key == f"new-key-{suffix}"))
+            if new_prod is not None:
+                clean.execute(__import__("sqlalchemy").delete(ProductChunk).where(ProductChunk.product_id == new_prod.id))
+                clean.execute(__import__("sqlalchemy").delete(ProductOffer).where(ProductOffer.product_id == new_prod.id))
+                clean.execute(__import__("sqlalchemy").delete(Product).where(Product.id == new_prod.id))
+
+            # 5) Test-created tasks/jobs/shops/users/category (FK-compatible order).
+            if job_id is not None:
+                clean.execute(__import__("sqlalchemy").delete(ShopTask).where(ShopTask.job_id == job_id))
+                clean.execute(__import__("sqlalchemy").delete(ScrapeJob).where(ScrapeJob.id == job_id))
+            for sid in created.get("shops", []):
+                clean.execute(__import__("sqlalchemy").delete(ShopTask).where(ShopTask.shop_id == sid))
+                clean.execute(__import__("sqlalchemy").delete(Shop).where(Shop.id == sid))
+            for uid in created.get("users", []):
+                clean.execute(__import__("sqlalchemy").delete(User).where(User.id == uid))
+            clean.execute(__import__("sqlalchemy").delete(Shop).where(Shop.id == pre["shop"]))
+            clean.execute(__import__("sqlalchemy").delete(User).where(User.id == pre["user"]))
+            if pre["made_category"]:
+                still_used = clean.scalar(select(Product.id).where(Product.category_id == pre["category"]).limit(1))
+                if still_used is None:
+                    clean.execute(__import__("sqlalchemy").delete(Category).where(Category.id == pre["category"]))
+            clean.commit()

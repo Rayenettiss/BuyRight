@@ -205,7 +205,7 @@ export function ScanScreen() {
             <div>
               <p className="font-semibold">Partial scan completed</p>
               <p className="text-amber-800 text-[11px] mt-0.5">
-                Some shops could not be reached, but {liveJob?.total_products ?? 0} products were successfully retrieved from reachable shops.
+                Some shops could not be reached, but {liveJob?.total_products ?? 0} products are available, including live results and saved catalog products.
               </p>
             </div>
           </div>

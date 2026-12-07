@@ -297,7 +297,9 @@ def _maybe_finalize_job(db: Session, job_id: int) -> None:
     completed = [t for t in tasks if t.status == ShopTaskStatus.COMPLETED]
     failed = [t for t in tasks if t.status == ShopTaskStatus.FAILED]
 
-    job.total_products = sum(t.products_found for t in completed)
+    # Count products from completed tasks and from failed tasks that kept saved
+    # catalog products as a fallback (so totals remain transparent).
+    job.total_products = sum(t.products_found for t in tasks)
     job.finished_at = datetime.now(UTC)
 
     if failed and not completed:
@@ -393,23 +395,23 @@ def _persist_scraped_items(
 
 
 def run_scrape_job(job_id: int, max_pages: int = 15) -> None:
-    """Run real scraping for each shop in job.shop_tasks using Anas's adapters."""
+    """Run real scraping for each shop in job.shop_tasks using active adapters."""
     from app.core.db import SessionLocal
     from app.models.catalog import ProductOffer
     from app.models.jobs import ScrapeJob, ShopTask, ShopTaskStatus
     from scripts.adapters.electro_tounes import ElectroTounesAdapter
-    from scripts.adapters.mytek import MytekAdapter
     from scripts.adapters.spacenet import SpaceNetAdapter
     from scripts.adapters.tunisianet import TunisianetAdapter
-    from scripts.adapters.wiki import WikiAdapter
 
+    # Active scope only (M6-08): Tunisianet, SpaceNet, Electro Tounes.
     adapter_map = {
         "tunisianet": TunisianetAdapter,
         "spacenet": SpaceNetAdapter,
         "electro-tounes": ElectroTounesAdapter,
-        "mytek": MytekAdapter,
-        "wiki": WikiAdapter,
     }
+
+    if max_pages < 1:
+        max_pages = 1
 
     db = SessionLocal()
     try:

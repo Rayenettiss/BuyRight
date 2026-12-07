@@ -2,7 +2,9 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
+from sqlalchemy import create_engine, delete, select, text
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.engine import make_url
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.core.config import settings
@@ -93,3 +95,221 @@ def sent_emails(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
 
     monkeypatch.setattr("app.services.email.send_email", fake_send_email)
     return sent
+
+
+# ---------------------------------------------------------------------------
+# WebSocket tests: real committed data on dedicated buyright_test DB only.
+# Ordinary tests must keep using the transactional `db` fixture above.
+# ---------------------------------------------------------------------------
+
+WS_TEST_DB_NAME = "buyright_test"
+WS_TEST_DB_HOST = "localhost"
+WS_TEST_DB_PORT = 5433
+
+
+def _ws_test_database_url() -> str:
+    """Build a URL targeting buyright_test using local credentials, with hard guards."""
+    url = make_url(settings.database_url)
+    if (url.host or "") != WS_TEST_DB_HOST or int(url.port or 0) != WS_TEST_DB_PORT:
+        raise RuntimeError("WS test DB guard: unexpected host/port; refusing to run")
+    if (url.database or "") != "buyright":
+        # Allow explicit buyright_test URL only; never allow other dev DB names.
+        if (url.database or "") != WS_TEST_DB_NAME:
+            raise RuntimeError("WS test DB guard: unexpected configured database name")
+    test_url = url.set(database=WS_TEST_DB_NAME)
+    if test_url.database != WS_TEST_DB_NAME:
+        raise RuntimeError("WS test DB guard: refused to target non-test database")
+    return test_url.render_as_string(hide_password=False)
+
+
+@pytest.fixture(scope="session")
+def ws_engine():
+    test_url = _ws_test_database_url()
+    ws_engine = create_engine(test_url, pool_pre_ping=True)
+    try:
+        with ws_engine.connect() as conn:
+            current = conn.execute(text("select current_database()")).scalar_one()
+            if current != WS_TEST_DB_NAME:
+                raise RuntimeError("WS test DB guard: connected to unexpected database")
+        # Schema only on dedicated test DB.
+        Base.metadata.create_all(ws_engine)
+        yield ws_engine
+    finally:
+        ws_engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def ws_sessionmaker(ws_engine):
+    return sessionmaker(bind=ws_engine, autoflush=False, expire_on_commit=False)
+
+
+def _snapshot_ids(session: Session) -> dict[str, set[int]]:
+    """IDs present before a WS test; used to avoid deleting preexisting rows."""
+    from app.models.catalog import Product, ProductChunk, ProductOffer, Shop
+    from app.models.jobs import ScrapeJob, ShopTask
+    from app.models.profile import Category
+    from app.models.user import User
+
+    return {
+        "products": set(session.scalars(select(Product.id)).all()),
+        "offers": set(session.scalars(select(ProductOffer.id)).all()),
+        "chunks": set(session.scalars(select(ProductChunk.id)).all()),
+        "jobs": set(session.scalars(select(ScrapeJob.id)).all()),
+        "tasks": set(session.scalars(select(ShopTask.id)).all()),
+        "shops": set(session.scalars(select(Shop.id)).all()),
+        "users": set(session.scalars(select(User.id)).all()),
+        "categories": set(session.scalars(select(Category.id)).all()),
+    }
+
+
+def _ws_cleanup(session: Session, created: dict[str, list[int]], before: dict[str, set[int]]) -> None:
+    """Delete only rows created by a WS test (children before parents).
+
+    Never deletes preexisting rows: products/offers/chunks may have been updated by a
+    scan (upsert) and must be preserved. Only rows whose IDs did not exist before the
+    test are removed.
+    """
+    from app.models.catalog import Product, ProductChunk, ProductOffer, Shop
+    from app.models.jobs import ScrapeJob, ShopTask
+    from app.models.profile import Category
+    from app.models.user import User
+
+    job_ids = [i for i in created.get("jobs", []) if i not in before.get("jobs", set())]
+    shop_ids = [i for i in created.get("shops", []) if i not in before.get("shops", set())]
+    user_ids = [i for i in created.get("users", []) if i not in before.get("users", set())]
+    category_ids = [i for i in created.get("categories", []) if i not in before.get("categories", set())]
+
+    candidate_offer_ids: set[int] = set()
+    if job_ids:
+        candidate_offer_ids.update(
+            session.scalars(
+                select(ProductOffer.id)
+                .join(ShopTask, ShopTask.shop_id == ProductOffer.shop_id)
+                .where(ShopTask.job_id.in_(job_ids))
+            ).all()
+        )
+    if shop_ids:
+        candidate_offer_ids.update(
+            session.scalars(select(ProductOffer.id).where(ProductOffer.shop_id.in_(shop_ids))).all()
+        )
+    offer_ids_to_delete = [i for i in candidate_offer_ids if i not in before.get("offers", set())]
+
+    affected_product_ids: set[int] = set()
+    if offer_ids_to_delete:
+        affected_product_ids.update(
+            session.scalars(select(ProductOffer.product_id).where(ProductOffer.id.in_(offer_ids_to_delete))).all()
+        )
+    if job_ids:
+        affected_product_ids.update(
+            session.scalars(
+                select(Product.id)
+                .join(ProductOffer, ProductOffer.product_id == Product.id)
+                .join(ShopTask, ShopTask.shop_id == ProductOffer.shop_id)
+                .where(ShopTask.job_id.in_(job_ids))
+            ).all()
+        )
+    if shop_ids:
+        affected_product_ids.update(
+            session.scalars(
+                select(Product.id)
+                .join(ProductOffer, ProductOffer.product_id == Product.id)
+                .where(ProductOffer.shop_id.in_(shop_ids))
+            ).all()
+        )
+
+    product_ids_to_delete = [i for i in affected_product_ids if i not in before.get("products", set())]
+
+    chunk_ids_to_delete: set[int] = set()
+    if product_ids_to_delete:
+        chunk_ids_to_delete.update(
+            session.scalars(select(ProductChunk.id).where(ProductChunk.product_id.in_(product_ids_to_delete))).all()
+        )
+    preexisting_affected = [i for i in affected_product_ids if i in before.get("products", set())]
+    if preexisting_affected:
+        chunk_ids_to_delete.update(
+            session.scalars(
+                select(ProductChunk.id).where(
+                    ProductChunk.product_id.in_(preexisting_affected),
+                    ProductChunk.id.notin_(before.get("chunks", set()) or {0}),
+                )
+            ).all()
+        )
+    chunk_ids_to_delete = {i for i in chunk_ids_to_delete if i not in before.get("chunks", set())}
+
+    if chunk_ids_to_delete:
+        session.execute(delete(ProductChunk).where(ProductChunk.id.in_(list(chunk_ids_to_delete))))
+    if offer_ids_to_delete:
+        session.execute(delete(ProductOffer).where(ProductOffer.id.in_(offer_ids_to_delete)))
+    if job_ids:
+        session.execute(delete(ShopTask).where(ShopTask.job_id.in_(job_ids)))
+        session.execute(delete(ScrapeJob).where(ScrapeJob.id.in_(job_ids)))
+    if shop_ids:
+        session.execute(
+            delete(ProductOffer).where(
+                ProductOffer.shop_id.in_(shop_ids),
+                ProductOffer.id.notin_(before.get("offers", set()) or {0}),
+            )
+        )
+        session.execute(delete(ShopTask).where(ShopTask.shop_id.in_(shop_ids)))
+        session.execute(delete(Shop).where(Shop.id.in_(shop_ids)))
+    if product_ids_to_delete:
+        still_referenced = set(
+            session.scalars(select(ProductOffer.product_id).where(ProductOffer.product_id.in_(product_ids_to_delete))).all()
+        )
+        safe_products = [i for i in product_ids_to_delete if i not in still_referenced]
+        if safe_products:
+            remaining_chunks = set(
+                session.scalars(select(ProductChunk.product_id).where(ProductChunk.product_id.in_(safe_products))).all()
+            )
+            safe_products = [i for i in safe_products if i not in remaining_chunks]
+            if safe_products:
+                session.execute(delete(Product).where(Product.id.in_(safe_products)))
+    if user_ids:
+        session.execute(delete(User).where(User.id.in_(user_ids)))
+    if category_ids:
+        referenced = set(
+            session.scalars(select(Product.category_id).where(Product.category_id.in_(category_ids))).all()
+        )
+        safe_categories = [i for i in category_ids if i not in referenced]
+        if safe_categories:
+            session.execute(delete(Category).where(Category.id.in_(safe_categories)))
+    session.commit()
+
+
+@pytest.fixture
+def ws_db(ws_sessionmaker, ws_engine):
+    """Real committed-session DB on buyright_test for WS tests only."""
+    session = ws_sessionmaker()
+    session.info["created"] = {"users": [], "shops": [], "categories": [], "jobs": []}
+    try:
+        # Guard again on the actual connection.
+        current = session.execute(text("select current_database()")).scalar_one()
+        if current != WS_TEST_DB_NAME:
+            raise RuntimeError("WS test DB guard: session connected to unexpected database")
+        session.info["snapshot_before"] = _snapshot_ids(session)
+        yield session
+    finally:
+        try:
+            _ws_cleanup(session, session.info.get("created", {}), session.info.get("snapshot_before", {}))
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.close()
+
+
+@pytest.fixture
+def ws_client(ws_db: Session, ws_sessionmaker, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]:
+    """HTTP/WS test client wired to buyright_test with independent per-call sessions."""
+    app.dependency_overrides[get_db] = lambda: ws_db
+
+    import app.routers.jobs as jobs_router
+    import app.services.scan_runner as scan_runner
+
+    # P1.2: every call must create a NEW independent Session (no shared object).
+    monkeypatch.setattr(jobs_router, "SessionLocal", ws_sessionmaker)
+    monkeypatch.setattr(scan_runner, "SessionLocal", ws_sessionmaker)
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.pop(get_db, None)

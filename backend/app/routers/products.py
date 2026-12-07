@@ -80,6 +80,10 @@ def list_products(
     verdict: list[Verdict] | None = Query(
         None, description="Repeat to allow several: ?verdict=in_budget&verdict=stretch"
     ),
+    has_verdict: bool | None = Query(
+        None,
+        description="Set false to return only products without a verdict (no-verdict).",
+    ),
     search: str | None = Query(None, min_length=1),
     sort: ProductSort = Query(ProductSort.VERDICT),
     db: Session = Depends(get_db),
@@ -95,6 +99,7 @@ def list_products(
         category_id=category_id,
         shop_id=shop_id,
         verdicts=verdict,
+        has_verdict=has_verdict,
         search=search,
         sort=sort,
         qdrant=qdrant,

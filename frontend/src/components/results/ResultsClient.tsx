@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { ProductCard } from "@/components/products/ProductCard";
@@ -87,7 +87,9 @@ export function ResultsClient() {
       ? "price_asc"
       : sortOrder === "price-descending"
         ? "price_desc"
-        : "verdict";
+        : sortOrder === "name-ascending"
+          ? "name_asc"
+          : "verdict";
   const apiVerdict =
     filter === "all" || filter === "no-verdict" ? undefined : [toApiVerdict(filter)];
   const params: ProductListParams = {
@@ -95,6 +97,7 @@ export function ResultsClient() {
     page_size: PAGE_SIZE,
     sort: apiSort,
     ...(apiVerdict ? { verdict: apiVerdict } : {}),
+    ...(filter === "no-verdict" ? { has_verdict: false } : {}),
   };
 
   const productsQuery = useQuery({
@@ -106,22 +109,10 @@ export function ResultsClient() {
     queryFn: getProductVerdictCounts,
   });
 
-  const visibleProducts = useMemo(() => {
-    const items = productsQuery.data?.items ?? [];
-    const filtered = filter === "no-verdict" ? items.filter((item) => item.verdict === null) : [...items];
-    if (sortOrder === "name-ascending") {
-      return filtered.sort((left, right) => left.name.localeCompare(right.name, "en"));
-    }
-    return filtered;
-  }, [filter, productsQuery.data?.items, sortOrder]);
+  const visibleProducts = productsQuery.data?.items ?? [];
 
   const counts = countsQuery.data ?? getPageCounts(productsQuery.data?.items ?? []);
-  const resultCount =
-    filter === "no-verdict"
-      ? productsQuery.data?.has_budget
-        ? 0
-        : productsQuery.data?.total ?? 0
-      : productsQuery.data?.total ?? 0;
+  const resultCount = productsQuery.data?.total ?? 0;
   const pageCount = Math.ceil(resultCount / PAGE_SIZE);
   const totalProducts = Object.values(counts).reduce((sum, count) => sum + count, 0);
 

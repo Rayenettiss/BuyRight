@@ -369,3 +369,99 @@ def test_parse_product_page_uses_product_url_for_category():
     assert result is not None
     product, _offer = result
     assert product.category == "Power Protection"
+
+
+def test_laptop_with_cpu_gpu_specs_is_not_misclassified():
+    html = """<html><head><title>Laptop</title>
+      <script type="application/ld+json">{"@type":"Product","name":"PC Portable ASUS ROG Strix G16",
+      "description":"Intel Core i5, 16GB RAM, 512GB SSD, GeForce RTX 4060"}</script></head></html>"""
+    product, _ = parse_product_page(html, "https://shop.test/1-laptop.html", "shop")
+    assert product.category == "Laptops"
+    assert product.specifications["ram_gb"] == 16
+    assert product.specifications["storage"] == "512 GB SSD"
+    assert "i5" in product.specifications["processor"]
+    assert "4060" in product.specifications["gpu"]
+
+
+def test_desktop_with_cpu_gpu_specs_is_not_misclassified():
+    html = """<html><head><title>Desktop</title>
+      <script type="application/ld+json">{"@type":"Product","name":"PC de bureau Gamer",
+      "description":"AMD Ryzen 7, 32 Go RAM, 1 To SSD, Radeon RX 7800 XT"}</script></head></html>"""
+    product, _ = parse_product_page(html, "https://shop.test/2-desktop.html", "shop")
+    assert product.category == "Desktop PCs"
+    assert product.specifications["ram_gb"] == 32
+    assert product.specifications["storage"] == "1 TO SSD"
+    assert "Ryzen 7" in product.specifications["processor"]
+    assert "7800" in product.specifications["gpu"]
+
+
+@pytest.mark.parametrize(
+    ("name", "description", "expected_category"),
+    [
+        ("Intel Core i5-12400F", "Processeur 6 coeurs", "Processors"),
+        ("AMD Ryzen 7 5800X", "CPU 8 coeurs", "Processors"),
+        ("GeForce RTX 4060 8GB", "Carte graphique NVIDIA", "Graphics Cards"),
+        ("Radeon RX 7600", "GPU AMD", "Graphics Cards"),
+    ],
+)
+def test_standalone_cpu_gpu_components_keep_categories(name, description, expected_category):
+    html = f"""<html><head><title>{name}</title>
+      <script type="application/ld+json">{{"@type":"Product","name":"{name}","description":"{description}"}}</script></head></html>"""
+    product, _ = parse_product_page(html, f"https://shop.test/9-{name.lower().replace(' ','-')}.html", "shop")
+    assert product.category == expected_category
+
+
+def test_specifications_extract_ram_and_storage_independently():
+    html = """<html><head><title>Laptop</title>
+      <script type="application/ld+json">{"@type":"Product","name":"Laptop Pro",
+      "description":"Intel Core i7, 16 GB RAM, 512 GB SSD"}</script></head></html>"""
+    product, _ = parse_product_page(html, "https://shop.test/3-laptop.html", "shop")
+    assert product.specifications["ram_gb"] == 16
+    assert product.specifications["storage"] == "512 GB SSD"
+    assert product.specifications["storage"] != "16 GB SSD"
+
+
+def test_specifications_support_french_units_and_hdd():
+    html = """<html><head><title>Laptop</title>
+      <script type="application/ld+json">{"@type":"Product","name":"Laptop Office",
+      "description":"AMD Ryzen 5, 32 Go RAM, 1 To HDD"}</script></head></html>"""
+    product, _ = parse_product_page(html, "https://shop.test/4-laptop.html", "shop")
+    assert product.specifications["ram_gb"] == 32
+    assert product.specifications["storage"] == "1 TO HDD"
+
+
+def test_specifications_support_apple_and_nvidia():
+    html = """<html><head><title>Mac</title>
+      <script type="application/ld+json">{"@type":"Product","name":"MacBook Pro Apple M3 Pro",
+      "description":"16 Go RAM, 1 To SSD, NVIDIA GeForce RTX 4090"}</script></head></html>"""
+    product, _ = parse_product_page(html, "https://shop.test/5-macbook.html", "shop")
+    assert product.specifications["ram_gb"] == 16
+    assert product.specifications["storage"] == "1 TO SSD"
+    assert "Apple M3 Pro" in product.specifications["processor"]
+    assert "4090" in product.specifications["gpu"]
+
+
+def test_specifications_absent_storage_does_not_fallback_to_ram():
+    html = """<html><head><title>Laptop</title>
+      <script type="application/ld+json">{"@type":"Product","name":"Laptop Basic",
+      "description":"Intel Core i5, 8 Go RAM"}</script></head></html>"""
+    product, _ = parse_product_page(html, "https://shop.test/6-laptop.html", "shop")
+    assert product.specifications["ram_gb"] == 8
+    assert "storage" not in product.specifications
+
+
+def test_fallback_accepts_realistic_product_page_without_jsonld():
+    html = """<html><head><title>ASUS Laptop</title>
+      <meta property="og:image" content="/img/p.jpg"></head>
+      <body><h1>ASUS Laptop</h1><div>Prix 2 999 TND Ajouter au panier</div></body></html>"""
+    product, offer = parse_product_page(html, "https://www.tunisianet.com.tn/pc-portable/123-asus-laptop.html", "tunisianet")
+    assert product is not None
+    assert product.name == "ASUS Laptop"
+    assert offer is None
+
+
+def test_fallback_rejects_category_like_page_without_product_cues():
+    html = """<html><head><title>PC portable</title>
+      <meta property="og:image" content="/img/cat.jpg"></head>
+      <body><h1>PC portable</h1><p>Découvrez nos catégories</p></body></html>"""
+    assert parse_product_page(html, "https://www.tunisianet.com.tn/301-pc-portable-tunisie.html", "tunisianet") is None

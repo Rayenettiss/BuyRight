@@ -45,6 +45,8 @@ docker compose up -d
 docker compose ps
 ```
 
+PostgreSQL BuyRight is exposed on host port `5433` (container `5432`) to avoid conflicts with other local Postgres instances (for example FoundIt on `5432`).
+
 ### 3. Run the backend
 
 ```powershell

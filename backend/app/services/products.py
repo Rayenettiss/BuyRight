@@ -195,6 +195,8 @@ def _sort_key(sort: ProductSort):
             -(item.score if item.score is not None else -1),
             *by_verdict(item),
         )
+    if sort is ProductSort.NAME_ASC:
+        return lambda item: ((item.product.name or "").casefold(), item.product.id)
     return by_verdict
 
 
@@ -240,6 +242,7 @@ def list_products(
     category_id: int | None = None,
     shop_id: int | None = None,
     verdicts: list[Verdict] | None = None,
+    has_verdict: bool | None = None,
     search: str | None = None,
     sort: ProductSort = ProductSort.VERDICT,
     today: date | None = None,
@@ -284,6 +287,10 @@ def list_products(
     if verdicts:
         wanted = set(verdicts)
         rated = [item for item in rated if item.result.verdict in wanted]
+    if has_verdict is False:
+        rated = [item for item in rated if item.result.verdict is None]
+    elif has_verdict is True:
+        rated = [item for item in rated if item.result.verdict is not None]
 
     rated.sort(key=_sort_key(sort))
     start = (page - 1) * page_size

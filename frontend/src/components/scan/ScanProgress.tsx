@@ -115,7 +115,9 @@ function ShopRow({ task }: { task: ShopTask }) {
             : failed
               ? `${count} · ${shortReason(task.error_message)}`
               : done && task.error_message
-                ? `${count} · Live read unavailable, saved products kept`
+                ? task.error_message.toLowerCase().includes("disabled")
+                  ? `${count} · Catalogue mode; saved products kept`
+                  : `${count} · Live read unavailable, saved products kept`
                 : `${count} · ${pct} %`}
         </span>
         {pages ? <span className="shrink-0 text-label">{pages}</span> : null}

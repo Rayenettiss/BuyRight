@@ -114,7 +114,7 @@ def test_reading_twice_updates_instead_of_duplicating(db, live, category):
     assert len(db.scalars(select(ProductOffer).where(ProductOffer.shop_id == shop.id)).all()) == 2
 
 
-def test_when_the_live_read_fails_the_saved_products_are_used_and_the_task_says_so(db, live, category):
+def test_when_the_live_read_fails_the_saved_products_are_used_but_task_is_not_a_full_success(db, live, category):
     shop = _shop(db, "scan-fallback")
     _saved_offer(db, shop, category, "scan-fallback-a")
     _saved_offer(db, shop, category, "scan-fallback-b")
@@ -124,10 +124,13 @@ def test_when_the_live_read_fails_the_saved_products_are_used_and_the_task_says_
     run_scan_job(job.id, session=db, adapter_factory=lambda slug, *_: FakeAdapter(slug, error=RuntimeError("HTTP 403 refused")))
 
     task = _tasks(db, job)["scan-fallback"]
-    assert task.status == ShopTaskStatus.COMPLETED
-    assert task.products_found == 2  # the unavailable offer is not counted
+    # Live read failed: do not report as a complete live success.
+    assert task.status == ShopTaskStatus.FAILED
+    assert task.products_found == 2  # saved catalog products still available for transparency
     assert "Live scan unavailable" in task.error_message and "403" in task.error_message
-    assert db.get(ScrapeJob, job.id).status == JobStatus.COMPLETED
+    assert "products already saved" in task.error_message
+    # Single-shop fallback means the job is not a full live success.
+    assert db.get(ScrapeJob, job.id).status == JobStatus.FAILED
 
 
 def test_a_shop_with_no_live_read_and_no_saved_products_fails(db, live, category):
@@ -163,8 +166,11 @@ def test_a_read_that_returns_nothing_falls_back_to_the_saved_products(db, live, 
     run_scan_job(job.id, session=db, adapter_factory=lambda slug, *_: FakeAdapter(slug, count=0))
 
     task = _tasks(db, job)["scan-nothing"]
-    assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 1
+    # Live read returned nothing: fallback keeps saved products but is not a live success.
+    assert task.status == ShopTaskStatus.FAILED and task.products_found == 1
+    assert "Live scan unavailable" in task.error_message
     assert "no products" in task.error_message
+    assert db.get(ScrapeJob, job.id).status == JobStatus.FAILED
 
 
 def test_catalog_mode_never_calls_the_adapter(db, category):
@@ -178,7 +184,10 @@ def test_catalog_mode_never_calls_the_adapter(db, category):
     run_scan_job(job.id, session=db, adapter_factory=factory)
 
     task = _tasks(db, job)["scan-catalog-mode"]
+    # Catalog mode intentionally uses saved products (live scan disabled, not a live failure).
     assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 1
+    assert "Live scan disabled" in task.error_message
+    assert "products already saved" in task.error_message
 
 
 def test_a_shop_without_an_adapter_uses_the_saved_products(db, live, category):
@@ -188,7 +197,11 @@ def test_a_shop_without_an_adapter_uses_the_saved_products(db, live, category):
 
     run_scan_job(job.id, session=db)  # the real factory: this slug has no adapter
 
-    assert _tasks(db, job)["scan-no-adapter"].status == ShopTaskStatus.COMPLETED
+    task = _tasks(db, job)["scan-no-adapter"]
+    assert task.status == ShopTaskStatus.FAILED and task.products_found == 1
+    assert "Live scan unavailable" in task.error_message
+    assert "products already saved" in task.error_message
+    assert db.get(ScrapeJob, job.id).status == JobStatus.FAILED
 
 
 def test_products_of_an_unknown_category_go_to_accessories(db, category):
