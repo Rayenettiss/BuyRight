@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import AppError
 from app.models.catalog import Product, ProductOffer
+from app.models.profile import Category
 from app.models.search import SearchHistory, SearchResult, SearchType
 from app.models.user import User
 from app.services.products import best_offer, build_financial_context, rate
@@ -51,16 +52,20 @@ def create_search(
 ) -> int:
     """Saves a new search for *user* and returns its id.
 
-    A text search needs a query. The label defaults to the query; a photo
-    search without a query or label is listed as "Photo search".
+    A text search needs a query or a category. The label defaults to the
+    query, or to the category name for a category-only search; a photo search
+    without a query or label is listed as "Photo search".
     """
     query = _clean(query)
     label = _clean(label)
-    if type is SearchType.TEXT and query is None:
-        raise AppError(422, "SEARCH_QUERY_REQUIRED", "A text search needs a query", "query")
+    category = db.get(Category, category_id) if category_id is not None else None
+    if type is SearchType.TEXT and query is None and category is None:
+        raise AppError(
+            422, "SEARCH_QUERY_REQUIRED", "A text search needs a query or a category", "query"
+        )
 
     if label is None:
-        label = query or PHOTO_FALLBACK_LABEL
+        label = query or (category.name if category else PHOTO_FALLBACK_LABEL)
 
     search = SearchHistory(
         user_id=user.id,

@@ -292,3 +292,24 @@ def test_clear_history_only_clears_own_searches(client, db):
     assert response.status_code == 204
     assert client.get(URL, headers=headers).json()["total"] == 0
     assert db.get(SearchHistory, theirs) is not None
+
+
+def test_text_search_with_a_category_and_no_query_is_labelled_with_the_category(db, catalog):
+    user, _ = _user(db, "m604-category-only@example.com")
+
+    search_id = service.create_search(db, user, category_id=catalog["category"].id)
+
+    search = db.get(SearchHistory, search_id)
+    assert search.query is None
+    assert search.label == "M605 Things"
+    assert search.category_id == catalog["category"].id
+    assert search.type is SearchType.TEXT
+
+
+def test_text_search_with_an_unknown_category_and_no_query_is_refused(db):
+    user, _ = _user(db, "m604-bad-category@example.com")
+
+    with pytest.raises(AppError) as error:
+        service.create_search(db, user, category_id=999_999_999)
+
+    assert error.value.code == "SEARCH_QUERY_REQUIRED"
