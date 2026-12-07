@@ -1,4 +1,7 @@
-fastapi
+fastapi==0.163.2
+# 1.46.0 changed _logs.get_logger() to one positional argument; FastAPI's telemetry
+# passes three, so every request fails with TypeError. Unpin once FastAPI follows.
+opentelemetry-api==1.45.2
 uvicorn[standard]
 pydantic-settings
 sqlalchemy>=2

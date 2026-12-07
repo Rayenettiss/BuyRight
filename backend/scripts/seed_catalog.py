@@ -35,14 +35,21 @@ CATEGORIES = [
     "Kitchen Appliances",
     "Gaming Consoles",
     "Gaming Accessories",
+    # Categories the shop adapters also produce (web_catalog.CATEGORY_PATTERNS).
+    "Peripherals",
+    "Processors",
+    "Graphics Cards",
+    "Power Protection",
+    "Printer Consumables",
 ]
 CATEGORY_ALIASES = {"smartphones": "phones"}
 
 
-def seed(session=None):
+def seed(session=None, *, extra: bool = False):
+    """extra=True adds the demo products (the command line does; tests don't)."""
     owns_session = session is None
     session = session or SessionLocal()
-    adapter = DemoAdapter()
+    adapter = DemoAdapter(extra=extra)
     products_data = adapter.products()
     offers_data = adapter.offers()
     try:
@@ -133,5 +140,5 @@ def seed(session=None):
 
 
 if __name__ == "__main__":
-    seed()
+    seed(extra=True)
     print("Catalog demonstration data seeded.")

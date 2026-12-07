@@ -11,6 +11,7 @@ import { stepOf } from "@/lib/onboarding/screens";
 import { redirectTo } from "@/lib/navigation";
 import { AppHeader } from "./AppHeader";
 import { AppSidebar } from "./AppSidebar";
+import { BudgetBanner } from "./BudgetBanner";
 import { SessionSkeleton } from "./SessionSkeleton";
 
 /**
@@ -38,6 +39,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [mustOnboard]);
 
   if (setup.isPending || mustOnboard) return <SessionSkeleton />;
+
+  // The first of the money or budget screens still to do (rule 20), else the budget.
+  const budgetHref = `/onboarding?step=${stepOf(setup.data?.readiness.missing_for_verdicts[0] ?? "budget")}`;
 
   if (setup.isError) {
     return (
@@ -67,11 +71,19 @@ export function AppShell({ children }: { children: ReactNode }) {
         <AppHeader
           onOpenMenu={() => setDrawerOpenedOn(pathname)}
           hasVerdicts={hasVerdicts}
-          available={summary.data?.available}
+          summary={summary.data ?? undefined}
           loading={hasVerdicts && summary.isPending}
-          budgetHref={`/onboarding?step=${stepOf(setup.data.readiness.missing_for_verdicts[0] ?? "budget")}`}
+          budgetHref={budgetHref}
         />
-        <main className="flex flex-1 flex-col overflow-y-auto">{children}</main>
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          <BudgetBanner
+            hasVerdicts={hasVerdicts}
+            available={summary.data?.available}
+            negative={summary.data?.negative_available_warning ?? false}
+            budgetHref={budgetHref}
+          />
+          {children}
+        </main>
       </div>
     </div>
   );

@@ -176,56 +176,28 @@ class _Job:
     row: ProductChunk | None
 
 
-def index_catalog(
-    session: Session,
-    qdrant: QdrantClient,
+@dataclass
+class _Plan:
+    """What indexing a set of products needs (nothing is written yet)."""
+
+    jobs: list[_Job] = field(default_factory=list)
+    unchanged: list[tuple[Product, dict[str, Any], Chunk]] = field(default_factory=list)
+    expected_chunk_ids: set[str] = field(default_factory=set)
+    stale_chunk_ids: set[str] = field(default_factory=set)
+    stale_rows: list[ProductChunk] = field(default_factory=list)
+
+
+def _plan_products(
+    products: list[Product],
+    rows_by_product: dict[int, dict[int, ProductChunk]],
+    known_products: dict[Any, dict[str, Any]],
+    known_chunks: dict[Any, dict[str, Any]],
     embedder: Embedder,
     *,
-    dry_run: bool = False,
-    recreate: bool = False,
-) -> IndexResult:
-    """Bring Qdrant in line with the catalog, embedding only what changed.
-
-    The session is flushed but never committed: the caller owns the transaction.
-    With ``dry_run`` nothing is written (Postgres, Qdrant) and nothing is
-    embedded; the result counts what a real run would do (``embedding_calls`` is
-    the number of batches it would send to the model).
-    """
-    products_name = settings.qdrant_products_collection
-    chunks_name = settings.qdrant_chunks_collection
-    result = IndexResult(dry_run=dry_run)
-
-    if not dry_run:
-        _ensure_collection(
-            qdrant, products_name, embedder.dim, _PRODUCT_INDEXES, recreate=recreate
-        )
-        _ensure_collection(
-            qdrant, chunks_name, embedder.dim, _CHUNK_INDEXES, recreate=recreate
-        )
-    # What Qdrant holds now (a dry run or a recreate starts from nothing it can trust)
-    if recreate:
-        known_products: dict[Any, dict[str, Any]] = {}
-        known_chunks: dict[Any, dict[str, Any]] = {}
-    else:
-        known_products = _scroll_payloads(qdrant, products_name)
-        known_chunks = _scroll_payloads(qdrant, chunks_name)
-
-    products = session.scalars(
-        select(Product)
-        .options(selectinload(Product.category), selectinload(Product.offers))
-        .order_by(Product.id)
-    ).all()
-    result.products_seen = len(products)
-    rows_by_product: dict[int, dict[int, ProductChunk]] = {}
-    for row in session.scalars(select(ProductChunk)):
-        rows_by_product.setdefault(row.product_id, {})[row.chunk_idx] = row
-
-    jobs: list[_Job] = []
-    unchanged: list[tuple[Product, dict[str, Any], Chunk]] = []
-    expected_chunk_ids: set[str] = set()
-    stale_chunk_ids: set[str] = set()
-    stale_rows: list[ProductChunk] = []
-
+    recreate: bool,
+) -> _Plan:
+    """Which chunks of these products must be embedded, kept, or dropped."""
+    plan = _Plan()
     for product in products:
         payload = product_payload(product)
         chunks = chunks_of(product)
@@ -233,12 +205,12 @@ def index_catalog(
         keep = {c.chunk_idx for c in chunks}
         for idx, row in rows.items():
             if idx not in keep:
-                stale_rows.append(row)
-                stale_chunk_ids.add(chunk_point_id(product.id, idx))
+                plan.stale_rows.append(row)
+                plan.stale_chunk_ids.add(chunk_point_id(product.id, idx))
         product_point_missing = product.id not in known_products
         for chunk in chunks:
             point_id = chunk_point_id(product.id, chunk.chunk_idx)
-            expected_chunk_ids.add(point_id)
+            plan.expected_chunk_ids.add(point_id)
             row = rows.get(chunk.chunk_idx)
             needs_embedding = (
                 recreate
@@ -250,47 +222,60 @@ def index_catalog(
                 or (chunk.chunk_type is ChunkType.IDENTITY and product_point_missing)
             )
             if needs_embedding:
-                jobs.append(_Job(product, payload, chunk, row))
+                plan.jobs.append(_Job(product, payload, chunk, row))
             else:
-                unchanged.append((product, payload, chunk))
+                plan.unchanged.append((product, payload, chunk))
+    return plan
 
-    orphan_chunk_ids = {pid for pid in known_chunks if pid not in expected_chunk_ids}
-    deleted_chunk_ids = stale_chunk_ids | orphan_chunk_ids
-    live_product_ids = {p.id for p in products}
-    orphan_product_ids = [pid for pid in known_products if pid not in live_product_ids]
 
-    result.chunks_unchanged = len(unchanged)
-    result.chunks_deleted = len(deleted_chunk_ids)
-    result.products_deleted = len(orphan_product_ids)
-
-    # Payload-only updates (price, stock, category...): no embedding at all.
-    payload_updates: list[tuple[str, Any, dict[str, Any]]] = []
-    identity_embedded = {j.product.id for j in jobs if j.chunk.chunk_type is ChunkType.IDENTITY}
+def _payload_updates(
+    products: list[Product],
+    plan: _Plan,
+    known_products: dict[Any, dict[str, Any]],
+    known_chunks: dict[Any, dict[str, Any]],
+) -> list[tuple[str, Any, dict[str, Any]]]:
+    """Payload-only updates (price, stock, category...): no embedding at all."""
+    products_name = settings.qdrant_products_collection
+    chunks_name = settings.qdrant_chunks_collection
+    updates: list[tuple[str, Any, dict[str, Any]]] = []
+    identity_embedded = {
+        j.product.id for j in plan.jobs if j.chunk.chunk_type is ChunkType.IDENTITY
+    }
     for product in products:
         if product.id not in identity_embedded and product.id in known_products:
             payload = product_payload(product)
             if known_products[product.id] != payload:
-                payload_updates.append((products_name, product.id, payload))
-    for product, payload, chunk in unchanged:
+                updates.append((products_name, product.id, payload))
+    for product, payload, chunk in plan.unchanged:
         point_id = chunk_point_id(product.id, chunk.chunk_idx)
         wanted = _chunk_payload(payload, product.id, chunk)
         if known_chunks.get(point_id) != wanted:
-            payload_updates.append((chunks_name, point_id, wanted))
-    result.payloads_updated = len(payload_updates)
+            updates.append((chunks_name, point_id, wanted))
+    return updates
 
+
+def _write_plan(
+    session: Session,
+    qdrant: QdrantClient,
+    embedder: Embedder,
+    plan: _Plan,
+    payload_updates: list[tuple[str, Any, dict[str, Any]]],
+    deleted_chunk_ids: set[str],
+    orphan_product_ids: list[Any],
+    result: IndexResult,
+) -> None:
+    """Postgres rows, vectors, payloads and deletions of a plan (not a dry run)."""
+    products_name = settings.qdrant_products_collection
+    chunks_name = settings.qdrant_chunks_collection
+    jobs = plan.jobs
     batch_size = max(1, settings.embedding_batch_size)
     batches = [jobs[i : i + batch_size] for i in range(0, len(jobs), batch_size)]
-
-    if dry_run:
-        result.chunks_embedded = len(jobs)
-        result.embedding_calls = len(batches)
-        return result
 
     # Postgres first: rows get their new text/hash and stay "not embedded" until
     # Qdrant has the vector.
     for job in jobs:
         _save_row(session, job)
-    for row in stale_rows:
+    for row in plan.stale_rows:
         session.delete(row)
     session.flush()
 
@@ -327,6 +312,147 @@ def index_catalog(
 
     _delete_points(qdrant, chunks_name, sorted(deleted_chunk_ids), result)
     _delete_points(qdrant, products_name, orphan_product_ids, result)
+
+
+def index_catalog(
+    session: Session,
+    qdrant: QdrantClient,
+    embedder: Embedder,
+    *,
+    dry_run: bool = False,
+    recreate: bool = False,
+) -> IndexResult:
+    """Bring Qdrant in line with the catalog, embedding only what changed.
+
+    The session is flushed but never committed: the caller owns the transaction.
+    With ``dry_run`` nothing is written (Postgres, Qdrant) and nothing is
+    embedded; the result counts what a real run would do (``embedding_calls`` is
+    the number of batches it would send to the model).
+    """
+    products_name = settings.qdrant_products_collection
+    chunks_name = settings.qdrant_chunks_collection
+    result = IndexResult(dry_run=dry_run)
+
+    if not dry_run:
+        _ensure_collection(
+            qdrant, products_name, embedder.dim, _PRODUCT_INDEXES, recreate=recreate
+        )
+        _ensure_collection(
+            qdrant, chunks_name, embedder.dim, _CHUNK_INDEXES, recreate=recreate
+        )
+    # What Qdrant holds now (a dry run or a recreate starts from nothing it can trust)
+    if recreate:
+        known_products: dict[Any, dict[str, Any]] = {}
+        known_chunks: dict[Any, dict[str, Any]] = {}
+    else:
+        known_products = _scroll_payloads(qdrant, products_name)
+        known_chunks = _scroll_payloads(qdrant, chunks_name)
+
+    products = list(
+        session.scalars(
+            select(Product)
+            .options(selectinload(Product.category), selectinload(Product.offers))
+            .order_by(Product.id)
+        ).all()
+    )
+    result.products_seen = len(products)
+    rows_by_product: dict[int, dict[int, ProductChunk]] = {}
+    for row in session.scalars(select(ProductChunk)):
+        rows_by_product.setdefault(row.product_id, {})[row.chunk_idx] = row
+
+    plan = _plan_products(
+        products, rows_by_product, known_products, known_chunks, embedder, recreate=recreate
+    )
+
+    orphan_chunk_ids = {pid for pid in known_chunks if pid not in plan.expected_chunk_ids}
+    deleted_chunk_ids = plan.stale_chunk_ids | orphan_chunk_ids
+    live_product_ids = {p.id for p in products}
+    orphan_product_ids = [pid for pid in known_products if pid not in live_product_ids]
+
+    result.chunks_unchanged = len(plan.unchanged)
+    result.chunks_deleted = len(deleted_chunk_ids)
+    result.products_deleted = len(orphan_product_ids)
+    payload_updates = _payload_updates(products, plan, known_products, known_chunks)
+    result.payloads_updated = len(payload_updates)
+
+    if dry_run:
+        batch_size = max(1, settings.embedding_batch_size)
+        result.chunks_embedded = len(plan.jobs)
+        result.embedding_calls = -(-len(plan.jobs) // batch_size)
+        return result
+
+    _write_plan(
+        session, qdrant, embedder, plan, payload_updates, deleted_chunk_ids,
+        orphan_product_ids, result,
+    )
+    return result
+
+
+def _retrieve_payloads(
+    qdrant: QdrantClient, name: str, ids: list[Any]
+) -> dict[Any, dict[str, Any]]:
+    """Payloads of the given points that exist (missing ids are left out)."""
+    found: dict[Any, dict[str, Any]] = {}
+    for i in range(0, len(ids), 256):
+        for point in qdrant.retrieve(
+            name, ids=ids[i : i + 256], with_payload=True, with_vectors=False
+        ):
+            found[point.id] = dict(point.payload or {})
+    return found
+
+
+def index_products(
+    session: Session,
+    qdrant: QdrantClient,
+    embedder: Embedder,
+    product_ids: list[int],
+) -> IndexResult:
+    """Index only these products (a live scan saves a few at a time).
+
+    Same rules as ``index_catalog`` for each product: only new or changed chunks
+    (or a changed model, or a missing point) are embedded, payloads are
+    refreshed, stale chunks are deleted. Nothing else is touched: no orphan
+    deletion, no recreate. Collections are created when missing. The session is
+    flushed but never committed.
+    """
+    products_name = settings.qdrant_products_collection
+    chunks_name = settings.qdrant_chunks_collection
+    result = IndexResult()
+    ids = sorted(set(product_ids))
+    _ensure_collection(qdrant, products_name, embedder.dim, _PRODUCT_INDEXES, recreate=False)
+    _ensure_collection(qdrant, chunks_name, embedder.dim, _CHUNK_INDEXES, recreate=False)
+    if not ids:
+        return result
+
+    products = list(
+        session.scalars(
+            select(Product)
+            .where(Product.id.in_(ids))
+            .options(selectinload(Product.category), selectinload(Product.offers))
+            .order_by(Product.id)
+        ).all()
+    )
+    result.products_seen = len(products)
+    rows_by_product: dict[int, dict[int, ProductChunk]] = {}
+    for row in session.scalars(select(ProductChunk).where(ProductChunk.product_id.in_(ids))):
+        rows_by_product.setdefault(row.product_id, {})[row.chunk_idx] = row
+
+    chunk_point_ids = {
+        chunk_point_id(p.id, c.chunk_idx) for p in products for c in chunks_of(p)
+    } | {
+        chunk_point_id(pid, idx) for pid, rows in rows_by_product.items() for idx in rows
+    }
+    known_products = _retrieve_payloads(qdrant, products_name, [p.id for p in products])
+    known_chunks = _retrieve_payloads(qdrant, chunks_name, sorted(chunk_point_ids))
+
+    plan = _plan_products(
+        products, rows_by_product, known_products, known_chunks, embedder, recreate=False
+    )
+    result.chunks_unchanged = len(plan.unchanged)
+    result.chunks_deleted = len(plan.stale_chunk_ids)
+    payload_updates = _payload_updates(products, plan, known_products, known_chunks)
+    result.payloads_updated = len(payload_updates)
+    _write_plan(session, qdrant, embedder, plan, payload_updates, plan.stale_chunk_ids, [], result)
     return result
 
 

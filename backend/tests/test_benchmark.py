@@ -227,7 +227,8 @@ def test_cli_reports_a_model_that_fails_and_continues(tmp_path, capsys):
         return FakeEmbedder(model_name=name)
 
     output = tmp_path / "report.md"
-    assert bench.main(["--output", str(output)], embedder_factory=factory) == 0
+    models = "intfloat/multilingual-e5-small,BAAI/bge-m3"
+    assert bench.main(["--models", models, "--output", str(output)], embedder_factory=factory) == 0
     report = output.read_text(encoding="utf-8")
     assert "**FAILED** `BAAI/bge-m3`: RuntimeError: unsupported model" in report
     assert "multilingual-e5-large" in report  # the suggested rerun

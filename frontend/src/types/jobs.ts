@@ -10,6 +10,11 @@ export interface ShopTask {
   error_message: string | null;
   started_at: string | null;
   finished_at: string | null;
+  /** Real progress of this shop, 0 to 100. */
+  progress_pct: number;
+  /** Only sent over the WebSocket. */
+  pages_planned?: number;
+  pages_done?: number;
 }
 
 export interface ScrapeJob {

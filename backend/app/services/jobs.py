@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import AppError
@@ -26,6 +26,7 @@ from app.models.profile import user_shops
 from app.models.user import User
 from app.schemas.jobs import ScrapeJobCreated, ScrapeJobRead, ShopTaskRead
 from app.services.onboarding import require_scan_ready
+from app.services.scan_events import hub, task_progress_pct
 
 log = logging.getLogger(__name__)
 
@@ -35,8 +36,15 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-def _shop_task_read(task: ShopTask) -> ShopTaskRead:
+def _task_pct(task: ShopTask, live: dict | None) -> int:
+    if live is not None and task.id in live["tasks"]:
+        return live["tasks"][task.id]["progress_pct"]
+    return task_progress_pct(str(task.status), 0, 0, 0.0, None)
+
+
+def _shop_task_read(task: ShopTask, live: dict | None = None) -> ShopTaskRead:
     return ShopTaskRead(
+        progress_pct=_task_pct(task, live),
         id=task.id,
         shop_id=task.shop_id,
         shop_name=task.shop.name,
@@ -62,6 +70,7 @@ def _progress_pct(job: ScrapeJob) -> int:
 
 
 def _job_read(job: ScrapeJob) -> ScrapeJobRead:
+    live = hub.progress(job.id)
     return ScrapeJobRead(
         id=job.id,
         status=job.status,
@@ -69,7 +78,7 @@ def _job_read(job: ScrapeJob) -> ScrapeJobRead:
         progress_pct=_progress_pct(job),
         started_at=job.started_at,
         finished_at=job.finished_at,
-        shop_tasks=[_shop_task_read(t) for t in job.shop_tasks],
+        shop_tasks=[_shop_task_read(t, live) for t in job.shop_tasks],
     )
 
 
@@ -137,6 +146,13 @@ def create_first_scrape(
             ).all()
         )
         if not shops:
+            # Fallback to all active shops if none in user_shops
+            shops = list(
+                db.scalars(
+                    select(Shop).where(Shop.is_active.is_(True)).order_by(Shop.id)
+                ).all()
+            )
+        if not shops:
             raise AppError(
                 422,
                 "NO_ACTIVE_SHOPS",
@@ -180,6 +196,26 @@ def get_job(db: Session, user: User, job_id: int) -> ScrapeJobRead:
     if job is None:
         raise AppError(404, "JOB_NOT_FOUND", "Scrape job not found")
     return _job_read(job)
+
+
+def job_snapshot(db: Session, user: User, job_id: int) -> dict:
+    """The WebSocket's first message: the job as GET /jobs/{id} gives it, plus the
+    pages planned/done of each shop and the job's percentage (live when the job
+    runs in this process, else worked out from the task statuses)."""
+    job = get_job(db, user, job_id)
+    live = hub.progress(job_id)
+    data = job.model_dump(mode="json")
+    if live is not None:
+        data["progress_pct"] = live["progress_pct"]
+    elif job.shop_tasks:
+        data["progress_pct"] = int(
+            sum(t.progress_pct for t in job.shop_tasks) / len(job.shop_tasks)
+        )
+    for task in data["shop_tasks"]:
+        state = live["tasks"].get(task["id"]) if live else None
+        task["pages_planned"] = state["pages_planned"] if state else 0
+        task["pages_done"] = state["pages_done"] if state else 0
+    return {"type": "snapshot", **data}
 
 
 def list_jobs(db: Session, user: User) -> list[ScrapeJobRead]:
@@ -274,38 +310,161 @@ def _maybe_finalize_job(db: Session, job_id: int) -> None:
     db.flush()
 
 
-def simulate_job_progress(job_id: int) -> None:
-    """Simulate sequential shop-by-shop scan execution for demonstration."""
-    import time
+def _persist_scraped_items(
+    db: Session,
+    shop: Shop,
+    products_data: list,
+    offers_data: list,
+) -> int:
+    if not products_data:
+        return 0
 
+    from app.models.catalog import Product, ProductOffer
+    from app.models.profile import Category
+
+    categories = {c.name.casefold(): c for c in db.scalars(select(Category)).all()}
+    default_cat = db.scalar(select(Category).order_by(Category.id))
+    if not default_cat:
+        default_cat = Category(name="General")
+        db.add(default_cat)
+        db.flush()
+
+    products: dict[str, Product] = {}
+    for item in products_data:
+        cat_key = (item.category or "").casefold()
+        category = categories.get(cat_key, default_cat)
+
+        prod = db.scalar(select(Product).where(Product.catalog_key == item.source_key))
+        if prod is None:
+            prod = Product(
+                catalog_key=item.source_key,
+                name=item.name[:200],
+                brand=item.brand[:100] if item.brand else None,
+                description=item.description,
+                category_id=category.id,
+                specifications=item.specifications,
+                image_url=item.image_url[:1000] if item.image_url else None,
+            )
+            db.add(prod)
+            db.flush()
+        else:
+            prod.name = item.name[:200]
+            if item.brand:
+                prod.brand = item.brand[:100]
+            if item.description:
+                prod.description = item.description
+            if item.image_url:
+                prod.image_url = item.image_url[:1000]
+            prod.category_id = category.id
+        products[item.source_key] = prod
+
+    checked_at = datetime.now(UTC)
+    for item in offers_data:
+        prod = products.get(item.product_key)
+        if not prod:
+            continue
+        offer = db.scalar(
+            select(ProductOffer).where(
+                ProductOffer.shop_id == shop.id,
+                ProductOffer.external_id == item.external_id,
+            )
+        )
+        if offer is None:
+            offer = ProductOffer(
+                shop_id=shop.id,
+                external_id=item.external_id[:160],
+                product_id=prod.id,
+                price=item.price,
+                currency=item.currency or "TND",
+                product_url=item.product_url[:1000],
+                availability=item.availability or "unknown",
+                last_checked_at=checked_at,
+            )
+            db.add(offer)
+        else:
+            offer.price = item.price
+            offer.currency = item.currency or "TND"
+            offer.product_url = item.product_url[:1000]
+            offer.availability = item.availability or "unknown"
+            offer.last_checked_at = checked_at
+
+    db.flush()
+    return len(products_data)
+
+
+def run_scrape_job(job_id: int, max_pages: int = 15) -> None:
+    """Run real scraping for each shop in job.shop_tasks using Anas's adapters."""
     from app.core.db import SessionLocal
+    from app.models.catalog import ProductOffer
+    from app.models.jobs import ScrapeJob, ShopTask, ShopTaskStatus
+    from scripts.adapters.electro_tounes import ElectroTounesAdapter
+    from scripts.adapters.mytek import MytekAdapter
+    from scripts.adapters.spacenet import SpaceNetAdapter
+    from scripts.adapters.tunisianet import TunisianetAdapter
+    from scripts.adapters.wiki import WikiAdapter
+
+    adapter_map = {
+        "tunisianet": TunisianetAdapter,
+        "spacenet": SpaceNetAdapter,
+        "electro-tounes": ElectroTounesAdapter,
+        "mytek": MytekAdapter,
+        "wiki": WikiAdapter,
+    }
 
     db = SessionLocal()
     try:
         job = db.scalar(
             select(ScrapeJob)
             .where(ScrapeJob.id == job_id)
-            .options(selectinload(ScrapeJob.shop_tasks))
+            .options(selectinload(ScrapeJob.shop_tasks).selectinload(ShopTask.shop))
         )
         if not job or not job.shop_tasks:
             return
 
-        products_per_shop = [214, 96, 150, 80, 110]
-        for idx, task in enumerate(job.shop_tasks):
-            if task.status == ShopTaskStatus.COMPLETED:
+        for task in job.shop_tasks:
+            if task.status in (ShopTaskStatus.COMPLETED, ShopTaskStatus.FAILED):
                 continue
 
-            # 1. Start scanning this shop
+            shop = task.shop
             start_shop_task(db, task.id)
             db.commit()
-            time.sleep(2.0)
 
-            # 2. Complete scanning this shop
-            count = products_per_shop[idx % len(products_per_shop)]
-            complete_shop_task(db, task.id, products_found=count)
-            db.commit()
-            time.sleep(1.0)
+            adapter_cls = adapter_map.get(shop.slug) if shop else None
+            if not adapter_cls:
+                count = (
+                    db.scalar(
+                        select(func.count(ProductOffer.id)).where(ProductOffer.shop_id == shop.id)
+                    )
+                    if shop
+                    else 0
+                )
+                complete_shop_task(db, task.id, products_found=count or 0)
+                db.commit()
+                continue
+
+            kwargs = {"max_pages": max_pages}
+            if shop.slug == "spacenet":
+                kwargs["delay_seconds"] = 1.0
+
+            try:
+                adapter = adapter_cls(**kwargs)
+                try:
+                    products_data = adapter.products()
+                    offers_data = adapter.offers()
+                finally:
+                    adapter.close()
+
+                count = _persist_scraped_items(db, shop, products_data, offers_data)
+                complete_shop_task(db, task.id, products_found=count)
+                db.commit()
+            except Exception as exc:
+                log.warning("Scraper failed for shop %s: %s", getattr(shop, "slug", "unknown"), exc)
+                fail_shop_task(db, task.id, error_message=str(exc)[:160])
+                db.commit()
     except Exception as e:
-        log.error("Error in simulate_job_progress: %s", e)
+        log.error("Error running scrape job %s: %s", job_id, e)
     finally:
         db.close()
+
+
+simulate_job_progress = run_scrape_job

@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     qdrant_api_key: str = ""
 
     # Semantic search indexing (python -m scripts.index_catalog)
-    embedding_model: str = "intfloat/multilingual-e5-small"
+    embedding_model: str = "sentence-transformers/paraphrase-multilingual-mpnet-base-v2"
     embedding_batch_size: int = 32
     qdrant_products_collection: str = "products"
     qdrant_chunks_collection: str = "product_chunks"
@@ -36,6 +36,17 @@ class Settings(BaseSettings):
     # Rate limiting
     trust_proxy_headers: bool = False
     rate_limit_enabled: bool = True
+
+    # First scan: "live" reads each selected shop with its adapter and falls back to
+    # the products already saved for that shop; "catalog" only uses the saved products.
+    scan_mode: str = "live"
+    # Product pages read per shop during a scan, at most (SpaceNet waits 10 s
+    # between pages, so it reaches fewer within the time budget).
+    scan_max_products: int = 40
+    # Seconds spent reading one shop during a scan; what was read is kept.
+    scan_shop_seconds: float = 120
+    # Product pages read within this many hours are not fetched again.
+    scan_fresh_hours: float = 12
 
 
 settings = Settings()

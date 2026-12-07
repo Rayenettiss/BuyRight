@@ -1,11 +1,28 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, Path
+import asyncio
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, WebSocket
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
+from app.core.errors import AppError
+from app.core.security import decode_token
+from app.models.jobs import JobStatus
 from app.models.user import User
 from app.schemas.jobs import FirstScrapeRequest, ScrapeJobCreated, ScrapeJobRead
 from app.services import jobs
+from app.services.scan_events import hub
+from app.services.scan_runner import run_scan_job
+
+log = logging.getLogger("app")
+
+AUTH_TIMEOUT = 5.0
+POLL_SECONDS = 1.0
+WS_BAD_TOKEN = 4401
+WS_NOT_FOUND = 4404
+_FINISHED = (JobStatus.COMPLETED, JobStatus.PARTIAL, JobStatus.FAILED)
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -21,6 +38,8 @@ def create_first_scrape(
     created = jobs.create_first_scrape(db, user, body.shop_ids if body else None)
     if body and body.simulate:
         background_tasks.add_task(jobs.simulate_job_progress, created.id)
+    else:
+        background_tasks.add_task(run_scan_job, created.id)
     return created
 
 
@@ -54,3 +73,111 @@ def list_jobs(
 ):
     """List all scrape jobs for the current user (newest first)."""
     return jobs.list_jobs(db, user)
+
+
+def _authorize(db: Session, token: str, job_id: int) -> dict | int:
+    """The snapshot of the job, or the WebSocket close code to use."""
+    try:
+        user_id = decode_token(token, "access")
+    except AppError:
+        return WS_BAD_TOKEN
+    user = db.get(User, user_id)
+    if user is None:
+        return WS_BAD_TOKEN
+    try:
+        snapshot = jobs.job_snapshot(db, user, job_id)
+    except AppError:
+        return WS_NOT_FOUND  # unknown job, or someone else's
+    db.commit()  # read only: hands the connection back while we wait for events
+    return snapshot
+
+
+def _poll(db: Session, user_id: int, job_id: int) -> dict | None:
+    user = db.get(User, user_id)
+    snapshot = jobs.job_snapshot(db, user, job_id) if user else None
+    db.commit()
+    return snapshot
+
+
+@router.websocket("/{job_id}/ws")
+async def job_events(websocket: WebSocket, job_id: int, db: Session = Depends(get_db)) -> None:
+    """Live progress of a job. Protocol (JSON text messages):
+
+    client -> server, within 5 s of connecting: ``{"type":"auth","token":"<access token>"}``
+    (not in the URL: URLs end up in logs). Bad or missing token: close 4401; job not
+    found or not the user's: close 4404.
+
+    server -> client: ``snapshot`` (the job as GET /jobs/{id}, plus ``pages_planned``
+    and ``pages_done`` per task), then ``task``, ``product`` and ``job`` events, then
+    ``done`` and a normal close (1000). A finished job gets snapshot + done.
+    """
+    await websocket.accept()
+    try:
+        message = await asyncio.wait_for(websocket.receive_json(), AUTH_TIMEOUT)
+        token = message["token"] if message.get("type") == "auth" else None
+    except Exception:
+        token = None
+    if not isinstance(token, str):
+        await websocket.close(WS_BAD_TOKEN)
+        return
+    # Subscribe before reading the state, so no event falls between the two.
+    sub = hub.subscribe(job_id)
+    try:
+        snapshot = await run_in_threadpool(_authorize, db, token, job_id)
+        if isinstance(snapshot, int):
+            await websocket.close(snapshot)
+            return
+        await websocket.send_json(snapshot)
+        user_id = decode_token(token, "access")
+        if snapshot["status"] in _FINISHED:
+            await websocket.send_json(
+                {"type": "done", "status": snapshot["status"], "total_products": snapshot["total_products"]}
+            )
+            await websocket.close(1000)
+            return
+        last = {t["id"]: (t["status"], t["products_found"]) for t in snapshot["shop_tasks"]}
+        while True:
+            event = await sub.get(timeout=POLL_SECONDS)
+            if event is None:
+                if hub.progress(job_id) is not None:
+                    continue  # the scan runs here: events will come
+                # The scan is not (yet) running in this process: follow the database.
+                polled = await run_in_threadpool(_poll, db, user_id, job_id)
+                if polled is None:
+                    break
+                for task in polled["shop_tasks"]:
+                    state = (task["status"], task["products_found"])
+                    if last.get(task["id"]) != state:
+                        last[task["id"]] = state
+                        await websocket.send_json(
+                            {
+                                "type": "task",
+                                "task_id": task["id"],
+                                "shop_id": task["shop_id"],
+                                "shop_name": task["shop_name"],
+                                "status": task["status"],
+                                "progress_pct": task["progress_pct"],
+                                "pages_planned": 0,
+                                "pages_done": 0,
+                                "products_found": task["products_found"],
+                            }
+                        )
+                if polled["status"] in _FINISHED:
+                    await websocket.send_json(
+                        {"type": "job", "status": polled["status"], "progress_pct": 100}
+                    )
+                    event = {
+                        "type": "done",
+                        "status": polled["status"],
+                        "total_products": polled["total_products"],
+                    }
+                else:
+                    continue
+            await websocket.send_json(event)
+            if event["type"] == "done":
+                await websocket.close(1000)
+                return
+    except Exception as exc:  # client gone (or a send failed): just stop
+        log.debug("Job %s websocket ended: %s", job_id, exc)
+    finally:
+        sub.close()

@@ -1134,6 +1134,8 @@ export interface components {
             score_breakdown: components["schemas"]["ScoreBreakdownRead"] | null;
             /** Reasons */
             reasons: components["schemas"]["ReasonRead"][];
+            /** Last Seen At */
+            last_seen_at: string | null;
             /** Has Budget */
             has_budget: boolean;
         };
@@ -1170,6 +1172,8 @@ export interface components {
             score_breakdown: components["schemas"]["ScoreBreakdownRead"] | null;
             /** Reasons */
             reasons: components["schemas"]["ReasonRead"][];
+            /** Last Seen At */
+            last_seen_at: string | null;
         };
         /** ProductListPage */
         ProductListPage: {
@@ -1222,7 +1226,7 @@ export interface components {
          * ProductSort
          * @enum {string}
          */
-        ProductSort: "verdict" | "price_asc" | "price_desc" | "score";
+        ProductSort: "verdict" | "price_asc" | "price_desc" | "score" | "newest";
         /** ProfileIn */
         ProfileIn: {
             /** Full Name */
@@ -1435,6 +1439,11 @@ export interface components {
             started_at: string | null;
             /** Finished At */
             finished_at: string | null;
+            /**
+             * Progress Pct
+             * @default 0
+             */
+            progress_pct: number;
         };
         /**
          * ShopTaskStatus

@@ -390,3 +390,20 @@ body {
   font-size: var(--type-body-font-size);
   line-height: var(--type-body-line-height);
 }
+
+/* Live finds: a card that has just arrived fades and slides in. */
+@keyframes live-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live-card-in {
+    animation: live-card-in 400ms ease-out both;
+  }
+}
