@@ -249,7 +249,7 @@ class BudgetIn(BaseModel):
     payday_amount: Decimal = Field(ge=0)
     payday_day: int = Field(ge=1, le=31)
     savings: Decimal = Field(ge=0)
-    monthly_purchase_limit: Decimal = Field(ge=0)
+    monthly_purchase_limit: Decimal | None = Field(default=None, ge=0)
     max_instalment: Decimal = Field(ge=0)
     payment_methods: list[str] = Field(default_factory=list)
 

@@ -84,7 +84,7 @@ export async function saveBudget(body: {
   payday_amount: Money;
   payday_day: number;
   savings: Money;
-  monthly_purchase_limit: Money;
+  monthly_purchase_limit?: Money | null;
   max_instalment: Money;
   payment_methods?: string[];
 }) {

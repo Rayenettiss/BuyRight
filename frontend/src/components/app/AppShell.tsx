@@ -46,8 +46,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
   if (setup.isPending || mustOnboard) return <SessionSkeleton />;
 
-  // The first of the money or budget screens still to do (rule 20), else the budget.
-  const budgetHref = `/onboarding?step=${stepOf(setup.data?.readiness.missing_for_verdicts[0] ?? "budget")}`;
+  // The first of the money or budget screens still to do (rule 20), else the wallet.
+  const budgetHref = hasVerdicts
+    ? "/wallet"
+    : `/onboarding?step=${stepOf(setup.data?.readiness.missing_for_verdicts[0] ?? "budget")}`;
 
   if (setup.isError) {
     return <ConnectionProblem error={setup.error} retrying={false} onRetry={() => void setup.refetch()} />;
