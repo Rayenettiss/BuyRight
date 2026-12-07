@@ -1226,7 +1226,7 @@ export interface components {
          * ProductSort
          * @enum {string}
          */
-        ProductSort: "verdict" | "price_asc" | "price_desc" | "score" | "newest" | "name_asc";
+        ProductSort: "verdict" | "price_asc" | "price_desc" | "score" | "newest" | "name_asc" | "relevance";
         /** ProfileIn */
         ProfileIn: {
             /** Full Name */
