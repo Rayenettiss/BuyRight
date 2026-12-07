@@ -1,5 +1,5 @@
-import { PagePlaceholder } from "@/components/app/PagePlaceholder";
+import { WishlistClient } from "@/components/wishlist/WishlistClient";
 
 export default function WishlistPage() {
-  return <PagePlaceholder title="Wishlist" description="Products you saved, with their verdict kept up to date." />;
+  return <WishlistClient />;
 }
