@@ -1896,7 +1896,7 @@ export interface components {
             /** Savings */
             savings: number | string;
             /** Monthly Purchase Limit */
-            monthly_purchase_limit: number | string;
+            monthly_purchase_limit?: number | string | null;
             /** Max Instalment */
             max_instalment: number | string;
             /** Payment Methods */
