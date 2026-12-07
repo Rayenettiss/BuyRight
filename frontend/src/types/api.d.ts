@@ -311,6 +311,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search */
+        post: operations["search_api_v1_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/{search_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Search */
+        get: operations["get_search_api_v1_search__search_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Search History */
+        get: operations["list_search_history_api_v1_search_history_get"];
+        put?: never;
+        post?: never;
+        /** Clear Search History */
+        delete: operations["clear_search_history_api_v1_search_history_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search-history/{search_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Search History */
+        get: operations["get_search_history_api_v1_search_history__search_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Search History */
+        delete: operations["delete_search_history_api_v1_search_history__search_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/preferences": {
         parameters: {
             query?: never;
@@ -1043,6 +1113,17 @@ export interface components {
             last_checked_at: string | null;
             shop: components["schemas"]["ShopRead"];
         };
+        /** ParsedQueryRead */
+        ParsedQueryRead: {
+            /** Text */
+            text: string | null;
+            /** Price Min */
+            price_min: string | null;
+            /** Price Max */
+            price_max: string | null;
+            /** Understood */
+            understood: string[];
+        };
         /** PastPurchaseIn */
         PastPurchaseIn: {
             /** Label */
@@ -1226,7 +1307,7 @@ export interface components {
          * ProductSort
          * @enum {string}
          */
-        ProductSort: "verdict" | "price_asc" | "price_desc" | "score" | "newest";
+        ProductSort: "verdict" | "price_asc" | "price_desc" | "score" | "newest" | "relevance";
         /** ProfileIn */
         ProfileIn: {
             /** Full Name */
@@ -1327,6 +1408,141 @@ export interface components {
             /** Shop Tasks */
             shop_tasks: components["schemas"]["ShopTaskRead"][];
         };
+        /** SearchHistoryDetail */
+        SearchHistoryDetail: {
+            /** Id */
+            id: number;
+            type: components["schemas"]["SearchType"];
+            /** Query */
+            query: string | null;
+            /** Label */
+            label: string;
+            /** Category Id */
+            category_id: number | null;
+            /** Result Count */
+            result_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Results */
+            results: components["schemas"]["SearchResultItem"][];
+            /** Has Budget */
+            has_budget: boolean;
+        };
+        /**
+         * SearchHistoryItem
+         * @description One line of the "Recent searches" list.
+         */
+        SearchHistoryItem: {
+            /** Id */
+            id: number;
+            type: components["schemas"]["SearchType"];
+            /** Query */
+            query: string | null;
+            /** Label */
+            label: string;
+            /** Category Id */
+            category_id: number | null;
+            /** Result Count */
+            result_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** SearchHistoryPage */
+        SearchHistoryPage: {
+            /** Items */
+            items: components["schemas"]["SearchHistoryItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** SearchPage */
+        SearchPage: {
+            /** Search Id */
+            search_id: number;
+            /** Query */
+            query: string | null;
+            parsed: components["schemas"]["ParsedQueryRead"];
+            /** Items */
+            items: components["schemas"]["ProductListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Has Budget */
+            has_budget: boolean;
+        };
+        /** SearchRequest */
+        SearchRequest: {
+            /** Q */
+            q?: string | null;
+            /** Category Id */
+            category_id?: number | null;
+            /** Min Price */
+            min_price?: number | string | null;
+            /** Max Price */
+            max_price?: number | string | null;
+            /** Verdict */
+            verdict?: components["schemas"]["Verdict"][] | null;
+            /** @default verdict */
+            sort: components["schemas"]["ProductSort"];
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Page Size
+             * @default 20
+             */
+            page_size: number;
+        };
+        /**
+         * SearchResultItem
+         * @description A product a past search found, with its verdict recomputed for today.
+         */
+        SearchResultItem: {
+            /** Rank */
+            rank: number;
+            /** Product Id */
+            product_id: number;
+            /** Name */
+            name: string;
+            /** Brand */
+            brand: string | null;
+            /** Image Url */
+            image_url: string | null;
+            /** Price At Search */
+            price_at_search: string | null;
+            /** Price */
+            price: string | null;
+            /** Currency */
+            currency: string | null;
+            /** Shop Name */
+            shop_name: string | null;
+            /** Product Url */
+            product_url: string | null;
+            /** Available */
+            available: boolean;
+            verdict: components["schemas"]["Verdict"] | null;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * SearchType
+         * @enum {string}
+         */
+        SearchType: "text" | "photo";
         /** SectionState */
         SectionState: {
             key: components["schemas"]["SetupSection"];
@@ -2122,6 +2338,186 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProductDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_v1_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_search_api_v1_search__search_id__get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                sort?: components["schemas"]["ProductSort"];
+                /** @description Repeat to allow several: ?verdict=in_budget&verdict=stretch */
+                verdict?: components["schemas"]["Verdict"][] | null;
+            };
+            header?: never;
+            path: {
+                search_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_search_history_api_v1_search_history_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchHistoryPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_search_history_api_v1_search_history_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_search_history_api_v1_search_history__search_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchHistoryDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_search_history_api_v1_search_history__search_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

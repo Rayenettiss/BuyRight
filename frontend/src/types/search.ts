@@ -1,0 +1,12 @@
+import type { components } from "@/types/api";
+
+/** POST /api/v1/search and GET /api/v1/search/{id} (M6-04). */
+export type SearchRequest = components["schemas"]["SearchRequest"];
+export type SearchPage = components["schemas"]["SearchPage"];
+export type ParsedQuery = components["schemas"]["ParsedQueryRead"];
+
+/** GET /api/v1/search-history and GET /api/v1/search-history/{id} (M6-05). */
+export type SearchHistoryItem = components["schemas"]["SearchHistoryItem"];
+export type SearchHistoryPage = components["schemas"]["SearchHistoryPage"];
+export type SearchHistoryDetail = components["schemas"]["SearchHistoryDetail"];
+export type SearchResultItem = components["schemas"]["SearchResultItem"];
