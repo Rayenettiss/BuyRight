@@ -12,6 +12,7 @@ from app.models.profile import (
 )
 from app.models.search import SearchHistory, SearchResult, SearchType
 from app.models.user import User
+from app.models.wishlist import WishlistItem
 
 __all__ = [
     "Budget",
@@ -31,5 +32,6 @@ __all__ = [
     "ShopTask",
     "User",
     "WantedProduct",
+    "WishlistItem",
     "user_categories",
 ]
