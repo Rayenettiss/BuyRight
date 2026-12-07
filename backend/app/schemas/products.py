@@ -14,7 +14,6 @@ from app.schemas.catalog import OfferRead, ShopRead
 from app.verdict.types import Verdict
 
 
-
 class ProductSort(StrEnum):
     VERDICT = "verdict"  # rule 14: verdict, then score, then price (default)
     PRICE_ASC = "price_asc"

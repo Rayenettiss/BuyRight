@@ -3,7 +3,6 @@ import math
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 DEFAULT_SCAN_SHOP_SECONDS = 120.0
 
 

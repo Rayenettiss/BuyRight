@@ -3,8 +3,8 @@ from collections.abc import Generator
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, select, text
-from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session, sessionmaker
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.core.config import settings
