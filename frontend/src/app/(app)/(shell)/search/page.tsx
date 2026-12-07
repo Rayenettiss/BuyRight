@@ -1,5 +1,11 @@
-import { PagePlaceholder } from "@/components/app/PagePlaceholder";
+import { Suspense } from "react";
+import { SearchClient } from "@/components/search/SearchClient";
 
 export default function SearchPage() {
-  return <PagePlaceholder title="Search" description="Search for products in your shops by text or by photo." />;
+  // useSearchParams (?q=, ?id=) needs a Suspense boundary with Cache Components.
+  return (
+    <Suspense fallback={null}>
+      <SearchClient />
+    </Suspense>
+  );
 }

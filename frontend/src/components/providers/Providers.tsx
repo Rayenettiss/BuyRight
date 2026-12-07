@@ -1,5 +1,6 @@
 "use client";
 
+import { retryDelay, shouldRetry } from "@/lib/api/retry";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
@@ -13,7 +14,7 @@ export function Providers({ children }: ProvidersProps) {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
+          queries: { staleTime: 30_000, retry: shouldRetry, retryDelay, refetchOnWindowFocus: false },
         },
       }),
   );

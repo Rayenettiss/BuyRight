@@ -14,6 +14,7 @@ the list, with or without filters, and in its detail.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -126,22 +127,36 @@ def build_financial_context(user: User, today: date | None = None) -> FinancialC
 # ── Offers and verdicts ──────────────────────────────────────────────
 
 
-def _usable(offer: ProductOffer, shop_id: int | None = None) -> bool:
+def _usable(
+    offer: ProductOffer,
+    shop_id: int | None = None,
+    shop_ids: Collection[int] | None = None,
+) -> bool:
     return (
         offer.shop.is_active
         and offer.availability != UNAVAILABLE
         and (shop_id is None or offer.shop_id == shop_id)
+        and (shop_ids is None or offer.shop_id in shop_ids)
     )
 
 
-def best_offer(product: Product, shop_id: int | None = None) -> ProductOffer | None:
-    """Cheapest usable offer; ties go to the lowest offer id (stable)."""
-    offers = [offer for offer in product.offers if _usable(offer, shop_id)]
+def best_offer(
+    product: Product,
+    shop_id: int | None = None,
+    shop_ids: Collection[int] | None = None,
+) -> ProductOffer | None:
+    """Cheapest usable offer (in the given shop(s), if any); ties go to the lowest offer id."""
+    offers = [offer for offer in product.offers if _usable(offer, shop_id, shop_ids)]
     return min(offers, key=lambda offer: (offer.price, offer.id), default=None)
 
 
-def rate(product: Product, ctx: FinancialContext, shop_id: int | None = None) -> RatedProduct:
-    offer = best_offer(product, shop_id)
+def rate(
+    product: Product,
+    ctx: FinancialContext,
+    shop_id: int | None = None,
+    shop_ids: Collection[int] | None = None,
+) -> RatedProduct:
+    offer = best_offer(product, shop_id, shop_ids)
     if offer is None:
         return RatedProduct(
             product=product,
@@ -169,7 +184,7 @@ def last_seen_at(product: Product) -> datetime | None:
     return max(seen, default=None)
 
 
-def _sort_key(sort: ProductSort):
+def sort_key(sort: ProductSort):
     def price(item: RatedProduct) -> Decimal:
         assert item.best_offer is not None  # listed products always have one
         return item.best_offer.price
@@ -200,17 +215,19 @@ def _sort_key(sort: ProductSort):
     return by_verdict
 
 
-def score_catalog(
+def load_scored_set(
     db: Session,
     user: User,
     ctx: FinancialContext,
     qdrant: QdrantClient | None,
     embedder: Embedder | None,
-) -> dict[int, ScoreResult]:
-    """Scores of every product with a usable offer (the scored set, D6).
+) -> tuple[list[RatedProduct], dict[int, ScoreResult]]:
+    """Every product with a usable offer, rated on its best offer across all
+    active shops, and the scores of that set (the scored set, D6).
 
-    Each product is rated on its best offer across all active shops, whatever
-    shop the caller filters on.
+    The rated list is returned so a caller can filter it in Python without
+    loading the catalog a second time (its products carry offers, shops and
+    category).
     """
     usable_offer = (
         select(ProductOffer.id)
@@ -230,7 +247,22 @@ def score_catalog(
         )
     ).all()
     rated = [rate(product, ctx) for product in products]
-    return score_rated(db, user, ctx, rated, qdrant, embedder)
+    return rated, score_rated(db, user, ctx, rated, qdrant, embedder)
+
+
+def score_catalog(
+    db: Session,
+    user: User,
+    ctx: FinancialContext,
+    qdrant: QdrantClient | None,
+    embedder: Embedder | None,
+) -> dict[int, ScoreResult]:
+    """Scores of every product with a usable offer (the scored set, D6).
+
+    Each product is rated on its best offer across all active shops, whatever
+    shop the caller filters on.
+    """
+    return load_scored_set(db, user, ctx, qdrant, embedder)[1]
 
 
 def list_products(
@@ -292,7 +324,7 @@ def list_products(
     elif has_verdict is True:
         rated = [item for item in rated if item.result.verdict is not None]
 
-    rated.sort(key=_sort_key(sort))
+    rated.sort(key=sort_key(sort))
     start = (page - 1) * page_size
     return rated[start : start + page_size], len(rated), ctx.has_budget
 
