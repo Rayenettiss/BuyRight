@@ -32,7 +32,7 @@ export function AppHeader({ onOpenMenu, hasVerdicts, summary, loading, budgetHre
   const router = useRouter();
   const [query, setQuery] = useState("");
 
-  // Interface only for now: the search page is a placeholder.
+  // Opens the search page, which runs the search (M6-10).
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = query.trim();
