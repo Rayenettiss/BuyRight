@@ -20,7 +20,7 @@ if TYPE_CHECKING:
         PastPurchase,
         WantedProduct,
     )
-    from app.models.wallet import WalletTransaction
+    from app.models.wallet import PaydayDeposit, WalletTransaction
 
 
 class User(TimestampMixin, Base):
@@ -80,5 +80,8 @@ class User(TimestampMixin, Base):
     )
     categories: Mapped[list[Category]] = relationship(secondary="user_categories")
     wallet_transactions: Mapped[list[WalletTransaction]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    payday_deposits: Mapped[list[PaydayDeposit]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
