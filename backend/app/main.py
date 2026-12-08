@@ -26,6 +26,7 @@ from app.routers import (
     search,
     search_history,
     setup,
+    wallet,
     wishlist,
 )
 
@@ -75,6 +76,7 @@ app.include_router(preferences.router)
 app.include_router(onboarding.router)
 app.include_router(setup.router, prefix="/api/v1")
 app.include_router(financial.router)
+app.include_router(wallet.router)
 app.include_router(jobs.router, prefix="/api/v1")
 app.include_router(jobs.router)
 
