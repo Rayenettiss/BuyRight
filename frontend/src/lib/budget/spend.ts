@@ -47,10 +47,11 @@ export function spendLine(summary: SpendSummary): SpendLine {
         warn: false,
       };
     case "no_remainder":
+      // Kept for API compatibility: now means the % limit rounds to 0 DT.
       return {
         label: "You can spend",
         amount,
-        detail: "Nothing is left each month for your % limit",
+        detail: "Too little money available for your % limit",
         warn: true,
       };
     case "negative_available":

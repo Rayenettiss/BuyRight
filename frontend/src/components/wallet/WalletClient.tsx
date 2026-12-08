@@ -270,6 +270,12 @@ export function WalletClient() {
                 {formatDt(summary.monthly_purchase_remaining ?? "0")} left of{" "}
                 {formatDt(summary.monthly_purchase_limit ?? "0")}
               </p>
+              {summary.monthly_limit_mode === "percent" && summary.monthly_limit_percent ? (
+                <p className="text-small text-muted">
+                  {Number(summary.monthly_limit_percent)}% of{" "}
+                  {formatDt(Number(summary.available) + usedNum)} available this month
+                </p>
+              ) : null}
             </div>
           ) : (
             <p className="mt-2 text-small text-muted">No monthly limit</p>

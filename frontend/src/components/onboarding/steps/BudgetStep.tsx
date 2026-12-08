@@ -140,22 +140,22 @@ export function BudgetStep({ onComplete, onBack, onSkip, editing = false }: Step
       ? nextPayday(paydayDay).toLocaleDateString("en-GB", { day: "numeric", month: "long" })
       : null;
 
-  // Percent mode: the limit is a share of what is left each month (rule 1),
-  // so it moves when incomes or expenses change. Same rounding as the server.
-  const leftEachMonth = toNumber(summaryQuery.data?.monthly_remainder);
+  // Percent mode: a share of the money available to spend (rule 2), plus what was already
+  // counted this month so a purchase is not counted twice. Same rounding as the server.
+  const usedThisMonth = toNumber(summaryQuery.data?.monthly_purchase_used);
+  const limitBase = available + usedThisMonth; // `available` = live form values
   const limitPercent = toNumber(watched.monthly_limit_percent);
-  const percentLimit = Math.floor((Math.max(leftEachMonth, 0) * limitPercent) / 100);
+  const percentLimit = Math.floor((Math.max(limitBase, 0) * limitPercent) / 100);
   const fixedLimit = watched.monthly_purchase_limit ? toNumber(watched.monthly_purchase_limit) : null;
   const limitAmount = !limitOn ? null : limitMode === "percent" ? percentLimit : fixedLimit;
   // Same rule as the verdicts (rules 2, 4, 10): a purchase must fit the money available AND what is left of the limit.
-  const usedThisMonth = toNumber(summaryQuery.data?.monthly_purchase_used);
   const limitLeft = limitAmount === null ? null : Math.max(0, limitAmount - usedThisMonth);
   const spendNow = Math.max(0, limitLeft === null ? available : Math.min(available, limitLeft));
   const spendNote =
     available <= 0
       ? "Your savings and instalments use all your money"
       : limitOn && limitMode === "percent" && percentLimit <= 0
-        ? "Nothing is left each month for your % limit"
+        ? "Too little money available for your % limit"
         : limitLeft !== null && limitLeft <= 0
           ? "Monthly limit reached"
           : limitLeft !== null && limitLeft < available
@@ -304,7 +304,7 @@ export function BudgetStep({ onComplete, onBack, onSkip, editing = false }: Step
                   <>
                     <MoneyField
                       id="monthly_limit_percent"
-                      label="Share of what's left each month"
+                      label="Share of your available money"
                       suffix="%"
                       placeholder="30"
                       step="1"
@@ -314,8 +314,8 @@ export function BudgetStep({ onComplete, onBack, onSkip, editing = false }: Step
                     />
                     <p className="text-small text-muted" aria-live="polite">
                       {limitPercent > 0
-                        ? `= ${formatDT(percentLimit)} a month (${limitPercent}% of the ${formatDT(leftEachMonth)} left after your expenses and instalments). It updates when your income or expenses change.`
-                        : "Your limit will follow what's left each month after your expenses and instalments."}
+                        ? `= ${formatDT(percentLimit)} this month (${limitPercent}% of the ${formatDT(limitBase)} you have available to spend${usedThisMonth > 0 ? `, counting the ${formatDT(usedThisMonth)} already spent this month` : ""}). It updates when your wallet, savings or instalments change.`
+                        : "Your limit will be a share of the money you have available to spend."}
                     </p>
                   </>
                 ) : (
