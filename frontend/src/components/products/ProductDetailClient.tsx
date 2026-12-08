@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { PageContainer } from "@/components/app/PageContainer";
+import { AdvicePanel } from "@/components/products/AdvicePanel";
 import { GoToShopButton } from "@/components/products/GoToShopButton";
 import { VerdictBadge } from "@/components/products/VerdictBadge";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
@@ -316,6 +317,8 @@ function ProductDetailView({ product }: { product: ProductDetail }) {
           <ScoreSection product={product} />
         </div>
       </div>
+
+      {product.best_offer !== null ? <AdvicePanel productId={product.id} /> : null}
 
       {product.description ? (
         <section className="rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6">

@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = "BuyRight <no-reply@buyright.local>"
 
+    # AI explanations (Gemini). Empty key = the fixed template is used.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_timeout_seconds: float = 8.0
+
     # Rate limiting
     trust_proxy_headers: bool = False
     rate_limit_enabled: bool = True

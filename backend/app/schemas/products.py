@@ -4,6 +4,7 @@ Unlike /catalog/products (public, raw catalog), /products is personal: each
 product carries the verdict computed for the logged-in user's budget.
 """
 
+from datetime import date as date_type
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -101,3 +102,39 @@ class ProductDetail(BaseModel):
     # Still older than 24 hours after this request: the shop could not be asked.
     price_stale: bool = False
     has_budget: bool
+
+# ── Advice (GET /products/{id}/advice) ───────────────────────────────
+
+
+class AdviceFactRead(BaseModel):
+    # fits_now, wait_for_payday, instalment_plan, save_for, cannot_save, no_budget
+    code: str
+    text: str
+    amount: Decimal | None = None
+    date: date_type | None = None  # payday, or the day it becomes affordable
+    months: int | None = None
+    fits: bool | None = None  # instalment plan under the largest accepted instalment
+
+
+class SpecDifferenceRead(BaseModel):
+    name: str
+    this: str | None
+    other: str | None
+
+
+class AlternativeRead(BaseModel):
+    kind: str  # same_price, cheaper_fit, upgrade
+    product: ProductListItem
+    price_difference: Decimal  # the alternative's price minus this product's price
+    similarity: float | None
+    spec_differences: list[SpecDifferenceRead]
+
+
+class ProductAdvice(BaseModel):
+    product_id: int
+    has_budget: bool
+    # Written by AI from the facts below ("ai"), or the fixed template ("template").
+    explanation: str
+    explanation_source: str
+    facts: list[AdviceFactRead]
+    alternatives: list[AlternativeRead]

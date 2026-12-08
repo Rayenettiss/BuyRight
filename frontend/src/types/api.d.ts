@@ -311,6 +311,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/{product_id}/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Product Advice
+         * @description What the user can do about this product (wait for payday, instalments,
+         *     saving) and better options nearby, computed by rules; the paragraph is
+         *     worded by AI from those facts, or by a fixed template.
+         */
+        get: operations["get_product_advice_api_v1_products__product_id__advice_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/offers/{offer_id}/check": {
         parameters: {
             query?: never;
@@ -697,6 +719,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/wallet/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Wallet Transactions */
+        get: operations["list_wallet_transactions_api_v1_me_wallet_transactions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/top-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Top Up */
+        post: operations["create_top_up_api_v1_me_wallet_top_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Expense */
+        post: operations["create_expense_api_v1_me_wallet_expense_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/instalment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Instalment */
+        post: operations["create_instalment_api_v1_me_wallet_instalment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/transactions/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Wallet Transaction */
+        delete: operations["delete_wallet_transaction_api_v1_me_wallet_transactions__transaction_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/first-scrape": {
         parameters: {
             query?: never;
@@ -861,6 +968,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdviceFactRead */
+        AdviceFactRead: {
+            /** Code */
+            code: string;
+            /** Text */
+            text: string;
+            /** Amount */
+            amount?: string | null;
+            /** Date */
+            date?: string | null;
+            /** Months */
+            months?: number | null;
+            /** Fits */
+            fits?: boolean | null;
+        };
+        /** AlternativeRead */
+        AlternativeRead: {
+            /** Kind */
+            kind: string;
+            product: components["schemas"]["ProductListItem"];
+            /** Price Difference */
+            price_difference: string;
+            /** Similarity */
+            similarity: number | null;
+            /** Spec Differences */
+            spec_differences: components["schemas"]["SpecDifferenceRead"][];
+        };
         /** AuthResponse */
         AuthResponse: {
             /** Access Token */
@@ -931,6 +1065,26 @@ export interface components {
          * @enum {string}
          */
         CheckStatus: "ok" | "gone" | "unchecked";
+        /** ExpenseIn */
+        ExpenseIn: {
+            /**
+             * Label
+             * @example Headphones
+             */
+            label: string;
+            /**
+             * Amount
+             * @example 120
+             */
+            amount: number | string;
+            /**
+             * Counts Toward Limit
+             * @default true
+             */
+            counts_toward_limit: boolean;
+            /** Occurred On */
+            occurred_on?: string | null;
+        };
         /** FinancesIn */
         FinancesIn: {
             /** Incomes */
@@ -1303,6 +1457,21 @@ export interface components {
             /** Wanted Products */
             wanted_products: components["schemas"]["WantedProductPreference"][];
             rescan: components["schemas"]["RescanOut"];
+        };
+        /** ProductAdvice */
+        ProductAdvice: {
+            /** Product Id */
+            product_id: number;
+            /** Has Budget */
+            has_budget: boolean;
+            /** Explanation */
+            explanation: string;
+            /** Explanation Source */
+            explanation_source: string;
+            /** Facts */
+            facts: components["schemas"]["AdviceFactRead"][];
+            /** Alternatives */
+            alternatives: components["schemas"]["AlternativeRead"][];
         };
         /** ProductDetail */
         ProductDetail: {
@@ -1836,6 +2005,15 @@ export interface components {
             ok: boolean;
             rescan: components["schemas"]["RescanOut"];
         };
+        /** SpecDifferenceRead */
+        SpecDifferenceRead: {
+            /** Name */
+            name: string;
+            /** This */
+            this: string | null;
+            /** Other */
+            other: string | null;
+        };
         /** TokenPair */
         TokenPair: {
             /** Access Token */
@@ -1847,6 +2025,22 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+        };
+        /** TopUpIn */
+        TopUpIn: {
+            /**
+             * Amount
+             * @example 200
+             */
+            amount: number | string;
+            /**
+             * Label
+             * @default Top-up
+             * @example Payday top-up
+             */
+            label: string;
+            /** Occurred On */
+            occurred_on?: string | null;
         };
         /** UserRead */
         UserRead: {
@@ -1894,6 +2088,77 @@ export interface components {
          * @enum {string}
          */
         Verdict: "in_budget" | "stretch" | "over_budget";
+        /** WalletInstalmentIn */
+        WalletInstalmentIn: {
+            /**
+             * Label
+             * @example Laptop 6x
+             */
+            label: string;
+            /**
+             * Monthly Amount
+             * @example 250
+             */
+            monthly_amount: number | string;
+            /**
+             * Months Count
+             * @example 6
+             */
+            months_count: number;
+            /**
+             * Debit Day
+             * @example 8
+             */
+            debit_day?: number | null;
+            /** Start Date */
+            start_date?: string | null;
+            /**
+             * Counts Toward Limit
+             * @default true
+             */
+            counts_toward_limit: boolean;
+        };
+        /** WalletOperationOut */
+        WalletOperationOut: {
+            transaction: components["schemas"]["WalletTransactionOut"];
+            summary: components["schemas"]["FinancialSummaryOut"];
+        };
+        /**
+         * WalletOperationType
+         * @enum {string}
+         */
+        WalletOperationType: "top_up" | "expense" | "instalment";
+        /** WalletTransactionOut */
+        WalletTransactionOut: {
+            /** Id */
+            id: number;
+            kind: components["schemas"]["WalletOperationType"];
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: string;
+            /** Counts Toward Limit */
+            counts_toward_limit: boolean;
+            /** Instalment Id */
+            instalment_id: number | null;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** WalletTransactionsPage */
+        WalletTransactionsPage: {
+            /** Items */
+            items: components["schemas"]["WalletTransactionOut"][];
+            /** Total */
+            total: number;
+        };
         /** WantedProductInput */
         WantedProductInput: {
             /** Category Id */
@@ -2557,6 +2822,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_product_advice_api_v1_products__product_id__advice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductAdvice"];
                 };
             };
             /** @description Validation Error */
@@ -3354,6 +3650,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinancialSummaryOut"];
+                };
+            };
+        };
+    };
+    list_wallet_transactions_api_v1_me_wallet_transactions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletTransactionsPage"];
+                };
+            };
+        };
+    };
+    create_top_up_api_v1_me_wallet_top_up_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopUpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletOperationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_expense_api_v1_me_wallet_expense_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletOperationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_instalment_api_v1_me_wallet_instalment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletInstalmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletOperationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_wallet_transaction_api_v1_me_wallet_transactions__transaction_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
