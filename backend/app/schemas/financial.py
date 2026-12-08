@@ -5,7 +5,7 @@ GET  /me/financial-summary  → FinancialSummaryOut
 
 Business rules implemented:
   Rule 1  — monthly_remainder = incomes + other_incomes − fixed_expenses − instalments
-  Rule 2  — available = wallet_balance − savings − instalments_due_before_next_payday
+  Rule 2  — available = wallet_balance − savings − instalments still owed this pay cycle
   Rule 6  — if available < 0 → warning flag
 """
 
@@ -42,7 +42,6 @@ class InstalmentIn(BaseModel):
 
 class BudgetIn(BaseModel):
     starting_balance: Decimal = Field(Decimal("0"), examples=[500])
-    payday_amount: Decimal | None = Field(None, ge=0, examples=[1800])
     payday_day: int | None = Field(None, ge=1, le=31, examples=[25])
     savings: Decimal = Field(Decimal("0"), ge=0, examples=[200])
     monthly_purchase_limit: Decimal | None = Field(None, ge=0, examples=[600])
@@ -110,6 +109,7 @@ class FinancialSummaryOut(BaseModel):
     Rules:
       1  monthly_remainder = total_incomes − total_fixed_expenses − total_instalments
       2  available = wallet_balance − savings − instalments_before_next_payday
+         (the instalments still owed this pay cycle; 0 once the salary is deposited)
       6  negative_available_warning is True when available < 0
 
     Percent mode: monthly_purchase_limit = floor(p% × (available + monthly_purchase_used)).
@@ -140,4 +140,9 @@ class FinancialSummaryOut(BaseModel):
     limit_resets_on: date | None
 
     negative_available_warning: bool    # rule 6
-    payday_exceeds_remainder: bool      # rule 7
+    payday_exceeds_remainder: bool      # rule 7, deprecated (#115): always False
+
+    # The salary: what the next salary day adds to the wallet (rule 1 remainder, >= 0).
+    salary_received: bool               # this pay cycle's salary is already deposited
+    next_payday: date | None            # next salary day (None without a salary day)
+    next_payday_amount: Decimal         # 0 until the budget screen is saved

@@ -76,7 +76,6 @@ def test_percent_limit_base_counts_a_purchase_once(available, used, percent, lim
 
 BUDGET = {
     "starting_balance": "3000",
-    "payday_amount": "1500",
     "payday_day": 27,
     "savings": "0",
     "max_instalment": "0",

@@ -107,7 +107,6 @@ def test_get_budget_is_null_until_saved(client, db):
         Budget(
             user_id=user.id,
             starting_balance=Decimal("600"),
-            payday_amount=Decimal("800"),
             payday_day=27,
             savings=Decimal("150"),
             payment_methods=["card"],

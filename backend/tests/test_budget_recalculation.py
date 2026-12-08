@@ -88,7 +88,6 @@ def _seed_budget(client, headers) -> None:
             headers=headers,
             json={
                 "starting_balance": "1000",
-                "payday_amount": "800",
                 "payday_day": 27,
                 "savings": "0",
                 "monthly_purchase_limit": "600",
@@ -130,7 +129,6 @@ def test_changing_limits_recomputes_available_and_verdicts(client, db, catalog):
             headers=headers,
             json={
                 "starting_balance": "1600",
-                "payday_amount": "800",
                 "payday_day": 27,
                 "savings": "0",
                 "monthly_purchase_limit": None,
@@ -184,14 +182,13 @@ def test_changing_savings_below_zero_available_forces_all_over_budget(client, db
     headers = _user(db, "m505-negative@example.com")
     _seed_budget(client, headers)
 
-    # Set savings = 1200 with starting_balance = 1000, payday_amount = 800 -> available = -200
+    # Set savings = 1200 with starting_balance = 1000 -> available = -200
     assert (
         client.put(
             "/api/v1/budget",
             headers=headers,
             json={
                 "starting_balance": "1000",
-                "payday_amount": "800",
                 "payday_day": 27,
                 "savings": "1200",
                 "monthly_purchase_limit": "600",

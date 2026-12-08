@@ -2,14 +2,18 @@
 
 These implement the core business rules for M4-03:
   Rule 1 — monthly_remainder = incomes − fixed_expenses − instalments
-  Rule 2 — available = wallet_balance − savings − instalments_before_next_payday
+  Rule 2 — available = wallet_balance − savings − instalments the wallet still owes
+           in the current pay cycle (0 once the salary of the cycle is deposited:
+           the salary already left them out, see ``services/payday.py``)
   Rule 6 — if available < 0, every product is "over budget"
-  Rule 7 — warning when payday_amount > monthly_remainder
+  Rule 7 — deprecated: the payday deposit is the rule 1 remainder, so it can never
+           exceed it
   Rule 8 — variable income → min of monthly_history (or the declared amount)
 """
 
 from __future__ import annotations
 
+import calendar
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_DOWN, Decimal
@@ -39,16 +43,22 @@ class InstalmentData:
     monthly_amount: Decimal
     debit_day: int
     months_remaining: int          # already computed by the model
+    start_date: date | None = None  # first month of the instalment
+    months_count: int | None = None  # how many monthly debits in total
 
 
 @dataclass(frozen=True)
 class BudgetData:
     wallet_balance: Decimal = ZERO
-    payday_amount: Decimal | None = None
     payday_day: int | None = None
     savings: Decimal = ZERO
     monthly_purchase_limit: Decimal | None = None
     max_instalment: Decimal | None = None
+    # True when this pay cycle's salary is already in the wallet (rule 2 then reserves
+    # nothing: the salary was paid out net of the instalments).
+    salary_received: bool = False
+    # Debits before this day were never owed by the wallet (the budget did not exist).
+    owed_since: date | None = None
 
 
 class LimitMode(StrEnum):
@@ -168,35 +178,90 @@ def monthly_remainder(
     )
 
 
+def on_day(year: int, month: int, day: int) -> date:
+    return date(year, month, min(day, calendar.monthrange(year, month)[1]))
+
+
+def add_months(year: int, month: int, months: int) -> tuple[int, int]:
+    index = year * 12 + (month - 1) + months
+    return index // 12, index % 12 + 1
+
+
+def pay_cycle(payday_day: int, today: date) -> tuple[date, date]:
+    """The pay cycle containing *today*: ``(last payday, next payday)``.
+
+    A payday that falls on *today* has been received, so it starts the cycle.
+    Short months clamp the day (payday 31 → 28 February).
+    """
+    this_month = on_day(today.year, today.month, payday_day)
+    if this_month <= today:
+        year, month = add_months(today.year, today.month, 1)
+        return this_month, on_day(year, month, payday_day)
+    year, month = add_months(today.year, today.month, -1)
+    return on_day(year, month, payday_day), this_month
+
+
+def debit_dates(inst: InstalmentData, start: date, end: date) -> list[date]:
+    """Debit dates of *inst* with ``start <= date < end``.
+
+    The debit day is clamped to short months. A date counts when it is not before
+    the instalment's ``start_date`` and fewer than ``months_count`` months have
+    elapsed since it. Without a ``start_date`` the instalment simply counts while
+    ``months_remaining`` is positive.
+    """
+    if inst.start_date is None or inst.months_count is None:
+        if inst.months_remaining <= 0:
+            return []
+    dates: list[date] = []
+    year, month = start.year, start.month
+    while date(year, month, 1) < end:
+        d = on_day(year, month, inst.debit_day)
+        if start <= d < end:
+            if inst.start_date is None or inst.months_count is None:
+                dates.append(d)
+            else:
+                elapsed = (d.year - inst.start_date.year) * 12 + (d.month - inst.start_date.month)
+                if d >= inst.start_date and elapsed < inst.months_count:
+                    dates.append(d)
+        year, month = add_months(year, month, 1)
+    return dates
+
+
 def instalments_before_next_payday(
     instalments: list[InstalmentData],
     today: date,
     payday_day: int | None,
+    *,
+    salary_received: bool = False,
+    owed_since: date | None = None,
 ) -> Decimal:
-    """Rule 2 helper: sum of instalment debits due between *today* and
-    the next payday (exclusive).  If there is no payday, assume end-of-month."""
+    """Rule 2 helper: instalment debits the wallet still owes in this pay cycle.
+
+    Without a payday: debits from today to the end of the month (legacy). With one:
+    0 once this cycle's salary is deposited, otherwise every debit dated in
+    ``[max(cycle start, owed_since), next payday)``, past days included, because the
+    wallet never paid them. ``owed_since=None`` means "from today".
+    """
     if payday_day is None:
         # No payday configured → count debits from today to end of month
-        due = [
+        legacy = [
             inst.monthly_amount
             for inst in instalments
             if inst.months_remaining > 0 and inst.debit_day >= today.day
         ]
-        return sum(due, ZERO)
+        return sum(legacy, ZERO)
 
-    due: list[Decimal] = []
-    for inst in instalments:
-        if inst.months_remaining <= 0:
-            continue
-        # Wrap-around: today is day 20, payday is day 5 → range [20..31] + [1..4]
-        if today.day < payday_day:
-            if today.day <= inst.debit_day < payday_day:
-                due.append(inst.monthly_amount)
-        else:
-            # payday already passed or is today → next payday is next month
-            if inst.debit_day >= today.day or inst.debit_day < payday_day:
-                due.append(inst.monthly_amount)
-    return sum(due, ZERO)
+    if salary_received:
+        return ZERO
+    cycle_start, cycle_end = pay_cycle(payday_day, today)
+    start = max(cycle_start, owed_since or today)
+    return sum(
+        (
+            inst.monthly_amount * len(debit_dates(inst, start, cycle_end))
+            for inst in instalments
+        ),
+        ZERO,
+    )
 
 
 def available_to_spend(
@@ -204,8 +269,14 @@ def available_to_spend(
     instalments: list[InstalmentData],
     today: date,
 ) -> Decimal:
-    """Rule 2: available = wallet_balance − savings − instalments_before_next_payday."""
-    due = instalments_before_next_payday(instalments, today, budget.payday_day)
+    """Rule 2: available = wallet_balance − savings − instalments still owed this cycle."""
+    due = instalments_before_next_payday(
+        instalments,
+        today,
+        budget.payday_day,
+        salary_received=budget.salary_received,
+        owed_since=budget.owed_since,
+    )
     return budget.wallet_balance - budget.savings - due
 
 
@@ -214,12 +285,6 @@ def is_negative_available(available: Decimal) -> bool:
     return available < ZERO
 
 
-def payday_exceeds_remainder(
-    payday_amount: Decimal | None,
-    remainder: Decimal,
-) -> bool:
-    """Rule 7: warn when the payday deposit is higher than what's left after
-    subtracting all obligations."""
-    if payday_amount is None:
-        return False
-    return payday_amount > remainder
+def payday_deposit_amount(remainder: Decimal) -> Decimal:
+    """What a salary day adds to the wallet: the rule 1 remainder, never below 0."""
+    return max(remainder, ZERO)

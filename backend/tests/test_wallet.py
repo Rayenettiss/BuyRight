@@ -44,7 +44,6 @@ def test_summary_and_verdict_context_reflect_wallet_transactions_and_instalments
     today = date(2026, 12, 8)
     budget = SimpleNamespace(
         starting_balance=Decimal("1000"),
-        payday_amount=Decimal("2000"),
         payday_day=25,
         savings=Decimal("200"),
         monthly_purchase_limit=Decimal("600"),
