@@ -228,3 +228,40 @@ def test_switching_the_limit_off_keeps_its_settings(client, user, product):
     assert Decimal(summary["spendable_now"]) == Decimal("3000")
     assert summary["spendable_reason"] == "available"
     assert _verdict(client, user, product) == "in_budget"
+
+
+# ── The card says what blocks a product ──
+
+
+def _listed(client, headers, product):
+    items = client.get("/api/v1/products", headers=headers).json()["items"]
+    return next(item for item in items if item["id"] == product.id)
+
+
+def test_list_item_says_the_monthly_limit_blocks(client, user, product):
+    client.put("/api/v1/budget", headers=user, json={**BUDGET, "monthly_purchase_limit": "200"})
+
+    item = _listed(client, user, product)  # 300 DT > 200 DT left
+
+    assert item["blocker"]["code"] == "monthly_limit"
+    assert Decimal(item["blocker"]["amount"]) == Decimal("200")
+    assert "Above your monthly limit (200 DT left)" in item["blocker"]["text"]
+
+
+def test_list_item_has_no_blocker_when_it_fits(client, user, product):
+    client.put("/api/v1/budget", headers=user, json={**BUDGET, "monthly_purchase_limit": "400"})
+
+    item = _listed(client, user, product)
+
+    assert item["verdict"] == "in_budget"
+    assert item["blocker"] is None
+
+
+def test_list_item_has_no_limit_blocker_when_the_limit_is_off(client, user, product):
+    off = {**BUDGET, "monthly_limit_mode": "off", "monthly_purchase_limit": "200"}
+    client.put("/api/v1/budget", headers=user, json=off)
+
+    item = _listed(client, user, product)
+
+    assert item["verdict"] == "in_budget"
+    assert item["blocker"] is None

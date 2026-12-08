@@ -17,6 +17,7 @@ from app.schemas.catalog import OfferRead, ShopRead
 from app.schemas.products import (
     AdviceFactRead,
     AlternativeRead,
+    BlockerRead,
     InstalmentOptionRead,
     ProductAdvice,
     ProductDetail,
@@ -32,6 +33,7 @@ from app.services import offer_check
 from app.services import products as service
 from app.services.embedder import Embedder
 from app.services.explainer import GeminiExplainer, explain, get_explainer
+from app.verdict.engine import blocker_text
 from app.verdict.types import Verdict
 
 router = APIRouter(prefix="/api/v1/products", tags=["products"])
@@ -53,6 +55,17 @@ def _reasons(item: service.RatedProduct) -> list[ReasonRead]:
     return [ReasonRead(code=str(r.code), text=r.text) for r in item.reasons]
 
 
+def _blocker(item: service.RatedProduct) -> BlockerRead | None:
+    result = item.result
+    if result.blocker is None:
+        return None
+    return BlockerRead(
+        code=str(result.blocker),
+        text=blocker_text(result.blocker, result.blocker_amount),
+        amount=result.blocker_amount,
+    )
+
+
 def _list_item(item: service.RatedProduct) -> ProductListItem:
     offer = item.best_offer
     assert offer is not None  # the list only keeps products with a usable offer
@@ -72,6 +85,7 @@ def _list_item(item: service.RatedProduct) -> ProductListItem:
         offers_count=len(product.offers),
         verdict=item.result.verdict,
         reason=item.result.reason,
+        blocker=_blocker(item),
         score=item.score,
         score_breakdown=_breakdown(item),
         reasons=_reasons(item),
