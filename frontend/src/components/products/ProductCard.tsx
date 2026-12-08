@@ -95,7 +95,10 @@ export function ProductCard({ product, showVerdict = true, reserveReason = false
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="font-display text-figure text-ink">{formatPrice(product.price, product.currency)}</p>
-            <p className="text-small text-muted">at {product.shop.name}</p>
+            <p className="text-small text-muted">
+              at {product.shop.name}
+              {product.price_stale ? " · price to confirm" : ""}
+            </p>
           </div>
           {showVerdict && product.score !== null ? (
             <p className="shrink-0 text-small text-muted">

@@ -58,6 +58,9 @@ class ProductListItem(BaseModel):
     reasons: list[ReasonRead]  # up to 3, strongest first
     # When a shop last read one of its offers (the freshest); None if never read.
     last_seen_at: datetime | None
+    # The price used for the verdict was read more than 24 hours ago (or never):
+    # the product page checks it again before showing "Fits your budget" (M7-04).
+    price_stale: bool = False
 
 
 class ProductListPage(BaseModel):
@@ -95,4 +98,6 @@ class ProductDetail(BaseModel):
     score_breakdown: ScoreBreakdownRead | None
     reasons: list[ReasonRead]  # [] when no shop has the product available
     last_seen_at: datetime | None  # freshest offer's last_checked_at
+    # Still older than 24 hours after this request: the shop could not be asked.
+    price_stale: bool = False
     has_budget: bool
