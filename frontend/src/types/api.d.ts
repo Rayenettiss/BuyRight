@@ -462,7 +462,10 @@ export interface paths {
         };
         /** Get Preferences */
         get: operations["get_preferences_api_v1_preferences_get"];
-        /** Replace Preferences */
+        /**
+         * Replace Preferences
+         * @description Replace categories and wanted products; a change starts a new scan.
+         */
         put: operations["replace_preferences_api_v1_preferences_put"];
         post?: never;
         delete?: never;
@@ -597,7 +600,10 @@ export interface paths {
         };
         /** Get My Shops */
         get: operations["get_my_shops_api_v1_me_shops_get"];
-        /** Replace My Shops */
+        /**
+         * Replace My Shops
+         * @description Replace the user's shops; a change starts a new scan (after the first one).
+         */
         put: operations["replace_my_shops_api_v1_me_shops_put"];
         post?: never;
         delete?: never;
@@ -632,7 +638,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save Shopping */
+        /**
+         * Save Shopping
+         * @description Save the shopping section; changed categories, shops or wanted products
+         *     start a new scan (only after the first scan: the scan screen starts that one).
+         */
         put: operations["save_shopping_api_v1_me_shopping_put"];
         post?: never;
         delete?: never;
@@ -1170,6 +1180,15 @@ export interface components {
             /** Shop Ids */
             shop_ids: number[];
         };
+        /**
+         * MyShopsSaved
+         * @description PUT /me/shops: the saved shops and the scan they started, if any.
+         */
+        MyShopsSaved: {
+            /** Shop Ids */
+            shop_ids: number[];
+            rescan: components["schemas"]["RescanOut"];
+        };
         /** OfferCheckRead */
         OfferCheckRead: {
             status: components["schemas"]["CheckStatus"];
@@ -1273,6 +1292,17 @@ export interface components {
             categories: components["schemas"]["PreferenceCategory"][];
             /** Wanted Products */
             wanted_products: components["schemas"]["WantedProductPreference"][];
+        };
+        /**
+         * PreferencesSaved
+         * @description PUT /preferences: the saved preferences and the scan they started, if any.
+         */
+        PreferencesSaved: {
+            /** Categories */
+            categories: components["schemas"]["PreferenceCategory"][];
+            /** Wanted Products */
+            wanted_products: components["schemas"]["WantedProductPreference"][];
+            rescan: components["schemas"]["RescanOut"];
         };
         /** ProductDetail */
         ProductDetail: {
@@ -1467,6 +1497,19 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /**
+         * RescanOut
+         * @description A scan started after the user changed categories, shops or wanted products.
+         *
+         *     status: started (job_id is the new scan), not_needed, already_running,
+         *     not_ready (setup no longer allows a scan).
+         */
+        RescanOut: {
+            /** Status */
+            status: string;
+            /** Job Id */
+            job_id?: number | null;
         };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
@@ -1786,6 +1829,12 @@ export interface components {
             shop_ids?: number[];
             /** Past Purchases */
             past_purchases?: components["schemas"]["PastPurchaseIn"][];
+        };
+        /** ShoppingSaved */
+        ShoppingSaved: {
+            /** Ok */
+            ok: boolean;
+            rescan: components["schemas"]["RescanOut"];
         };
         /** TokenPair */
         TokenPair: {
@@ -2873,7 +2922,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PreferencesResponse"];
+                    "application/json": components["schemas"]["PreferencesSaved"];
                 };
             };
             /** @description Validation Error */
@@ -3156,7 +3205,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MyShopsOut"];
+                    "application/json": components["schemas"]["MyShopsSaved"];
                 };
             };
             /** @description Validation Error */
@@ -3242,7 +3291,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ShoppingSaved"];
                 };
             };
             /** @description Validation Error */

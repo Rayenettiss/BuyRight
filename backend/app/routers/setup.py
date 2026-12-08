@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -24,7 +24,9 @@ from app.models.profile import Category, Instalment, PastPurchase, user_shops
 from app.models.user import User
 from app.schemas.financial import BudgetIn as FinancialBudgetIn
 from app.schemas.financial import FinancialProfileIn
+from app.schemas.jobs import RescanOut
 from app.schemas.preferences import PreferencesReplace, WantedProductInput
+from app.services import rescan
 from app.services.financial_profile import apply_financial_profile, save_profile_fields
 from app.services.onboarding import sync_setup_flag
 from app.services.preferences import (
@@ -313,6 +315,12 @@ class MyShopsOut(BaseModel):
     shop_ids: list[int]
 
 
+class MyShopsSaved(MyShopsOut):
+    """PUT /me/shops: the saved shops and the scan they started, if any."""
+
+    rescan: RescanOut
+
+
 def _my_shop_ids(db: Session, user: User) -> list[int]:
     return list(
         db.scalars(
@@ -361,13 +369,16 @@ def apply_shops(db: Session, user: User, shop_ids: list[int]) -> None:
     db.flush()
 
 
-@router.put("/me/shops", response_model=MyShopsOut)
+@router.put("/me/shops", response_model=MyShopsSaved)
 def replace_my_shops(
     body: MyShopsIn,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> MyShopsOut:
+) -> MyShopsSaved:
+    """Replace the user's shops; a change starts a new scan (after the first one)."""
     shop_ids = check_shops(db, body.shop_ids)
+    before = rescan.scan_inputs(db, user)
     try:
         apply_shops(db, user, shop_ids)
         sync_setup_flag(db, user)
@@ -375,7 +386,10 @@ def replace_my_shops(
     except Exception:
         db.rollback()
         raise
-    return MyShopsOut(shop_ids=shop_ids)
+    started = rescan.rescan_if_changed(db, user, before, background_tasks)
+    return MyShopsSaved(
+        shop_ids=shop_ids, rescan=RescanOut(status=started.status, job_id=started.job_id)
+    )
 
 
 # ---------- Products the user already bought ----------
@@ -499,12 +513,20 @@ class ShoppingIn(BaseModel):
     past_purchases: list[PastPurchaseIn] = Field(default_factory=list)
 
 
-@router.put("/me/shopping")
+class ShoppingSaved(BaseModel):
+    ok: bool
+    rescan: RescanOut
+
+
+@router.put("/me/shopping", response_model=ShoppingSaved)
 def save_shopping(
     body: ShoppingIn,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> ShoppingSaved:
+    """Save the shopping section; changed categories, shops or wanted products
+    start a new scan (only after the first scan: the scan screen starts that one)."""
     # Everything is checked before anything changes: all of it is saved, or nothing.
     preferences = PreferencesReplace(
         categories=body.categories, wanted_products=body.wanted_products
@@ -513,6 +535,7 @@ def save_shopping(
     new_names = clean_category_names(body.new_categories)
     shop_ids = check_shops(db, body.shop_ids)
     check_past_purchases(db, body.past_purchases)
+    before = rescan.scan_inputs(db, user)
     try:
         for created in get_or_create_categories(db, new_names):
             if created.id not in {category.id for category in categories}:
@@ -525,4 +548,5 @@ def save_shopping(
     except Exception:
         db.rollback()
         raise
-    return {"ok": True}
+    started = rescan.rescan_if_changed(db, user, before, background_tasks)
+    return ShoppingSaved(ok=True, rescan=RescanOut(status=started.status, job_id=started.job_id))
