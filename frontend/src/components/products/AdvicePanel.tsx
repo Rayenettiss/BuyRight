@@ -15,7 +15,7 @@ import {
 import { toVerdictStatus } from "@/types/products";
 
 const KIND_LABELS: Record<string, string> = {
-  same_price: "Same price, better fit",
+  same_price: "Similar price, better fit",
   cheaper_fit: "Fits your budget today",
   upgrade: "Upgrade",
 };
