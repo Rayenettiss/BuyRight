@@ -145,9 +145,25 @@ def compute_verdict(
             cash_allowed=cash_allowed,
             feasible_instalment=feasible,
             stretch_via=_stretch_via(after_payday, feasible, small_overshoot),
+            over_limit=not within_limit,
         )
 
     # ── Rule 12: OVER_BUDGET ────────────────────────────────────────
+    over_limit = not within_limit
+    if over_limit and within_available:
+        # Only the monthly limit blocks it: saving more changes nothing.
+        assert ctx.monthly_limit_remaining is not None
+        return VerdictResult(
+            verdict=Verdict.OVER_BUDGET,
+            reason=(
+                f"This {format_dt(price)} DT product fits your available amount "
+                f"({format_dt(ctx.available_amount)} DT) but is above what is left of "
+                f"your monthly shopping limit ({format_dt(ctx.monthly_limit_remaining)} DT)."
+            ),
+            cash_allowed=False,
+            months_to_save=None,
+            over_limit=True,
+        )
     return VerdictResult(
         verdict=Verdict.OVER_BUDGET,
         reason=_over_budget_reason(price, ctx),
@@ -155,6 +171,7 @@ def compute_verdict(
         months_to_save=_months_to_save(
             price, ctx.available_amount, ctx.monthly_remainder
         ),
+        over_limit=over_limit,
     )
 
 
@@ -265,6 +282,16 @@ def _stretch_reason(
             f"(max instalment: {format_dt(ctx.max_instalment)} DT)."
         )
 
+    if small_overshoot and price <= ctx.available_amount:
+        # Only the monthly limit is exceeded (rule 11c applies to it too).
+        assert ctx.monthly_limit_remaining is not None
+        limit = ctx.monthly_limit_remaining
+        pct = ((price - limit) / limit * 100).quantize(Decimal(1)) if limit > 0 else Decimal(0)
+        return (
+            f"This {format_dt(price)} DT product is slightly above what is left of your "
+            f"monthly shopping limit ({format_dt(limit)} DT, +{pct}%)."
+        )
+
     if small_overshoot:
         if ctx.available_amount > 0:
             pct = (
@@ -292,8 +319,14 @@ def _over_budget_reason(price: Decimal, ctx: FinancialContext) -> str:
         f"This {format_dt(price)} DT product is over your budget "
         f"(available: {format_dt(ctx.available_amount)} DT)."
     )
+    if ctx.monthly_limit_remaining is not None and price > ctx.monthly_limit_remaining:
+        base = (
+            f"{base[:-1]} and above what is left of your monthly shopping limit "
+            f"({format_dt(ctx.monthly_limit_remaining)} DT)."
+        )
     if months is not None and months > 0:
-        return f"{base} Savings needed: about {months} months."
+        unit = "month" if months == 1 else "months"
+        return f"{base} Savings needed: about {months} {unit}."
     if months is None:
         return f"{base} Saving is not possible with your current monthly remainder."
     return base

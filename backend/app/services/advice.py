@@ -13,6 +13,8 @@ Facts
   - save_for          rule 12: months of saving, and the payday it becomes
                       affordable (the "affordable from" date).
   - cannot_save       rule 12: nothing is left each month to save.
+  - over_limit        rules 4 and 10: the monthly shopping limit left is below
+                      the price (raising the limit is the user's choice).
 
 Alternatives (same category, the user's own shops, never unavailable)
   - same_price        within 15 % of the price, with a better verdict (or the
@@ -68,6 +70,7 @@ class FactCode(StrEnum):
     INSTALMENT_PLAN = "instalment_plan"
     SAVE_FOR = "save_for"
     CANNOT_SAVE = "cannot_save"
+    OVER_LIMIT = "over_limit"
     NO_BUDGET = "no_budget"
 
 
@@ -216,9 +219,22 @@ def build_facts(
                 Fact(FactCode.INSTALMENT_PLAN, text, amount=monthly, months=months, fits=fits)
             )
 
+    if result.over_limit and ctx.monthly_limit_remaining is not None:
+        facts.append(
+            Fact(
+                FactCode.OVER_LIMIT,
+                f"Your monthly shopping limit has {format_dt(ctx.monthly_limit_remaining)} DT "
+                f"left and this product costs {format_dt(price)} DT: raise the limit in your "
+                "budget if you want to buy it.",
+                amount=ctx.monthly_limit_remaining,
+            )
+        )
+
     if result.verdict is Verdict.OVER_BUDGET:
         months = result.months_to_save
-        if months is None:
+        if months is None and result.over_limit and price <= ctx.available_amount:
+            pass  # only the limit blocks it: saving changes nothing
+        elif months is None:
             facts.append(
                 Fact(
                     FactCode.CANNOT_SAVE,
