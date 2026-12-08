@@ -81,7 +81,6 @@ export async function getBudget() {
 
 export async function saveBudget(body: {
   starting_balance: Money;
-  payday_amount: Money;
   payday_day: number;
   savings: Money;
   monthly_purchase_limit?: Money | null;
