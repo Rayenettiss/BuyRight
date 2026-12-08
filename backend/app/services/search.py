@@ -19,21 +19,31 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from qdrant_client import QdrantClient
 from qdrant_client import models as qm
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError
+from app.models.catalog import Shop
+from app.models.jobs import JobStatus
 from app.models.profile import Category
-from app.models.search import SearchHistory, SearchType
+from app.models.search import SearchHistory, SearchResult, SearchType
 from app.models.user import User
 from app.schemas.products import ProductSort
-from app.services import search_history
+from app.schemas.search import (
+    LiveScanRead,
+    LiveScanStatus,
+    MatchMode,
+    MaxPriceSource,
+    SearchMode,
+)
+from app.services import jobs, search_history
 from app.services.embedder import Embedder
 from app.services.indexer import SEARCH_CANDIDATES, VECTOR_NAME
 from app.services.products import (
@@ -62,6 +72,12 @@ STOPWORDS = frozenset(
 CURRENCY_TOKENS = frozenset({"dt", "tnd", "dinar", "dinars", "د", "ت"})
 
 
+@dataclass(frozen=True)
+class PriceCap:
+    amount: Decimal | None
+    source: MaxPriceSource
+
+
 @dataclass
 class SearchOutcome:
     parsed: ParsedQuery
@@ -69,6 +85,11 @@ class SearchOutcome:
     ranked_ids: list[int]  # every match, in the requested order
     total: int
     has_budget: bool
+    shop_ids: list[int] = field(default_factory=list)  # the shops searched
+    match: MatchMode = MatchMode.SIMILAR
+    min_similarity: float = SEARCH_MIN_SIMILARITY
+    mode: SearchMode = SearchMode.EXISTING
+    cap: PriceCap = PriceCap(None, MaxPriceSource.NONE)
 
 
 # ── Text matching ────────────────────────────────────────────────────
@@ -140,26 +161,104 @@ def match_text(
     category_id: int | None,
     qdrant: QdrantClient | None,
     embedder: Embedder | None,
+    match: MatchMode = MatchMode.SIMILAR,
+    min_similarity: float | None = None,
+    partial_words: bool = False,
 ) -> dict[int, float]:
     """``{product_id: relevance}`` of the candidates that match *text*.
 
     Keyword hits score 1.0 + similarity, semantic-only hits score their
     similarity. Without text every candidate matches, with relevance 0.
+
+    EXACT keeps keyword hits only (no semantic search at all). SIMILAR also keeps
+    products whose similarity is at least *min_similarity*. With *partial_words*
+    (a search of freshly read products, whose chunks may not be indexed yet) a
+    product holding at least *min_similarity* of the words is kept too, ranked
+    by the share of words it holds (below any product with every word).
     """
     tokens = tokens_of(text)
     if not tokens:
         return {item.product.id: 0.0 for item in candidates}
 
-    sims = semantic_similarities(qdrant, embedder, text or "", category_id) or {}
+    if min_similarity is None:
+        min_similarity = SEARCH_MIN_SIMILARITY
+    exact = match is MatchMode.EXACT
+    sims = {} if exact else (semantic_similarities(qdrant, embedder, text or "", category_id) or {})
     relevance: dict[int, float] = {}
     for item in candidates:
         product_id = item.product.id
         haystack = _haystack(item)
-        if all(token in haystack for token in tokens):
+        found = sum(1 for token in tokens if token in haystack)
+        if found == len(tokens):
             relevance[product_id] = 1.0 + max(sims.get(product_id, 0.0), 0.0)
-        elif sims.get(product_id, float("-inf")) >= SEARCH_MIN_SIMILARITY:
-            relevance[product_id] = sims[product_id]
+            continue
+        if exact:
+            continue
+        best = sims.get(product_id, float("-inf"))
+        if partial_words and found:
+            best = max(best, found / len(tokens) * 0.99)
+        if best >= min_similarity:
+            relevance[product_id] = best
     return relevance
+
+
+# ── Price cap ────────────────────────────────────────────────────────
+
+
+def spendable_now(user: User, today: date | None = None) -> Decimal | None:
+    """What one purchase can cost now (the "spendable_now" of GET
+    /me/financial-summary), or None while the user has no budget yet."""
+    from app.routers.financial import build_financial_summary
+    from app.services.onboarding import verdicts_ready
+
+    if not verdicts_ready(user):
+        return None
+    try:
+        return build_financial_summary(user, today).spendable_now
+    except Exception:  # never fail a search because of the cap
+        logger.warning("Could not compute spendable_now", exc_info=True)
+        return None
+
+
+def resolve_price_cap(
+    user: User,
+    *,
+    explicit_max: Decimal | None,
+    parsed_max: Decimal | None,
+    use_spendable: bool,
+    today: date | None = None,
+) -> PriceCap:
+    """The price cap of a search: the user's own (request, or "under 200 DT" in
+    the text), else what they can spend now when *use_spendable*, else none."""
+    if explicit_max is not None:
+        return PriceCap(explicit_max, MaxPriceSource.USER)
+    if parsed_max is not None:
+        return PriceCap(parsed_max, MaxPriceSource.USER)
+    if use_spendable:
+        amount = spendable_now(user, today)
+        if amount is not None and amount > 0:
+            return PriceCap(amount, MaxPriceSource.SPENDABLE_NOW)
+    return PriceCap(None, MaxPriceSource.NONE)
+
+
+def resolve_shop_ids(db: Session, user: User, shop_ids: list[int] | None) -> list[int]:
+    """The shops of a search. Chosen ids must be active shops; omitted = the user's."""
+    if shop_ids is None:
+        return sorted(selected_shop_ids(db, user))
+    if not shop_ids:
+        raise AppError(422, "NO_SHOP_SELECTED", "Choose at least one shop", "shop_ids")
+    unique = list(dict.fromkeys(shop_ids))
+    found = set(
+        db.scalars(select(Shop.id).where(Shop.id.in_(unique), Shop.is_active.is_(True)))
+    )
+    if len(found) != len(unique):
+        raise AppError(
+            422,
+            "INVALID_SHOP_IDS",
+            "One or more shops do not exist or are inactive",
+            "shop_ids",
+        )
+    return sorted(found)
 
 
 # ── Search ───────────────────────────────────────────────────────────
@@ -174,14 +273,28 @@ def run_search(
     min_price: Decimal | None = None,
     max_price: Decimal | None = None,
     verdicts: list[Verdict] | None = None,
-    sort: ProductSort = ProductSort.VERDICT,
+    sort: ProductSort | None = None,
     page: int = 1,
     page_size: int = 20,
     today: date | None = None,
     qdrant: QdrantClient | None = None,
     embedder: Embedder | None = None,
+    shop_ids: list[int] | None = None,
+    match: MatchMode = MatchMode.SIMILAR,
+    min_similarity: float | None = None,
+    mode: SearchMode | None = None,
+    price_cap: PriceCap | None = None,
+    only_product_ids: set[int] | None = None,
 ) -> SearchOutcome:
-    """Runs a search without recording it."""
+    """Runs a search without recording it.
+
+    *mode* None is the old search (saved products, no automatic price cap). With a
+    mode, a missing max price becomes what the user can spend now. Mode NEW only
+    keeps products read within ``scan_fresh_hours`` (what the live read just
+    fetched) and ranks them by closeness to the query; *only_product_ids* instead
+    freezes the candidates to a saved result list. *price_cap* is a cap already
+    decided (a saved search run again).
+    """
     q = " ".join(q.split()) if q else None
     if not q and category_id is None:
         raise AppError(422, "SEARCH_QUERY_REQUIRED", "Type something to search for", "q")
@@ -191,34 +304,70 @@ def run_search(
         )
     if category_id is not None and db.get(Category, category_id) is None:
         raise AppError(422, "CATEGORY_NOT_FOUND", "Category not found", "category_id")
+    shops = resolve_shop_ids(db, user, shop_ids)
+    if min_similarity is None:
+        min_similarity = SEARCH_MIN_SIMILARITY
 
     parsed = parse_query(q) if q else ParsedQuery(text=None)
     low = min_price if min_price is not None else parsed.price_min  # explicit bounds win
-    high = max_price if max_price is not None else parsed.price_max
+    cap = price_cap or resolve_price_cap(
+        user,
+        explicit_max=max_price,
+        parsed_max=parsed.price_max,
+        use_spendable=mode is not None,
+        today=today,
+    )
+    high = cap.amount
+    search_mode = mode or SearchMode.EXISTING
+    fresh_since = None
+    if search_mode is SearchMode.NEW and only_product_ids is None:
+        fresh_since = datetime.now(UTC) - timedelta(hours=settings.scan_fresh_hours)
 
     ctx = build_financial_context(user, today)
     rated_all, scores = load_scored_set(db, user, ctx, qdrant, embedder)
 
-    shops = selected_shop_ids(db, user)
     candidates: list[RatedProduct] = []
-    if shops:
-        for item in rated_all:
-            if category_id is not None and item.product.category_id != category_id:
-                continue
-            scoped = rate(item.product, ctx, shop_ids=shops)
-            if scoped.best_offer is None:
-                continue
-            price = scoped.best_offer.price
-            if (low is not None and price < low) or (high is not None and price > high):
-                continue
-            candidates.append(with_score(scoped, scores))
+    for item in rated_all:
+        if category_id is not None and item.product.category_id != category_id:
+            continue
+        if only_product_ids is not None and item.product.id not in only_product_ids:
+            continue
+        in_scope = set(shops)
+        if fresh_since is not None:
+            in_scope = {
+                offer.shop_id
+                for offer in item.product.offers
+                if offer.shop_id in in_scope
+                and offer.last_checked_at is not None
+                and offer.last_checked_at >= fresh_since
+            }
+        if not in_scope:
+            continue
+        scoped = rate(item.product, ctx, shop_ids=in_scope)
+        if scoped.best_offer is None:
+            continue
+        price = scoped.best_offer.price
+        if (low is not None and price < low) or (high is not None and price > high):
+            continue
+        candidates.append(with_score(scoped, scores))
 
-    relevance = match_text(candidates, parsed.text, category_id, qdrant, embedder)
+    relevance = match_text(
+        candidates,
+        parsed.text,
+        category_id,
+        qdrant,
+        embedder,
+        match,
+        min_similarity,
+        partial_words=search_mode is SearchMode.NEW,
+    )
     matched = [item for item in candidates if item.product.id in relevance]
     if verdicts:
         wanted = set(verdicts)
         matched = [item for item in matched if item.result.verdict in wanted]
 
+    if sort is None:
+        sort = ProductSort.RELEVANCE if search_mode is SearchMode.NEW else ProductSort.VERDICT
     if sort is ProductSort.RELEVANCE:
         by_verdict = sort_key(ProductSort.VERDICT)
         matched.sort(key=lambda item: (-relevance[item.product.id], *by_verdict(item)))
@@ -232,13 +381,99 @@ def run_search(
         ranked_ids=[item.product.id for item in matched],
         total=len(matched),
         has_budget=ctx.has_budget,
+        shop_ids=shops,
+        match=match,
+        min_similarity=min_similarity,
+        mode=search_mode,
+        cap=cap,
     )
+
+
+# ── Live search ──────────────────────────────────────────────────────
+
+MIN_WORD_LENGTH = 3  # shorter words are not used as URL keywords by the live read
+
+
+def search_words(text: str | None) -> list[str]:
+    return [word for word in tokens_of(text) if len(word) >= MIN_WORD_LENGTH]
+
+
+def live_scan_decision(
+    *,
+    mode: SearchMode,
+    scan_mode: str,
+    has_words: bool,
+    scannable_shop_ids: list[int],
+    running: bool,
+) -> LiveScanStatus:
+    """Whether a search starts a live read. The first matching rule wins:
+    OFF (mode existing, or live reading switched off), UNAVAILABLE (no words or
+    no shop with a live reader), BUSY (another live search runs), else STARTED."""
+    if mode is not SearchMode.NEW or scan_mode != "live":
+        return LiveScanStatus.OFF
+    if not has_words or not scannable_shop_ids:
+        return LiveScanStatus.UNAVAILABLE
+    if running:
+        return LiveScanStatus.BUSY
+    return LiveScanStatus.STARTED
+
+
+def scannable_shops(db: Session, shop_ids: list[int]) -> tuple[list[int], list[int]]:
+    """(shops to read live, chosen shops left out): a shop needs a live reader
+    (scan_runner.ADAPTERS); at most ``search_live_max_shops`` are read."""
+    from app.services.scan_runner import ADAPTERS
+
+    slugs = dict(db.execute(select(Shop.id, Shop.slug).where(Shop.id.in_(shop_ids))).all())
+    able = [sid for sid in sorted(shop_ids) if slugs.get(sid) in ADAPTERS]
+    chosen = able[: settings.search_live_max_shops]
+    return chosen, [sid for sid in shop_ids if sid not in chosen]
+
+
+def _filters_dict(
+    outcome: SearchOutcome, min_price: Decimal | None, max_price: Decimal | None
+) -> dict:
+    return {
+        "min_price": str(min_price) if min_price is not None else None,
+        "max_price": str(max_price) if max_price is not None else None,
+        "shop_ids": outcome.shop_ids,
+        "match": str(outcome.match),
+        "min_similarity": outcome.min_similarity,
+        "mode": str(outcome.mode),
+        "max_price_used": str(outcome.cap.amount) if outcome.cap.amount is not None else None,
+        "max_price_source": str(outcome.cap.source),
+    }
+
+
+def _read_filters(search: SearchHistory) -> dict:
+    """What a saved search needs to run again (old rows have no filters)."""
+    raw = search.filters or {}
+    out: dict = {}
+    if raw.get("shop_ids"):
+        out["shop_ids"] = [int(x) for x in raw["shop_ids"]]
+    if raw.get("match"):
+        out["match"] = MatchMode(raw["match"])
+    if raw.get("min_similarity") is not None:
+        out["min_similarity"] = float(raw["min_similarity"])
+    if raw.get("mode"):
+        out["mode"] = SearchMode(raw["mode"])
+    if raw.get("min_price") is not None:
+        out["min_price"] = Decimal(raw["min_price"])
+    if "max_price_source" in raw:
+        used = raw.get("max_price_used")
+        out["price_cap"] = PriceCap(
+            Decimal(used) if used is not None else None, MaxPriceSource(raw["max_price_source"])
+        )
+    elif raw.get("max_price") is not None:
+        out["max_price"] = Decimal(raw["max_price"])
+    return out
 
 
 def search_and_record(
     db: Session, user: User, **kwargs
-) -> tuple[int, SearchOutcome]:
-    """Runs a search, then saves it in the history (rule 32) with its full count."""
+) -> tuple[int, SearchOutcome, LiveScanRead]:
+    """Runs a search, saves it in the history (rule 32) with its filters and full
+    count, and in mode NEW creates the live search job (the caller schedules
+    ``run_scan_job`` when ``live.status`` is STARTED)."""
     outcome = run_search(db, user, **kwargs)
     search_id = search_history.create_search(
         db,
@@ -246,20 +481,141 @@ def search_and_record(
         type=SearchType.TEXT,
         query=kwargs.get("q"),
         category_id=kwargs.get("category_id"),
+        filters=_filters_dict(outcome, kwargs.get("min_price"), kwargs.get("max_price")),
     )
     search_history.save_search_results(
         db, search_id, outcome.ranked_ids, total=outcome.total
     )
-    return search_id, outcome
+    live = start_live_scan(db, user, search_id, outcome)
+    return search_id, outcome, live
+
+
+def start_live_scan(
+    db: Session, user: User, search_id: int, outcome: SearchOutcome
+) -> LiveScanRead:
+    """Decides and, if needed, creates the live search job. Never raises: a failure
+    leaves the saved-products result with status UNAVAILABLE."""
+    words = search_words(outcome.parsed.text)
+    try:
+        able, left_out = scannable_shops(db, outcome.shop_ids) if outcome.shop_ids else ([], [])
+        running = jobs.running_search_job(db, user)
+        status = live_scan_decision(
+            mode=outcome.mode,
+            scan_mode=settings.scan_mode,
+            has_words=bool(words),
+            scannable_shop_ids=able,
+            running=running is not None,
+        )
+        if status is LiveScanStatus.OFF:
+            reason = (
+                "Searching the products already saved."
+                if outcome.mode is SearchMode.EXISTING
+                else "Reading the shops live is switched off. Showing the products already saved."
+            )
+            return LiveScanRead(status=status, reason=reason)
+        if status is LiveScanStatus.UNAVAILABLE:
+            reason = (
+                "Type at least one word of 3 letters or more to read the shops for."
+                if not words
+                else "None of the chosen shops can be read live. Showing the products already saved."
+            )
+            return LiveScanRead(status=status, skipped_shop_ids=left_out, reason=reason)
+        if status is LiveScanStatus.BUSY and running is not None:
+            return LiveScanRead(
+                status=status,
+                job_id=running.id,
+                shop_ids=[t.shop_id for t in running.shop_tasks],
+                reason="Another live search is already running. Follow it or wait for it to end.",
+            )
+        job_id = jobs.create_search_scan(
+            db, user, search_id=search_id, query=" ".join(words), shop_ids=able
+        )
+        return LiveScanRead(
+            status=LiveScanStatus.STARTED,
+            job_id=job_id,
+            job_status=JobStatus.RUNNING,
+            shop_ids=able,
+            skipped_shop_ids=left_out,
+            reason="Reading the shops for your search.",
+        )
+    except Exception:
+        db.rollback()
+        logger.warning("Could not start the live search", exc_info=True)
+        return LiveScanRead(
+            status=LiveScanStatus.UNAVAILABLE,
+            reason="The live read could not start. Showing the products already saved.",
+        )
+
+
+def live_status_of(db: Session, search_id: int) -> LiveScanRead | None:
+    """The live read linked to a saved search (the latest job), or None."""
+    from app.models.jobs import ScrapeJob
+
+    job = db.scalar(
+        select(ScrapeJob)
+        .where(ScrapeJob.search_id == search_id)
+        .order_by(ScrapeJob.id.desc())
+        .limit(1)
+    )
+    if job is None:
+        return None
+    db.refresh(job)
+    finished = job.status in (JobStatus.COMPLETED, JobStatus.PARTIAL, JobStatus.FAILED)
+    return LiveScanRead(
+        status=LiveScanStatus.FINISHED if finished else LiveScanStatus.RUNNING,
+        job_id=job.id,
+        job_status=job.status,
+        shop_ids=[t.shop_id for t in job.shop_tasks],
+    )
 
 
 def rerun_search(
     db: Session, user: User, search_id: int, **kwargs
 ) -> tuple[SearchHistory, SearchOutcome]:
-    """Runs the stored query of one of the user's searches again, without a new
-    history row. Another user's search is reported as missing."""
+    """Runs the stored query and filters of one of the user's searches again,
+    without a new history row. Another user's search is reported as missing.
+
+    A search of fresh products (mode NEW) is frozen to the products it saved, so
+    it still opens after they stop being "fresh"."""
     search = search_history._owned(db, user, search_id)
+    stored = _read_filters(search)
+    if stored.get("mode") is SearchMode.NEW:
+        stored["only_product_ids"] = set(
+            db.scalars(select(SearchResult.product_id).where(SearchResult.search_id == search.id))
+        )
     outcome = run_search(
-        db, user, q=search.query, category_id=search.category_id, **kwargs
+        db, user, q=search.query, category_id=search.category_id, **{**stored, **kwargs}
     )
     return search, outcome
+
+
+def refresh_saved_search(
+    db: Session,
+    search_id: int,
+    *,
+    qdrant: QdrantClient | None = None,
+    embedder: Embedder | None = None,
+) -> None:
+    """Rebuilds the stored results of a search after its live read ended. Never raises."""
+    try:
+        search = db.get(SearchHistory, search_id)
+        if search is None:
+            return
+        user = db.get(User, search.user_id)
+        if user is None:
+            return
+        stored = _read_filters(search)
+        outcome = run_search(
+            db,
+            user,
+            q=search.query,
+            category_id=search.category_id,
+            page_size=search_history.MAX_STORED_RESULTS,
+            qdrant=qdrant,
+            embedder=embedder,
+            **stored,
+        )
+        search_history.save_search_results(db, search_id, outcome.ranked_ids, total=outcome.total)
+    except Exception:
+        db.rollback()
+        logger.warning("Could not refresh the results of search %s", search_id, exc_info=True)
