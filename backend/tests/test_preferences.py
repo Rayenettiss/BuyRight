@@ -207,7 +207,7 @@ def test_preferences_are_isolated_between_users(client, db):
 
     assert updated.status_code == second_update.status_code == 200
     assert second_before.json() == {"categories": [], "wanted_products": []}
-    assert first_after.json() == updated.json()
+    assert first_after.json() == {k: v for k, v in updated.json().items() if k != "rescan"}
     assert (
         db.scalar(
             select(WantedProduct.user_id).where(

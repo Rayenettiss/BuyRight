@@ -182,6 +182,10 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
       });
       await queryClient.invalidateQueries({ queryKey: ["onboarding"] });
       await queryClient.invalidateQueries({ queryKey: ["catalog", "categories"] });
+      // The list only shows the user's categories and shops, and a change of
+      // either starts a new scan (after the first one): refresh both.
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
       onComplete();
     } catch {
       setSubmitError("Unable to save your shopping preferences. Please try again.");

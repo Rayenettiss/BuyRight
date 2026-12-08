@@ -41,3 +41,14 @@ class ScrapeJobCreated(BaseModel):
     id: int
     status: JobStatus
     shop_count: int
+
+
+class RescanOut(BaseModel):
+    """A scan started after the user changed categories, shops or wanted products.
+
+    status: started (job_id is the new scan), not_needed, already_running,
+    not_ready (setup no longer allows a scan).
+    """
+
+    status: str
+    job_id: int | None = None
