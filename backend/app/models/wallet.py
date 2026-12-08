@@ -52,7 +52,12 @@ class WalletTransaction(TimestampMixin, Base):
 
 
 class PaydayDeposit(TimestampMixin, Base):
-    """Record of a monthly automatic payday deposit (at most one per user per month)."""
+    """Record of a monthly payday deposit (at most one per user per month).
+
+    ``payday_amount`` is the gross income; ``net_amount`` is what reached the wallet
+    (income minus fixed expenses and instalments, never below 0). ``savings_deducted``
+    is kept for old rows and is always 0 now.
+    """
 
     __tablename__ = "payday_deposits"
     __table_args__ = (
@@ -61,6 +66,9 @@ class PaydayDeposit(TimestampMixin, Base):
         CheckConstraint("payday_amount > 0", name="payday_amount_positive"),
         CheckConstraint("savings_deducted >= 0", name="savings_deducted_nonnegative"),
         CheckConstraint("instalments_deducted >= 0", name="instalments_deducted_nonnegative"),
+        CheckConstraint(
+            "fixed_expenses_deducted >= 0", name="fixed_expenses_deducted_nonnegative"
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -72,6 +80,9 @@ class PaydayDeposit(TimestampMixin, Base):
     payday_amount: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     savings_deducted: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     instalments_deducted: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    fixed_expenses_deducted: Mapped[Decimal] = mapped_column(
+        Numeric(12, 3), server_default="0"
+    )
     net_amount: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     occurred_on: Mapped[date]
     wallet_transaction_id: Mapped[int | None] = mapped_column(

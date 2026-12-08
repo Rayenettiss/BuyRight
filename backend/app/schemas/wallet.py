@@ -81,6 +81,7 @@ class PaydayDepositOut(BaseModel):
     year: int
     month: int
     payday_amount: Decimal
+    fixed_expenses_deducted: Decimal
     savings_deducted: Decimal
     instalments_deducted: Decimal
     net_amount: Decimal
