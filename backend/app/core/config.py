@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     scan_max_products: int = 40
     # Seconds spent reading one shop during a scan; what was read is kept.
     scan_shop_seconds: float = 120
+    #: Shops of one scan read at the same time (each keeps its own pace).
+    scan_parallel_shops: int = 4
     # Product pages read within this many hours are not fetched again.
     scan_fresh_hours: float = 12
 
