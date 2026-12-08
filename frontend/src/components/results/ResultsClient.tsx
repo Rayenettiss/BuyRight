@@ -14,18 +14,12 @@ import {
   getProducts,
   productQueryKeys,
   type ProductListParams,
-  type ProductVerdictCounts,
 } from "@/lib/api/products";
+import { countVerdicts, totalCount } from "@/lib/results/counts";
 import type { ProductSortOrder, VerdictFilter } from "@/types/products";
 import { toApiVerdict } from "@/types/products";
 
 const PAGE_SIZE = 20;
-const EMPTY_COUNTS: ProductVerdictCounts = {
-  fits: 0,
-  stretch: 0,
-  over: 0,
-  "no-verdict": 0,
-};
 
 function LoadingState() {
   return (
@@ -59,21 +53,6 @@ function MessageState({
       <p className="mx-auto mt-2 max-w-lg text-body text-muted">{message}</p>
       {children ? <div className="mx-auto mt-6 max-w-xs">{children}</div> : null}
     </section>
-  );
-}
-
-function getPageCounts(
-  products: { verdict: "in_budget" | "stretch" | "over_budget" | null }[],
-): ProductVerdictCounts {
-  return products.reduce<ProductVerdictCounts>(
-    (counts, product) => {
-      if (product.verdict === null) counts["no-verdict"] += 1;
-      else if (product.verdict === "in_budget") counts.fits += 1;
-      else if (product.verdict === "stretch") counts.stretch += 1;
-      else counts.over += 1;
-      return counts;
-    },
-    { ...EMPTY_COUNTS },
   );
 }
 
@@ -115,7 +94,7 @@ export function ResultsClient() {
     return filtered;
   }, [filter, productsQuery.data?.items, sortOrder]);
 
-  const counts = countsQuery.data ?? getPageCounts(productsQuery.data?.items ?? []);
+  const counts = countsQuery.data ?? countVerdicts(productsQuery.data?.items ?? []);
   const resultCount =
     filter === "no-verdict"
       ? productsQuery.data?.has_budget
@@ -123,7 +102,7 @@ export function ResultsClient() {
         : productsQuery.data?.total ?? 0
       : productsQuery.data?.total ?? 0;
   const pageCount = Math.ceil(resultCount / PAGE_SIZE);
-  const totalProducts = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const totalProducts = totalCount(counts);
 
   return (
     <PageContainer>
