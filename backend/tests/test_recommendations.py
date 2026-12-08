@@ -78,6 +78,7 @@ def catalog(db, qdrant, embedder):
             brand="Acme",
             category_id=category.id,
             description=f"{name} by Acme.",
+            image_url=f"https://img.test/{key}.jpg",
         )
         db.add(item)
         db.flush()

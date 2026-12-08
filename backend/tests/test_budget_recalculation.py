@@ -48,6 +48,7 @@ def catalog(db):
             name=f"{SEARCH} {name}",
             brand="Acme",
             category_id=category.id,
+            image_url=f"https://img.test/{key}.jpg",
         )
         db.add(item)
         db.flush()

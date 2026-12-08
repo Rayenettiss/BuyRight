@@ -20,7 +20,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from qdrant_client import QdrantClient
-from sqlalchemy import or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.catalog import Product, ProductOffer, Shop
@@ -28,6 +28,7 @@ from app.models.profile import WantedProduct, user_categories, user_shops
 from app.models.user import User
 from app.schemas.products import ProductSort
 from app.scoring.types import Reason, ScoreBreakdown, ScoreResult
+from app.services import offer_check
 from app.services.embedder import Embedder
 from app.services.financial import (
     BudgetData,
@@ -36,6 +37,7 @@ from app.services.financial import (
     available_to_spend,
     monthly_remainder,
 )
+from app.services.offer_check import CheckerFactory
 from app.services.onboarding import verdicts_ready
 from app.services.recommendations import score_rated
 from app.verdict.engine import compute_verdict
@@ -45,6 +47,10 @@ ZERO = Decimal("0")
 
 # An unavailable offer is never recommended or used for a verdict.
 UNAVAILABLE = "unavailable"
+
+# Offers of the demo catalog (scripts/adapters/demo.py) link to pages that do
+# not exist on the real shops: never listed.
+DEMO_PREFIX = "demo:"
 
 # Rule 14: products are ranked by verdict first.
 VERDICT_RANK: dict[Verdict | None, int] = {
@@ -133,12 +139,45 @@ def _usable(
     shop_id: int | None = None,
     shop_ids: Collection[int] | None = None,
 ) -> bool:
+    """An offer a user can act on: active shop, not unavailable, a real price
+    and a real link to the shop (same rules as ``usable_offer_clause``)."""
     return (
         offer.shop.is_active
         and offer.availability != UNAVAILABLE
+        and offer.price > ZERO
+        and (offer.product_url or "").startswith(("http://", "https://"))
+        and not offer.external_id.startswith(DEMO_PREFIX)
         and (shop_id is None or offer.shop_id == shop_id)
         and (shop_ids is None or offer.shop_id in shop_ids)
     )
+
+
+def usable_offer_clause():
+    """SQL conditions of ``_usable`` (the shop must be joined)."""
+    return and_(
+        Shop.is_active.is_(True),
+        ProductOffer.availability != UNAVAILABLE,
+        ProductOffer.price > ZERO,
+        or_(
+            ProductOffer.product_url.startswith("http://"),
+            ProductOffer.product_url.startswith("https://"),
+        ),
+        ~ProductOffer.external_id.startswith(DEMO_PREFIX),
+    )
+
+
+def complete_product_clause():
+    """A product worth listing has a name and an image (the offer brings the
+    price and the link)."""
+    return and_(
+        func.length(func.trim(Product.name)) > 0,
+        Product.image_url.is_not(None),
+        func.length(func.trim(Product.image_url)) > 0,
+    )
+
+
+def is_complete(product: Product) -> bool:
+    return bool((product.name or "").strip()) and bool((product.image_url or "").strip())
 
 
 def best_offer(
@@ -263,15 +302,11 @@ def load_scored_set(
     usable_offer = (
         select(ProductOffer.id)
         .join(ProductOffer.shop)
-        .where(
-            ProductOffer.product_id == Product.id,
-            Shop.is_active.is_(True),
-            ProductOffer.availability != UNAVAILABLE,
-        )
+        .where(ProductOffer.product_id == Product.id, usable_offer_clause())
     )
     products = db.scalars(
         select(Product)
-        .where(usable_offer.exists())
+        .where(usable_offer.exists(), complete_product_clause())
         .options(
             selectinload(Product.offers).selectinload(ProductOffer.shop),
             selectinload(Product.category),
@@ -337,14 +372,17 @@ def list_products(
         .join(ProductOffer.shop)
         .where(
             ProductOffer.product_id == Product.id,
-            Shop.is_active.is_(True),
-            ProductOffer.availability != UNAVAILABLE,
+            usable_offer_clause(),
             ProductOffer.shop_id.in_(shops),
         )
     )
     stmt = (
         select(Product)
-        .where(usable_offer.exists(), Product.category_id.in_(categories))
+        .where(
+            usable_offer.exists(),
+            complete_product_clause(),
+            Product.category_id.in_(categories),
+        )
         .options(selectinload(Product.offers).selectinload(ProductOffer.shop))
     )
     if search:
@@ -365,6 +403,30 @@ def list_products(
     return rated[start : start + page_size], len(rated), ctx.has_budget
 
 
+#: Offers checked at most per product page (the user is waiting).
+MAX_PRICE_CHECKS = 2
+
+
+def _recheck_stale_price(
+    db: Session, item: RatedProduct, ctx: FinancialContext, checker: CheckerFactory
+) -> RatedProduct:
+    """M7-04: a "Fits your budget" verdict on a price older than 24 hours is
+    shown only after the shop page is read again. A removed page marks the
+    offer unavailable and the next best offer is rated (and checked) instead."""
+    for _ in range(MAX_PRICE_CHECKS):
+        offer = item.best_offer
+        if offer is None or item.result.verdict is not Verdict.IN_BUDGET:
+            break
+        if not offer_check.is_stale(offer):
+            break
+        result = offer_check.check_offer(db, offer, factory=checker)
+        db.commit()
+        item = rate(item.product, ctx)
+        if result.status is not offer_check.CheckStatus.GONE:
+            break
+    return item
+
+
 def get_product(
     db: Session,
     user: User,
@@ -372,6 +434,7 @@ def get_product(
     today: date | None = None,
     qdrant: QdrantClient | None = None,
     embedder: Embedder | None = None,
+    checker: CheckerFactory | None = None,
 ) -> tuple[RatedProduct, bool] | None:
     product = db.scalar(
         select(Product)
@@ -382,6 +445,8 @@ def get_product(
         return None
     ctx = build_financial_context(user, today)
     item = rate(product, ctx)
+    if checker is not None:
+        item = _recheck_stale_price(db, item, ctx, checker)
     if item.best_offer is None:
         return item, ctx.has_budget  # nothing to buy: no score, no reasons
     scores = score_catalog(db, user, ctx, qdrant, embedder)

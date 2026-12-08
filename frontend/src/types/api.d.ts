@@ -311,6 +311,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/offers/{offer_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Offer */
+        post: operations["check_offer_api_v1_offers__offer_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search": {
         parameters: {
             query?: never;
@@ -899,6 +916,11 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * CheckStatus
+         * @enum {string}
+         */
+        CheckStatus: "ok" | "gone" | "unchecked";
         /** FinancesIn */
         FinancesIn: {
             /** Incomes */
@@ -1148,6 +1170,24 @@ export interface components {
             /** Shop Ids */
             shop_ids: number[];
         };
+        /** OfferCheckRead */
+        OfferCheckRead: {
+            status: components["schemas"]["CheckStatus"];
+            /** Offer Id */
+            offer_id: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Url */
+            product_url: string;
+            /** Price */
+            price: string;
+            /** Currency */
+            currency: string;
+            /** Availability */
+            availability: string;
+            /** Last Checked At */
+            last_checked_at: string | null;
+        };
         /** OfferRead */
         OfferRead: {
             /** Id */
@@ -1272,6 +1312,11 @@ export interface components {
             reasons: components["schemas"]["ReasonRead"][];
             /** Last Seen At */
             last_seen_at: string | null;
+            /**
+             * Price Stale
+             * @default false
+             */
+            price_stale: boolean;
             /** Has Budget */
             has_budget: boolean;
         };
@@ -1310,6 +1355,11 @@ export interface components {
             reasons: components["schemas"]["ReasonRead"][];
             /** Last Seen At */
             last_seen_at: string | null;
+            /**
+             * Price Stale
+             * @default false
+             */
+            price_stale: boolean;
         };
         /** ProductListPage */
         ProductListPage: {
@@ -2458,6 +2508,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_offer_api_v1_offers__offer_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferCheckRead"];
                 };
             };
             /** @description Validation Error */

@@ -12,6 +12,7 @@ from app.core.rate_limit import limiter
 from app.main import app
 from app.models.catalog import Shop
 from app.models.profile import Category
+from app.routers.offers import get_offer_checker
 from app.services import products as products_service
 
 
@@ -44,10 +45,13 @@ def db(_schema: None) -> Generator[Session, None, None]:
 @pytest.fixture
 def client(db: Session) -> Generator[TestClient, None, None]:
     app.dependency_overrides[get_db] = lambda: db
+    # No shop page is ever read from a test: no checker means "unchecked".
+    app.dependency_overrides[get_offer_checker] = lambda: lambda shop: None
     try:
         yield TestClient(app)
     finally:
         app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_offer_checker, None)
 
 
 @pytest.fixture(autouse=True)

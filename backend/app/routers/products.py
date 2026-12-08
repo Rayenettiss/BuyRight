@@ -12,6 +12,7 @@ from app.core.deps import get_current_user
 from app.core.embedding import get_embedder, get_optional_qdrant
 from app.core.errors import AppError
 from app.models.user import User
+from app.routers.offers import get_offer_checker
 from app.schemas.catalog import OfferRead, ShopRead
 from app.schemas.products import (
     InstalmentOptionRead,
@@ -22,6 +23,7 @@ from app.schemas.products import (
     ReasonRead,
     ScoreBreakdownRead,
 )
+from app.services import offer_check
 from app.services import products as service
 from app.services.embedder import Embedder
 from app.verdict.types import Verdict
@@ -68,6 +70,7 @@ def _list_item(item: service.RatedProduct) -> ProductListItem:
         score_breakdown=_breakdown(item),
         reasons=_reasons(item),
         last_seen_at=service.last_seen_at(product),
+        price_stale=offer_check.is_stale(offer),
     )
 
 
@@ -116,8 +119,11 @@ def get_product(
     user: User = Depends(get_current_user),
     qdrant: QdrantClient | None = Depends(get_optional_qdrant),
     embedder: Embedder | None = Depends(get_embedder),
+    checker: offer_check.CheckerFactory = Depends(get_offer_checker),
 ) -> ProductDetail:
-    found = service.get_product(db, user, product_id, qdrant=qdrant, embedder=embedder)
+    found = service.get_product(
+        db, user, product_id, qdrant=qdrant, embedder=embedder, checker=checker
+    )
     if found is None:
         raise AppError(404, "PRODUCT_NOT_FOUND", "Product not found")
     item, has_budget = found
@@ -151,5 +157,6 @@ def get_product(
         score_breakdown=_breakdown(item),
         reasons=_reasons(item),
         last_seen_at=service.last_seen_at(product),
+        price_stale=item.best_offer is not None and offer_check.is_stale(item.best_offer),
         has_budget=has_budget,
     )

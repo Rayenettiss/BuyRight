@@ -88,7 +88,13 @@ def catalog(db):
     db.flush()
 
     def product(key: str, name: str, category: Category) -> Product:
-        item = Product(catalog_key=f"m504-{key}", name=f"{SEARCH} {name}", brand="Acme", category_id=category.id)
+        item = Product(
+            catalog_key=f"m504-{key}",
+            name=f"{SEARCH} {name}",
+            brand="Acme",
+            category_id=category.id,
+            image_url=f"https://img.test/{key}.jpg",
+        )
         db.add(item)
         db.flush()
         return item
@@ -161,7 +167,7 @@ def test_list_ranks_by_verdict_with_cheapest_available_offer(client, db, catalog
     assert phone["offers_count"] == 2
     assert phone["currency"] == "TND"
     assert phone["image_url"] == "https://a.m504.test/img/phone.jpg"
-    assert body["items"][1]["image_url"] is None  # the laptop has no image
+    assert body["items"][1]["image_url"] == "https://img.test/laptop.jpg"
     # need 100 (the user picked Phones), payment 100, value 100 (cheapest of 2 phones),
     # budget 75
     assert phone["score"] == 94
