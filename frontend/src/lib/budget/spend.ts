@@ -71,7 +71,8 @@ function limitRow(s: SpendSummary): SpendRow {
       : "";
   return {
     label: "Monthly limit left",
-    value: formatDt(s.monthly_purchase_remaining ?? "0"),
+    // The API reports a negative remainder once the limit is exceeded; show 0.
+    value: formatDt(Math.max(0, Number(s.monthly_purchase_remaining ?? 0))),
     note: `of ${formatDt(s.monthly_purchase_limit)}${share}, resets on ${resetDay(s.limit_resets_on)}`,
     tone: s.spendable_reason === "limit_reached" || s.spendable_reason === "no_remainder" ? "warn" : "normal",
   };
