@@ -122,8 +122,9 @@ export const budgetSchema = z
     payday_amount: amountField,
     payday_day: dayField,
     savings: amountField,
-    monthly_limit_mode: z.enum(["fixed", "percent"]),
-    // Fixed mode: empty means no monthly limit.
+    // "off": no monthly limit; the amount and percentage stay saved for later.
+    monthly_limit_mode: z.enum(["off", "fixed", "percent"]),
+    // Used when the mode is "fixed" (kept, but ignored, when the limit is off).
     monthly_purchase_limit: optionalAmountField,
     monthly_limit_percent: optionalPercentField,
     max_instalment: amountField,
@@ -136,6 +137,10 @@ export const budgetSchema = z
   .refine((values) => values.monthly_limit_mode !== "percent" || values.monthly_limit_percent !== null, {
     message: "Choose a percentage.",
     path: ["monthly_limit_percent"],
+  })
+  .refine((values) => values.monthly_limit_mode !== "fixed" || values.monthly_purchase_limit !== null, {
+    message: "Enter an amount, or turn the monthly limit off.",
+    path: ["monthly_purchase_limit"],
   });
 
 export type BudgetInput = z.input<typeof budgetSchema>;
