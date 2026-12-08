@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { PageContainer, PageHeader } from "@/components/app/PageContainer";
 import { BudgetStep } from "@/components/onboarding/steps/BudgetStep";
@@ -19,7 +20,9 @@ const SECTIONS: { key: Section; label: string }[] = [
  * refreshes the header amount, every verdict and the advice (rule 5).
  */
 export function SettingsClient() {
-  const [section, setSection] = useState<Section>("finances");
+  const router = useRouter();
+  const params = useSearchParams();
+  const section: Section = params.get("tab") === "budget" ? "budget" : "finances";
   const [saved, setSaved] = useState<Section | null>(null);
 
   return (
@@ -39,7 +42,7 @@ export function SettingsClient() {
               role="tab"
               aria-selected={active}
               onClick={() => {
-                setSection(item.key);
+                router.replace(item.key === "budget" ? "/settings?tab=budget" : "/settings", { scroll: false });
                 setSaved(null);
               }}
               className={`-mb-px border-b-2 px-4 py-3 text-body font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
