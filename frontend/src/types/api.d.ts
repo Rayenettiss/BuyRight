@@ -1201,6 +1201,11 @@ export interface components {
             monthly_purchase_used: string;
             /** Monthly Purchase Remaining */
             monthly_purchase_remaining: string | null;
+            /** Spendable Now */
+            spendable_now: string;
+            spendable_reason: components["schemas"]["SpendReason"];
+            /** Limit Resets On */
+            limit_resets_on: string | null;
             /** Negative Available Warning */
             negative_available_warning: boolean;
             /** Payday Exceeds Remainder */
@@ -1351,7 +1356,7 @@ export interface components {
          * @description How the monthly shopping limit (rule 4) is set.
          * @enum {string}
          */
-        LimitMode: "fixed" | "percent";
+        LimitMode: "off" | "fixed" | "percent";
         /** LineIn */
         LineIn: {
             /** Label */
@@ -2122,6 +2127,12 @@ export interface components {
             /** Other */
             other: string | null;
         };
+        /**
+         * SpendReason
+         * @description Why "you can spend now" has its value (the header explains it).
+         * @enum {string}
+         */
+        SpendReason: "available" | "monthly_limit" | "limit_reached" | "no_remainder" | "negative_available";
         /** TokenPair */
         TokenPair: {
             /** Access Token */

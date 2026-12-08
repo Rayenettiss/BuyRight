@@ -36,6 +36,7 @@ from app.services.financial import (
     is_negative_available,
     monthly_remainder,
     payday_exceeds_remainder,
+    spending_power,
     total_fixed_expenses,
     total_income,
     total_instalment_payments,
@@ -140,6 +141,9 @@ def build_financial_summary(user: User, today: date | None = None) -> FinancialS
     )
     used = monthly_purchase_used(getattr(user, "wallet_transactions", ()) or (), today)
     remaining = (limit - used) if limit is not None else None
+    power = spending_power(
+        avail, limit, used, budget.monthly_limit_mode if budget else None, today
+    )
 
     return FinancialSummaryOut(
         total_incomes=inc_total,
@@ -155,6 +159,9 @@ def build_financial_summary(user: User, today: date | None = None) -> FinancialS
         monthly_limit_percent=budget.monthly_limit_percent if budget else None,
         monthly_purchase_used=used,
         monthly_purchase_remaining=remaining,
+        spendable_now=power.amount,
+        spendable_reason=power.reason,
+        limit_resets_on=power.limit_resets_on,
         negative_available_warning=is_negative_available(avail),
         payday_exceeds_remainder=payday_exceeds_remainder(
             budget_data.payday_amount, remainder
