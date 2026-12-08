@@ -15,17 +15,23 @@ from app.models.user import User
 from app.routers.offers import get_offer_checker
 from app.schemas.catalog import OfferRead, ShopRead
 from app.schemas.products import (
+    AdviceFactRead,
+    AlternativeRead,
     InstalmentOptionRead,
+    ProductAdvice,
     ProductDetail,
     ProductListItem,
     ProductListPage,
     ProductSort,
     ReasonRead,
     ScoreBreakdownRead,
+    SpecDifferenceRead,
 )
+from app.services import advice as advice_service
 from app.services import offer_check
 from app.services import products as service
 from app.services.embedder import Embedder
+from app.services.explainer import GeminiExplainer, explain, get_explainer
 from app.verdict.types import Verdict
 
 router = APIRouter(prefix="/api/v1/products", tags=["products"])
@@ -159,4 +165,53 @@ def get_product(
         last_seen_at=service.last_seen_at(product),
         price_stale=item.best_offer is not None and offer_check.is_stale(item.best_offer),
         has_budget=has_budget,
+    )
+
+@router.get("/{product_id}/advice", response_model=ProductAdvice)
+def get_product_advice(
+    product_id: int = Path(gt=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    qdrant: QdrantClient | None = Depends(get_optional_qdrant),
+    embedder: Embedder | None = Depends(get_embedder),
+    explainer: GeminiExplainer | None = Depends(get_explainer),
+) -> ProductAdvice:
+    """What the user can do about this product (wait for payday, instalments,
+    saving) and better options nearby, computed by rules; the paragraph is
+    worded by AI from those facts, or by a fixed template."""
+    found = service.get_product(db, user, product_id, qdrant=qdrant, embedder=embedder)
+    if found is None:
+        raise AppError(404, "PRODUCT_NOT_FOUND", "Product not found")
+    item, _ = found
+    facts = advice_service.build_advice(db, user, item, qdrant=qdrant, embedder=embedder)
+    explanation = explain(facts, explainer)
+    return ProductAdvice(
+        product_id=product_id,
+        has_budget=facts.has_budget,
+        explanation=explanation.text,
+        explanation_source=str(explanation.source),
+        facts=[
+            AdviceFactRead(
+                code=str(f.code),
+                text=f.text,
+                amount=f.amount,
+                date=f.on,
+                months=f.months,
+                fits=f.fits,
+            )
+            for f in facts.facts
+        ],
+        alternatives=[
+            AlternativeRead(
+                kind=str(a.kind),
+                product=_list_item(a.item),
+                price_difference=a.price_difference,
+                similarity=a.similarity,
+                spec_differences=[
+                    SpecDifferenceRead(name=d.name, this=d.this, other=d.other)
+                    for d in a.spec_diffs
+                ],
+            )
+            for a in facts.alternatives
+        ],
     )

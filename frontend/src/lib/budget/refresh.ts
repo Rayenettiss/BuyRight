@@ -15,6 +15,7 @@ export async function refreshAfterBudgetChange(queryClient: QueryClient): Promis
     queryClient.invalidateQueries({ queryKey: ["onboarding"] }),
     queryClient.invalidateQueries({ queryKey: ["products"] }),
     queryClient.invalidateQueries({ queryKey: ["product-detail"] }),
+    queryClient.invalidateQueries({ queryKey: ["product-advice"] }),
     queryClient.invalidateQueries({ queryKey: ["search", "page"] }),
     queryClient.invalidateQueries({ queryKey: ["search-history", "detail"] }),
     queryClient.invalidateQueries({ queryKey: ["wishlist"] }),
