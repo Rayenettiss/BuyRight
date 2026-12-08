@@ -40,6 +40,7 @@ from app.services.financial import (
 from app.services.offer_check import CheckerFactory
 from app.services.onboarding import verdicts_ready
 from app.services.recommendations import score_rated
+from app.services.wallet import monthly_purchase_used
 from app.verdict.engine import compute_verdict
 from app.verdict.types import FinancialContext, ProductCandidate, Verdict, VerdictResult
 
@@ -115,8 +116,9 @@ def build_financial_context(user: User, today: date | None = None) -> FinancialC
         max_instalment=budget.max_instalment if budget else None,
     )
 
-    # Purchases made this month will come from the wallet; none are tracked yet.
-    used_this_month = ZERO
+    used_this_month = monthly_purchase_used(
+        getattr(user, "wallet_transactions", ()) or (), today
+    )
     limit = budget.monthly_purchase_limit if budget else None
 
     return FinancialContext(

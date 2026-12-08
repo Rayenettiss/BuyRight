@@ -39,6 +39,7 @@ from app.services.financial import (
     total_instalment_payments,
 )
 from app.services.financial_profile import apply_financial_profile
+from app.services.wallet import monthly_purchase_used
 
 router = APIRouter(prefix="/api/v1/me", tags=["financial-profile"])
 
@@ -77,7 +78,12 @@ def get_financial_summary(
 
     Rules 1, 2, 6, 7, 8.
     """
-    today = date.today()
+    return build_financial_summary(user, date.today())
+
+
+def build_financial_summary(user: User, today: date | None = None) -> FinancialSummaryOut:
+    """Compute FinancialSummaryOut for *user* on *today*."""
+    today = today or date.today()
 
     income_data = [
         IncomeData(
@@ -121,7 +127,7 @@ def get_financial_summary(
     )
 
     limit = budget_data.monthly_purchase_limit
-    used = ZERO  # will be filled when wallet transactions land
+    used = monthly_purchase_used(getattr(user, "wallet_transactions", ()) or (), today)
     remaining = (limit - used) if limit is not None else None
 
     return FinancialSummaryOut(

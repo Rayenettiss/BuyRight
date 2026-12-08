@@ -21,6 +21,12 @@ class ChunkType(enum.StrEnum):
     DESCRIPTION = "description"
 
 
+class WalletOperationType(enum.StrEnum):
+    TOP_UP = "top_up"
+    EXPENSE = "expense"
+    INSTALMENT = "instalment"
+
+
 def text_enum(enum_cls: type[enum.Enum], name: str) -> Enum:
     """Stored as text with a check, instead of a native Postgres enum."""
     return Enum(
