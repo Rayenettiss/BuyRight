@@ -3,7 +3,7 @@ import { z } from "zod";
 /* ---------- Shared fields ---------- */
 
 /** Required amount typed in an <input type="number"> (a string), 0 or more. */
-const amountField = z
+export const amountField = z
   .string()
   .trim()
   .min(1, "This field is required.")
@@ -25,7 +25,7 @@ const positiveAmountField = z
   .transform(Number);
 
 /** Optional amount: empty -> null. */
-const optionalAmountField = z
+export const optionalAmountField = z
   .string()
   .trim()
   .refine(
@@ -34,7 +34,7 @@ const optionalAmountField = z
   )
   .transform((value) => (value === "" ? null : Number(value)));
 
-const dayField = z.coerce
+export const dayField = z.coerce
   .number({ message: "Pick a day." })
   .int("Pick a day.")
   .min(1, "Pick a day between 1 and 31.")
