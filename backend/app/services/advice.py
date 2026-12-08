@@ -18,7 +18,9 @@ Alternatives (same category, the user's own shops, never unavailable)
   - same_price        within 15 % of the price, with a better verdict (or the
                       same verdict and a better score).
   - cheaper_fit       when the product does not fit today: the closest products
-                      that do (F14 "closer alternatives").
+                      that do, at 40 % of the price or more (F14 "closer
+                      alternatives"; cheaper than that is rarely the same kind
+                      of product).
   - upgrade           up to 30 % more expensive and close to it: "add X DT",
                       with the spec differences (doc 06 §7: comparison from the
                       structured specs, not from embeddings or a model).
@@ -57,6 +59,10 @@ ZERO = Decimal("0")
 PLAN_MONTHS = (3, 6, 12)
 SAME_PRICE_BAND = Decimal("0.15")
 UPGRADE_BAND = Decimal("0.30")
+#: A cheaper alternative costs at least this share of the price: below it, it is
+#: rarely the same kind of product (a 94 DT laptop cooler for a 2749 DT laptop,
+#: when the shop files both under Laptops).
+CHEAPER_FLOOR = Decimal("0.40")
 MAX_PER_KIND = 2
 #: Candidates loaded from the user's list (same category).
 CANDIDATES = 200
@@ -146,10 +152,14 @@ def payday_after(first: date, payday_day: int, months: int) -> date:
 def instalment_plans(
     price: Decimal, max_instalment: Decimal
 ) -> list[tuple[int, Decimal, bool]]:
-    """(months, monthly amount rounded up to the millime, under the max) for 3/6/12 months."""
+    """(months, monthly amount rounded up to the dinar, under the max) for 3/6/12 months.
+
+    Whole dinars, rounded up: an estimate the user can read at a glance, and
+    never below what a shop plan would ask.
+    """
     plans = []
     for months in PLAN_MONTHS:
-        monthly = (price / months).quantize(Decimal("0.001"), rounding=ROUND_UP)
+        monthly = (price / months).quantize(Decimal("1"), rounding=ROUND_UP)
         plans.append((months, monthly, max_instalment > 0 and monthly <= max_instalment))
     return plans
 
@@ -359,7 +369,7 @@ def pick_alternatives(
                 for c in others
                 if c.product.id not in used
                 and c.result.verdict is Verdict.IN_BUDGET
-                and c.best_offer.price < price
+                and price * CHEAPER_FLOOR <= c.best_offer.price < price
             ),
             key=lambda c: (-sim(c), -(c.score or 0), -c.best_offer.price),
         )

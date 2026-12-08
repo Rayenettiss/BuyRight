@@ -95,7 +95,7 @@ def template_explanation(advice: AdviceFacts) -> str:
                 f"{name} fits your budget today for {format_dt(-alt.price_difference)} DT less."
             )
         else:
-            parts.append(f"{name} costs about the same and suits your budget better.")
+            parts.append(f"{name} costs a similar price and suits your budget better.")
         break
     return " ".join(parts)
 

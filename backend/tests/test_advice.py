@@ -105,9 +105,9 @@ def test_instalment_plans_round_up_and_compare_with_the_max():
     plans = instalment_plans(Decimal("1000"), Decimal("200"))
 
     assert plans == [
-        (3, Decimal("333.334"), False),
-        (6, Decimal("166.667"), True),
-        (12, Decimal("83.334"), True),
+        (3, Decimal("334"), False),
+        (6, Decimal("167"), True),
+        (12, Decimal("84"), True),
     ]
     assert all(not fits for _, _, fits in instalment_plans(Decimal("100"), Decimal("0")))
 
@@ -186,8 +186,8 @@ def test_same_price_alternative_needs_a_better_verdict_or_score():
 
 def test_cheaper_fit_only_when_the_product_does_not_fit():
     ctx = _ctx(available="1000", payday="0", remainder="100")
-    over = _rated("3000", ctx, pid=1)
-    fitting = _rated("800", ctx, pid=2)
+    over = _rated("2000", ctx, pid=1)
+    fitting = _rated("900", ctx, pid=2)
 
     kinds = [a.kind for a in pick_alternatives(over, [over, fitting], None)]
     assert AlternativeKind.CHEAPER_FIT in kinds
@@ -195,6 +195,23 @@ def test_cheaper_fit_only_when_the_product_does_not_fit():
     fits = _rated("500", ctx, pid=3)
     kinds = [a.kind for a in pick_alternatives(fits, [fits, fitting], None)]
     assert AlternativeKind.CHEAPER_FIT not in kinds
+
+
+def test_much_cheaper_products_are_not_offered_as_alternatives():
+    ctx = _ctx(available="1000", payday="0", remainder="100")
+    laptop = _rated("2749", ctx, pid=1)
+    cooler = _rated("94", ctx, pid=2)  # filed under the same category by the shop
+    small_laptop = _rated("1000", ctx, pid=3)  # 36 % of the price: too far
+    fitting_laptop = _rated("1000", _ctx(available="1200", payday="0"), pid=4)
+
+    chosen = pick_alternatives(laptop, [laptop, cooler, small_laptop], None)
+    assert all(a.item.product.id != 2 for a in chosen)
+
+    ctx_rich = _ctx(available="1200", payday="0", remainder="100")
+    laptop = _rated("2400", ctx_rich, pid=1)
+    near = _rated("1100", ctx_rich, pid=5)  # 46 %: kept
+    chosen = pick_alternatives(laptop, [laptop, near, fitting_laptop], None)
+    assert [a.kind for a in chosen if a.item.product.id == 5] == [AlternativeKind.CHEAPER_FIT]
 
 
 def test_upgrade_is_up_to_30_percent_more_with_its_spec_differences():
