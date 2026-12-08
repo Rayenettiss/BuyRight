@@ -99,6 +99,22 @@ export const PAYMENT_METHODS = [
   { value: "instalments", label: "Instalments" },
 ] as const;
 
+/** How the monthly shopping limit is set: a fixed amount, or a share of what is left each month. */
+export const LIMIT_MODES = [
+  { value: "fixed", label: "Fixed amount" },
+  { value: "percent", label: "% of what's left each month" },
+] as const;
+
+/** Optional percentage typed in an <input type="number">: empty -> null, else 1 to 100. */
+const optionalPercentField = z
+  .string()
+  .trim()
+  .refine(
+    (value) => value === "" || (Number.isFinite(Number(value)) && Number(value) > 0 && Number(value) <= 100),
+    "Enter a percentage between 1 and 100.",
+  )
+  .transform((value) => (value === "" ? null : Number(value)));
+
 export const budgetSchema = z
   .object({
     starting_balance: amountField,
@@ -106,13 +122,20 @@ export const budgetSchema = z
     payday_amount: amountField,
     payday_day: dayField,
     savings: amountField,
-    monthly_purchase_limit: amountField,
+    monthly_limit_mode: z.enum(["fixed", "percent"]),
+    // Fixed mode: empty means no monthly limit.
+    monthly_purchase_limit: optionalAmountField,
+    monthly_limit_percent: optionalPercentField,
     max_instalment: amountField,
     payment_methods: z.array(z.string()),
   })
   .refine((values) => values.savings <= values.starting_balance + values.payday_amount, {
     message: "Savings can't be more than your balance plus your salary.",
     path: ["savings"],
+  })
+  .refine((values) => values.monthly_limit_mode !== "percent" || values.monthly_limit_percent !== null, {
+    message: "Choose a percentage.",
+    path: ["monthly_limit_percent"],
   });
 
 export type BudgetInput = z.input<typeof budgetSchema>;

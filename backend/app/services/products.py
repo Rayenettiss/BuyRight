@@ -35,6 +35,7 @@ from app.services.financial import (
     IncomeData,
     InstalmentData,
     available_to_spend,
+    effective_monthly_limit,
     monthly_remainder,
 )
 from app.services.offer_check import CheckerFactory
@@ -119,7 +120,17 @@ def build_financial_context(user: User, today: date | None = None) -> FinancialC
     used_this_month = monthly_purchase_used(
         getattr(user, "wallet_transactions", ()) or (), today
     )
-    limit = budget.monthly_purchase_limit if budget else None
+    remainder = monthly_remainder(incomes, expenses, instalments)
+    limit = (
+        effective_monthly_limit(
+            budget.monthly_limit_mode,
+            budget.monthly_purchase_limit,
+            budget.monthly_limit_percent,
+            remainder,
+        )
+        if budget
+        else None
+    )
 
     return FinancialContext(
         # Rule 20: verdicts only once the money and budget screens are saved
@@ -129,7 +140,7 @@ def build_financial_context(user: User, today: date | None = None) -> FinancialC
         monthly_limit_remaining=(limit - used_this_month) if limit is not None else None,
         next_payday_amount=(budget.payday_amount or ZERO) if budget else ZERO,
         max_instalment=(budget.max_instalment or ZERO) if budget else ZERO,
-        monthly_remainder=monthly_remainder(incomes, expenses, instalments),
+        monthly_remainder=remainder,
     )
 
 

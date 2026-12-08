@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
+from enum import StrEnum
 
 ZERO = Decimal("0")
 
@@ -48,6 +49,31 @@ class BudgetData:
     savings: Decimal = ZERO
     monthly_purchase_limit: Decimal | None = None
     max_instalment: Decimal | None = None
+
+
+class LimitMode(StrEnum):
+    """How the monthly shopping limit (rule 4) is set."""
+
+    FIXED = "fixed"  # the amount the user typed
+    PERCENT = "percent"  # a share of what is left each month (rule 1)
+
+
+def effective_monthly_limit(
+    mode: str | None,
+    fixed_amount: Decimal | None,
+    percent: Decimal | None,
+    remainder: Decimal,
+) -> Decimal | None:
+    """The monthly shopping limit in DT, or None when there is none.
+
+    In percent mode it follows the money: ``percent`` % of what is left each
+    month after incomes, fixed expenses and instalments (rule 1), rounded down
+    to the dinar, never below 0. It changes as soon as those change.
+    """
+    if mode == LimitMode.PERCENT and percent is not None:
+        share = max(remainder, ZERO) * percent / 100
+        return share.quantize(Decimal("1"), rounding=ROUND_DOWN)
+    return fixed_amount
 
 
 # ── Calculations ──────────────────────────────────────────────────────

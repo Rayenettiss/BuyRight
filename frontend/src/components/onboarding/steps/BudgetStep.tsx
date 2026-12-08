@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { LABEL_CLASS } from "@/components/auth/TextField";
 import { ArrowUpIcon } from "@/components/ui/icons";
 import { getBudget, getFinancialSummary, saveBudget } from "@/lib/api/onboarding";
 import { BUDGET_KEY, SUMMARY_KEY } from "@/lib/onboarding/keys";
@@ -17,6 +18,7 @@ import {
   toNumber,
 } from "@/lib/onboarding/format";
 import {
+  LIMIT_MODES,
   PAYMENT_METHODS,
   budgetSchema,
   type BudgetInput,
@@ -29,13 +31,14 @@ import {
   MoneyField,
   SectionLabel,
   SelectField,
+  EditFooter,
   StepFooter,
   StepLoadState,
   StepShell,
 } from "../ui";
 
 
-export function BudgetStep({ onComplete, onBack, onSkip }: StepProps) {
+export function BudgetStep({ onComplete, onBack, onSkip, editing = false }: StepProps) {
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState("");
 
@@ -48,7 +51,7 @@ export function BudgetStep({ onComplete, onBack, onSkip }: StepProps) {
     handleSubmit,
     setValue,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<BudgetInput, unknown, BudgetValues>({
     resolver: zodResolver(budgetSchema),
     defaultValues: {
@@ -56,7 +59,9 @@ export function BudgetStep({ onComplete, onBack, onSkip }: StepProps) {
       payday_amount: "",
       payday_day: "",
       savings: "0",
+      monthly_limit_mode: "fixed",
       monthly_purchase_limit: "",
+      monthly_limit_percent: "",
       max_instalment: "0",
       payment_methods: [],
     },
@@ -70,7 +75,9 @@ export function BudgetStep({ onComplete, onBack, onSkip }: StepProps) {
       payday_amount: toInput(budget.payday_amount),
       payday_day: budget.payday_day ?? "",
       savings: toInput(budget.savings) || "0",
+      monthly_limit_mode: budget.monthly_limit_mode === "percent" ? "percent" : "fixed",
       monthly_purchase_limit: toInput(budget.monthly_purchase_limit),
+      monthly_limit_percent: toInput(budget.monthly_limit_percent),
       max_instalment: toInput(budget.max_instalment) || "0",
       payment_methods: budget.payment_methods,
     });
@@ -99,6 +106,13 @@ export function BudgetStep({ onComplete, onBack, onSkip }: StepProps) {
     paydayDay >= 1 && paydayDay <= 31
       ? nextPayday(paydayDay).toLocaleDateString("en-GB", { day: "numeric", month: "long" })
       : null;
+
+  // Percent mode: the limit is a share of what is left each month (rule 1),
+  // so it moves when incomes or expenses change. Same rounding as the server.
+  const limitMode = watched.monthly_limit_mode === "percent" ? "percent" : "fixed";
+  const leftEachMonth = toNumber(summaryQuery.data?.monthly_remainder);
+  const limitPercent = toNumber(watched.monthly_limit_percent);
+  const percentLimit = Math.floor((Math.max(leftEachMonth, 0) * limitPercent) / 100);
 
   // The salary day is asked in step 2; only ask here if it was skipped.
   const askSalaryDay = !budgetQuery.data?.payday_day;
@@ -166,7 +180,13 @@ export function BudgetStep({ onComplete, onBack, onSkip }: StepProps) {
             ) : null}
           </>
         }
-        footer={<StepFooter onBack={onBack} onSkip={onSkip} submitting={isSubmitting} />}
+        footer={
+          editing ? (
+            <EditFooter submitting={isSubmitting} dirty={isDirty} onDiscard={() => reset()} />
+          ) : (
+            <StepFooter onBack={onBack} onSkip={onSkip} submitting={isSubmitting} />
+          )
+        }
       >
         <div className="grid gap-5 sm:grid-cols-2">
           <MoneyField
@@ -190,13 +210,51 @@ export function BudgetStep({ onComplete, onBack, onSkip }: StepProps) {
             {...register("savings")}
             error={errors.savings?.message}
           />
-          <MoneyField
-            id="monthly_purchase_limit"
-            label="Monthly shopping limit"
-            placeholder="250"
-            {...register("monthly_purchase_limit")}
-            error={errors.monthly_purchase_limit?.message}
-          />
+          <fieldset className="flex flex-col gap-3 sm:col-span-2">
+            <legend className={LABEL_CLASS}>Monthly shopping limit</legend>
+            <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="How the monthly limit is set">
+              {LIMIT_MODES.map((mode) => (
+                <Chip
+                  key={mode.value}
+                  variant="solid"
+                  selected={limitMode === mode.value}
+                  onClick={() => setValue("monthly_limit_mode", mode.value, { shouldValidate: true })}
+                >
+                  {mode.label}
+                </Chip>
+              ))}
+            </div>
+            {limitMode === "percent" ? (
+              <>
+                <MoneyField
+                  id="monthly_limit_percent"
+                  label="Share of what's left each month"
+                  suffix="%"
+                  placeholder="30"
+                  step="1"
+                  max="100"
+                  {...register("monthly_limit_percent")}
+                  error={errors.monthly_limit_percent?.message}
+                />
+                <p className="text-small text-muted" aria-live="polite">
+                  {limitPercent > 0
+                    ? `= ${formatDT(percentLimit)} a month (${limitPercent}% of the ${formatDT(leftEachMonth)} left after your expenses and instalments). It updates when your income or expenses change.`
+                    : "Your limit will follow what's left each month after your expenses and instalments."}
+                </p>
+              </>
+            ) : (
+              <>
+                <MoneyField
+                  id="monthly_purchase_limit"
+                  label="Amount"
+                  placeholder="250"
+                  {...register("monthly_purchase_limit")}
+                  error={errors.monthly_purchase_limit?.message}
+                />
+                <p className="text-small text-muted">Leave it empty if you don&apos;t want a monthly limit.</p>
+              </>
+            )}
+          </fieldset>
           <MoneyField
             id="max_instalment"
             label="Largest instalment you accept"

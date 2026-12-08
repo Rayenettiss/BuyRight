@@ -12,4 +12,6 @@ export interface StepProps {
   onBack?: () => void;
   /** Missing where the design has no "Skip for now". */
   onSkip?: () => void;
+  /** Settings page: the same form, with Save changes / Discard changes instead of the wizard buttons. */
+  editing?: boolean;
 }

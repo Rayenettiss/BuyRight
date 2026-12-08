@@ -31,6 +31,7 @@ import {
   RowList,
   SectionLabel,
   SelectField,
+  EditFooter,
   StepFooter,
   StepLoadState,
   StepShell,
@@ -49,7 +50,7 @@ const EMPTY_INSTALMENT = { label: "", monthly_amount: "", debit_day: "", months_
 const BOXED_INPUT_CLASS =
   "h-10 w-full min-w-0 rounded-sm border border-line bg-surface px-3 text-small text-ink placeholder:text-muted hover:border-primary focus-visible:border-focus focus-visible:outline-none aria-invalid:border-signal-over";
 
-export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
+export function FinancesStep({ onComplete, onBack, onSkip, editing = false }: StepProps) {
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState("");
 
@@ -60,7 +61,7 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FinancesInput, unknown, FinancesValues>({
     resolver: zodResolver(financesSchema),
     defaultValues: {
@@ -190,7 +191,13 @@ export function FinancesStep({ onComplete, onBack, onSkip }: StepProps) {
             <p className="mt-3 text-small text-muted">This updates as you type.</p>
           </Panel>
         }
-        footer={<StepFooter onBack={onBack} onSkip={onSkip} submitting={isSubmitting} />}
+        footer={
+          editing ? (
+            <EditFooter submitting={isSubmitting} dirty={isDirty} onDiscard={() => reset()} />
+          ) : (
+            <StepFooter onBack={onBack} onSkip={onSkip} submitting={isSubmitting} />
+          )
+        }
       >
         <div className="grid gap-4 sm:grid-cols-3">
           <MoneyField
