@@ -138,10 +138,12 @@ def test_my_shops_replace_dedupes_and_is_isolated(client, db):
         json={"shop_ids": [second.id, first.id, first.id]},
     )
     assert response.status_code == 200
-    assert response.json() == {"shop_ids": sorted([first.id, second.id])}
+    # No scan yet: the scan screen starts the first one, so no rescan.
+    not_needed = {"status": "not_needed", "job_id": None}
+    assert response.json() == {"shop_ids": sorted([first.id, second.id]), "rescan": not_needed}
 
     replaced = client.put("/api/v1/me/shops", headers=first_headers, json={"shop_ids": [first.id]})
-    assert replaced.json() == {"shop_ids": [first.id]}
+    assert replaced.json() == {"shop_ids": [first.id], "rescan": not_needed}
     assert client.get("/api/v1/me/shops", headers=second_headers).json() == {"shop_ids": []}
     assert list(
         db.scalars(select(user_shops.c.shop_id).where(user_shops.c.user_id == first_user.id))

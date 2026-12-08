@@ -36,6 +36,7 @@ function toListItem(p: LiveProduct): ProductListItem {
     score_breakdown: null,
     reasons: [],
     last_seen_at: null,
+    price_stale: false,
   } as ProductListItem;
 }
 

@@ -173,9 +173,21 @@ export function ResultsClient() {
 
         {!productsQuery.isLoading && !productsQuery.isError && totalProducts === 0 ? (
           <MessageState
-            title="No results yet"
-            message="No matching product is available in the catalogue right now."
-          />
+            title="No products yet"
+            message="Your results only show products from your own categories and shops. Start a scan to fill them, or add more categories and shops."
+          >
+            <div className="flex flex-col gap-3">
+              <Link
+                href="/scan"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-5 text-body font-semibold text-on-primary hover:bg-primary-hover"
+              >
+                Start a scan
+              </Link>
+              <Link href="/onboarding?step=4" className={`${SECONDARY_LINK} w-full`}>
+                Edit my categories and shops
+              </Link>
+            </div>
+          </MessageState>
         ) : null}
 
         {productsQuery.data && totalProducts > 0 ? (

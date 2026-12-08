@@ -49,7 +49,12 @@ def catalog(db):
     db.flush()
 
     def product(key: str, category: Category, price: str, availability: str = "in_stock"):
-        item = Product(catalog_key=f"m606-{key}", name=f"M606 {key}", category_id=category.id)
+        item = Product(
+            catalog_key=f"m606-{key}",
+            name=f"M606 {key}",
+            category_id=category.id,
+            image_url=f"https://img.test/{key}.jpg",
+        )
         db.add(item)
         db.flush()
         offer = ProductOffer(

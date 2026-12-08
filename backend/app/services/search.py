@@ -25,13 +25,11 @@ from decimal import Decimal
 
 from qdrant_client import QdrantClient
 from qdrant_client import models as qm
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.models.catalog import Shop
-from app.models.profile import Category, user_shops
+from app.models.profile import Category
 from app.models.search import SearchHistory, SearchType
 from app.models.user import User
 from app.schemas.products import ProductSort
@@ -43,6 +41,7 @@ from app.services.products import (
     build_financial_context,
     load_scored_set,
     rate,
+    selected_shop_ids,
     sort_key,
     with_score,
 )
@@ -164,17 +163,6 @@ def match_text(
 
 
 # ── Search ───────────────────────────────────────────────────────────
-
-
-def selected_shop_ids(db: Session, user: User) -> set[int]:
-    """The user's selected shops that are active (rule 31)."""
-    return set(
-        db.scalars(
-            select(Shop.id)
-            .join(user_shops, user_shops.c.shop_id == Shop.id)
-            .where(user_shops.c.user_id == user.id, Shop.is_active.is_(True))
-        )
-    )
 
 
 def run_search(

@@ -24,6 +24,12 @@ from app.services.embedder import FakeEmbedder
 from app.services.scan_runner import run_scan_job
 from scripts.adapters.base import CatalogOffer, CatalogProduct
 
+
+@pytest.fixture(autouse=True)
+def _whole_catalog(whole_catalog_scope: None) -> None:
+    """These tests are not about the user's scope (see conftest)."""
+
+
 NAME = "ZZLIVE"
 
 
@@ -88,7 +94,8 @@ class StreamingAdapter:
                 report("plan", self.count + 1)
             for n in range(self.count):
                 product = CatalogProduct(
-                    f"{self.slug}-{n}", f"{NAME} laptop {n}", "Acme", f"Laptop number {n}", "Laptops", {"ram": "8 GB"}
+                    f"{self.slug}-{n}", f"{NAME} laptop {n}", "Acme", f"Laptop number {n}", "Laptops", {"ram": "8 GB"},
+                    f"https://{self.slug}.test/{n}.jpg",
                 )
                 offer = CatalogOffer(
                     f"{self.slug}-{n}", self.slug, f"ext-{n}", Decimal("999.5"), f"https://{self.slug}.test/{n}", "in_stock"
@@ -228,7 +235,12 @@ def test_sort_newest_orders_by_the_freshest_offer_and_exposes_last_seen_at(
     }
     created = {}
     for name, stamps in plan.items():
-        product = Product(catalog_key=f"newest-{name}", name=f"{NAME}N {name}", category_id=category.id)
+        product = Product(
+            catalog_key=f"newest-{name}",
+            name=f"{NAME}N {name}",
+            category_id=category.id,
+            image_url=f"https://img.test/newest-{name}.jpg",
+        )
         db.add(product)
         db.flush()
         for shop, stamp in zip((shop_a, shop_b), stamps, strict=False):
@@ -462,7 +474,12 @@ def test_newest_ties_go_to_the_higher_id(db, category):
     user = _user(db, "live-tie-id@example.com")
     stamp = datetime.now(UTC)
     for n in range(3):
-        product = Product(catalog_key=f"tie-{n}", name=f"{NAME}T {n}", category_id=category.id)
+        product = Product(
+            catalog_key=f"tie-{n}",
+            name=f"{NAME}T {n}",
+            category_id=category.id,
+            image_url=f"https://img.test/tie-{n}.jpg",
+        )
         db.add(product)
         db.flush()
         db.add(ProductOffer(product_id=product.id, shop_id=shop.id, external_id=f"t{n}", price=Decimal("5"),

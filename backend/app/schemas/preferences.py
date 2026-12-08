@@ -9,6 +9,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.schemas.jobs import RescanOut
+
 PositiveId = Annotated[int, Field(gt=0)]
 Money = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=3)]
 Label = Annotated[str, StringConstraints(min_length=1, max_length=150, strip_whitespace=True)]
@@ -58,3 +60,9 @@ class WantedProductPreference(BaseModel):
 class PreferencesResponse(BaseModel):
     categories: list[PreferenceCategory]
     wanted_products: list[WantedProductPreference]
+
+
+class PreferencesSaved(PreferencesResponse):
+    """PUT /preferences: the saved preferences and the scan they started, if any."""
+
+    rescan: RescanOut

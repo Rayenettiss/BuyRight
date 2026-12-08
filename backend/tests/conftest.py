@@ -2,6 +2,7 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
@@ -9,6 +10,10 @@ from app.core.config import settings
 from app.core.db import Base, engine, get_db
 from app.core.rate_limit import limiter
 from app.main import app
+from app.models.catalog import Shop
+from app.models.profile import Category
+from app.routers.offers import get_offer_checker
+from app.services import products as products_service
 
 
 @pytest.fixture(scope="session")
@@ -40,10 +45,13 @@ def db(_schema: None) -> Generator[Session, None, None]:
 @pytest.fixture
 def client(db: Session) -> Generator[TestClient, None, None]:
     app.dependency_overrides[get_db] = lambda: db
+    # No shop page is ever read from a test: no checker means "unchecked".
+    app.dependency_overrides[get_offer_checker] = lambda: lambda shop: None
     try:
         yield TestClient(app)
     finally:
         app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_offer_checker, None)
 
 
 @pytest.fixture(autouse=True)
@@ -93,3 +101,24 @@ def sent_emails(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
 
     monkeypatch.setattr("app.services.email.send_email", fake_send_email)
     return sent
+
+
+@pytest.fixture
+def whole_catalog_scope(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every user's list covers every category and every active shop.
+
+    For tests about something other than the user's scope (scores, budget,
+    live scans): their users never picked categories or shops, and the
+    personal list would otherwise be empty. The scope itself is tested in
+    test_products.py.
+    """
+    monkeypatch.setattr(
+        products_service,
+        "selected_shop_ids",
+        lambda db, user: set(db.scalars(select(Shop.id).where(Shop.is_active.is_(True)))),
+    )
+    monkeypatch.setattr(
+        products_service,
+        "selected_category_ids",
+        lambda db, user: set(db.scalars(select(Category.id))),
+    )
