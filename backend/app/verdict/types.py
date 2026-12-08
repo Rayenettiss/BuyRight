@@ -39,6 +39,16 @@ class StretchVia(StrEnum):
     OVERSHOOT = "overshoot"  # rule 11 (c): small overshoot of the available amount
 
 
+class Blocker(StrEnum):
+    """What keeps a product from "Fits your budget" (rules 2, 4, 6, 10), shown on the card."""
+
+    MONTHLY_LIMIT = "monthly_limit"  # only the limit left is below the price
+    LIMIT_REACHED = "limit_reached"  # the limit left is 0 or less
+    AVAILABLE = "available"  # only the money available (rule 2) is short
+    AVAILABLE_AND_LIMIT = "available_and_limit"
+    NEGATIVE_AVAILABLE = "negative_available"  # rule 6
+
+
 #: French labels shown to the user.
 VERDICT_LABELS: dict[Verdict, str] = {
     Verdict.IN_BUDGET: "Dans votre budget",
@@ -80,7 +90,8 @@ class FinancialContext:
         available_amount: Rule 2 — ``wallet − savings − upcoming
             instalments before the next pay-day``.
         monthly_limit_remaining: Rule 4 — ``monthly limit − purchases
-            already made this month``.  ``None`` when the user has not
+            already made this month`` (a % limit is taken from the money
+            available plus those purchases, so they are counted once).  ``None`` when the user has not
             set a monthly spending limit.
         next_payday_amount: Amount arriving on the next pay-day.  ``0``
             if no pay-day is configured.
@@ -129,6 +140,13 @@ class VerdictResult:
             those under *max_instalment*, if any (rule 11-b).
         stretch_via: For ``STRETCH``, the sub-condition that applies
             (priority payday > instalment > overshoot); ``None`` otherwise.
+        over_limit: The price is above what is left of the monthly shopping
+            limit (rules 4 and 10). When it is the only blocker, saving does
+            not help: ``months_to_save`` is ``None``.
+        blocker: What keeps the product from fitting (rules 2, 4, 6, 10);
+            ``None`` for ``IN_BUDGET`` and when there is no budget (rule 20).
+        blocker_amount: Limit left for ``MONTHLY_LIMIT``; shortfall
+            ``price - available`` for ``AVAILABLE`` / ``AVAILABLE_AND_LIMIT``.
     """
 
     verdict: Verdict | None
@@ -137,3 +155,6 @@ class VerdictResult:
     months_to_save: int | None = None
     feasible_instalment: InstalmentOption | None = None
     stretch_via: StretchVia | None = None
+    over_limit: bool = False
+    blocker: Blocker | None = None
+    blocker_amount: Decimal | None = None

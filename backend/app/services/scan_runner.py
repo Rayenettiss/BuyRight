@@ -1,4 +1,8 @@
-"""Runs the tasks of a scan job, one selected shop after the other.
+"""Runs the tasks of a scan job: the selected shops are read at the same time.
+
+Each shop runs in its own thread with its own database session and keeps its
+own pace (robots.txt crawl delay), so the scan takes about as long as the
+slowest shop instead of the sum of all of them.
 
 For each shop: try a live read with the shop adapter and save what it returns; if
 that fails (network, robots.txt, a blocked page, nothing found), use the products
@@ -14,11 +18,13 @@ import re
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import DEFAULT_SCAN_SHOP_SECONDS, settings
@@ -29,7 +35,12 @@ from app.models.catalog import Product, ProductOffer, Shop
 from app.models.jobs import JobStatus, ScrapeJob, ShopTask, ShopTaskStatus
 from app.models.profile import Category
 from app.services.indexer import index_products
-from app.services.jobs import complete_shop_task, fail_shop_task, start_shop_task
+from app.services.jobs import (
+    complete_shop_task,
+    fail_shop_task,
+    finalize_job,
+    start_shop_task,
+)
 from app.services.scan_events import hub
 
 log = logging.getLogger("app")
@@ -266,30 +277,37 @@ class _LiveIndexer:
         self._last = time.monotonic()
         self._queue: queue.Queue[list[int] | None] = queue.Queue()
         self._thread: threading.Thread | None = None
+        # Shops are read in parallel threads that share this indexer.
+        self._lock = threading.Lock()
 
     def add(self, product_ids) -> None:
         if not self._disabled:
-            self._pending.update(dict.fromkeys(product_ids))
+            with self._lock:
+                self._pending.update(dict.fromkeys(product_ids))
 
     def due(self) -> bool:
-        return bool(self._pending) and (
-            len(self._pending) >= INDEX_EVERY_PRODUCTS
-            or time.monotonic() - self._last >= INDEX_EVERY_SECONDS
-        )
+        with self._lock:
+            return bool(self._pending) and (
+                len(self._pending) >= INDEX_EVERY_PRODUCTS
+                or time.monotonic() - self._last >= INDEX_EVERY_SECONDS
+            )
 
     def flush(self, db: Session) -> None:
         """Hand the pending products over for indexing (they must be committed)."""
-        ids = list(self._pending)
-        self._pending.clear()
-        self._last = time.monotonic()
+        with self._lock:
+            ids = list(self._pending)
+            self._pending.clear()
+            self._last = time.monotonic()
+            if ids and not self._disabled and self._background and self._thread is None:
+                self._thread = threading.Thread(
+                    target=self._work, name="scan-indexer", daemon=True
+                )
+                self._thread.start()
         if not ids or self._disabled:
             return
         if not self._background:
             self._index(db, ids)
             return
-        if self._thread is None:
-            self._thread = threading.Thread(target=self._work, name="scan-indexer", daemon=True)
-            self._thread.start()
         self._queue.put(ids)
 
     def close(self) -> None:
@@ -346,7 +364,13 @@ class _LiveSaver:
             hub.task_page(self.job_id, self.task_id)
         elif kind == "product":
             try:
-                self._save(*detail)  # type: ignore[misc]
+                try:
+                    self._save(*detail)  # type: ignore[misc]
+                except IntegrityError:
+                    # Another shop's thread saved the same product a moment ago:
+                    # it exists now, so the second try updates it.
+                    self.db.rollback()
+                    self._save(*detail)  # type: ignore[misc]
             except Exception as exc:  # one bad product must not stop the read
                 self.db.rollback()
                 log.warning(
@@ -436,7 +460,11 @@ def _run_task(
                 products, offers = adapter.products(), adapter.offers()
             # Saving again what the events already saved changes nothing (upserts);
             # an adapter that sends no events is saved here.
-            saved, product_ids = _save_collected(db, shop, products, offers, live.offers)
+            try:
+                saved, product_ids = _save_collected(db, shop, products, offers, live.offers)
+            except IntegrityError:  # a product another shop saved at the same time
+                db.rollback()
+                saved, product_ids = _save_collected(db, shop, products, offers, live.offers)
             db.commit()  # saved for good before indexing, which may roll back
             indexer.add(product_ids)
             indexer.flush(db)
@@ -475,6 +503,45 @@ def _run_task(
     db.commit()
 
 
+def _run_one(
+    db: Session, job_id: int, task: ShopTask, adapter_factory: AdapterFactory, indexer: _LiveIndexer
+) -> None:
+    """One shop of the job, start to finish, then its events."""
+    try:
+        _run_task(db, task, adapter_factory, indexer)
+    except Exception:
+        db.rollback()
+        log.exception("Scan task %s crashed", task.id)
+        fail_shop_task(db, task.id, error_message="Something went wrong while reading this shop.")
+        db.commit()
+    db.refresh(task)
+    hub.task_finished(job_id, task.id, str(task.status), task.products_found)
+    job = db.get(ScrapeJob, job_id)
+    if job is not None:
+        db.refresh(job)
+        hub.publish_job(job_id, str(job.status))
+
+
+def _run_in_thread(
+    session_factory: Callable[[], Session],
+    job_id: int,
+    task_id: int,
+    adapter_factory: AdapterFactory,
+    indexer: _LiveIndexer,
+) -> None:
+    db = session_factory()
+    try:
+        task = db.scalar(
+            select(ShopTask).where(ShopTask.id == task_id).options(selectinload(ShopTask.shop))
+        )
+        if task is not None:
+            _run_one(db, job_id, task, adapter_factory, indexer)
+    except Exception:
+        log.exception("Scan task %s crashed outside its run", task_id)
+    finally:
+        db.close()
+
+
 def run_scan_job(
     job_id: int,
     *,
@@ -484,10 +551,19 @@ def run_scan_job(
     qdrant_factory: Callable[[], object] | None = None,
     index_session_factory: Callable[[], Session] | None = None,
     index_in_background: bool = True,
+    task_session_factory: Callable[[], Session] | None = None,
 ) -> None:
-    """Process every pending task of a job. Meant for a FastAPI background task."""
+    """Process every pending task of a job. Meant for a FastAPI background task.
+
+    The shops run in parallel, each in a thread with a session from
+    ``task_session_factory`` (default: a new session per shop). When the caller
+    passes its own ``session`` and no factory (tests in one transaction), the
+    shops run one after the other in that session.
+    """
     owns_session = session is None
     db = session or SessionLocal()
+    if task_session_factory is None and owns_session:
+        task_session_factory = SessionLocal
     indexer = _LiveIndexer(
         embedder_factory, qdrant_factory, index_session_factory, index_in_background
     )
@@ -502,20 +578,31 @@ def run_scan_job(
         hub.begin_job(
             job.id, [(t.id, t.shop_id, t.shop.name, str(t.status)) for t in job.shop_tasks]
         )
-        for task in job.shop_tasks:
-            if task.status != ShopTaskStatus.PENDING:
-                continue
-            try:
-                _run_task(db, task, adapter_factory, indexer)
-            except Exception:
-                db.rollback()
-                log.exception("Scan task %s crashed", task.id)
-                fail_shop_task(db, task.id, error_message="Something went wrong while reading this shop.")
-                db.commit()
-            db.refresh(task)
-            hub.task_finished(job.id, task.id, str(task.status), task.products_found)
-            db.refresh(job)
-            hub.publish_job(job.id, str(job.status))
+        pending = [t for t in job.shop_tasks if t.status == ShopTaskStatus.PENDING]
+        if task_session_factory is not None and len(pending) > 1:
+            workers = max(1, min(len(pending), settings.scan_parallel_shops))
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="scan-shop") as pool:
+                futures = [
+                    pool.submit(
+                        _run_in_thread,
+                        task_session_factory,
+                        job.id,
+                        task.id,
+                        adapter_factory,
+                        indexer,
+                    )
+                    for task in pending
+                ]
+                for future in futures:
+                    future.result()
+            # Shops finishing at the same moment may each have seen the other
+            # still running: settle the job once everything is done.
+            db.expire_all()
+            finalize_job(db, job.id)
+            db.commit()
+        else:
+            for task in pending:
+                _run_one(db, job.id, task, adapter_factory, indexer)
         db.refresh(job)
         if job.status in (JobStatus.COMPLETED, JobStatus.PARTIAL, JobStatus.FAILED):
             hub.finish_job(job.id, str(job.status), job.total_products)

@@ -20,23 +20,30 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from qdrant_client import QdrantClient
-from sqlalchemy import or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.catalog import Product, ProductOffer, Shop
+from app.models.profile import WantedProduct, user_categories, user_shops
 from app.models.user import User
 from app.schemas.products import ProductSort
 from app.scoring.types import Reason, ScoreBreakdown, ScoreResult
+from app.services import offer_check
+from app.services import payday as payday_service
 from app.services.embedder import Embedder
 from app.services.financial import (
     BudgetData,
     IncomeData,
-    InstalmentData,
     available_to_spend,
+    effective_monthly_limit,
     monthly_remainder,
+    payday_deposit_amount,
+    percent_limit_base,
 )
+from app.services.offer_check import CheckerFactory
 from app.services.onboarding import verdicts_ready
 from app.services.recommendations import score_rated
+from app.services.wallet import monthly_purchase_used
 from app.verdict.engine import compute_verdict
 from app.verdict.types import FinancialContext, ProductCandidate, Verdict, VerdictResult
 
@@ -44,6 +51,10 @@ ZERO = Decimal("0")
 
 # An unavailable offer is never recommended or used for a verdict.
 UNAVAILABLE = "unavailable"
+
+# Offers of the demo catalog (scripts/adapters/demo.py) link to pages that do
+# not exist on the real shops: never listed.
+DEMO_PREFIX = "demo:"
 
 # Rule 14: products are ranked by verdict first.
 VERDICT_RANK: dict[Verdict | None, int] = {
@@ -91,36 +102,47 @@ def build_financial_context(user: User, today: date | None = None) -> FinancialC
         for item in user.incomes
     ]
     expenses = [item.amount for item in user.fixed_expenses]
-    instalments = [
-        InstalmentData(
-            monthly_amount=item.monthly_amount,
-            debit_day=item.debit_day,
-            months_remaining=item.months_remaining(today),
-        )
-        for item in user.instalments
-    ]
+    instalments = [payday_service.instalment_data(item, today) for item in user.instalments]
     budget_data = BudgetData(
         wallet_balance=budget.starting_balance if budget else ZERO,
-        payday_amount=budget.payday_amount if budget else None,
         payday_day=budget.payday_day if budget else None,
         savings=budget.savings if budget else ZERO,
         monthly_purchase_limit=budget.monthly_purchase_limit if budget else None,
         max_instalment=budget.max_instalment if budget else None,
+        salary_received=payday_service.salary_received_this_cycle(user, today),
+        owed_since=payday_service.owed_since(budget),
     )
 
-    # Purchases made this month will come from the wallet; none are tracked yet.
-    used_this_month = ZERO
-    limit = budget.monthly_purchase_limit if budget else None
+    used_this_month = monthly_purchase_used(
+        getattr(user, "wallet_transactions", ()) or (), today
+    )
+    remainder = monthly_remainder(incomes, expenses, instalments)
+    available = available_to_spend(budget_data, instalments, today)
+    limit = (
+        effective_monthly_limit(
+            budget.monthly_limit_mode,
+            budget.monthly_purchase_limit,
+            budget.monthly_limit_percent,
+            percent_limit_base(available, used_this_month),
+        )
+        if budget
+        else None
+    )
 
     return FinancialContext(
         # Rule 20: verdicts only once the money and budget screens are saved
         # (a budget row created by the salary day alone is not a budget).
         has_budget=verdicts_ready(user),
-        available_amount=available_to_spend(budget_data, instalments, today),
+        available_amount=available,
         monthly_limit_remaining=(limit - used_this_month) if limit is not None else None,
-        next_payday_amount=(budget.payday_amount or ZERO) if budget else ZERO,
+        # Rule 11 (a): the real next salary, the rule 1 remainder (0 until verdicts are ready).
+        next_payday_amount=(
+            payday_deposit_amount(remainder)
+            if verdicts_ready(user) and budget is not None and budget.payday_day
+            else ZERO
+        ),
         max_instalment=(budget.max_instalment or ZERO) if budget else ZERO,
-        monthly_remainder=monthly_remainder(incomes, expenses, instalments),
+        monthly_remainder=remainder,
     )
 
 
@@ -132,12 +154,45 @@ def _usable(
     shop_id: int | None = None,
     shop_ids: Collection[int] | None = None,
 ) -> bool:
+    """An offer a user can act on: active shop, not unavailable, a real price
+    and a real link to the shop (same rules as ``usable_offer_clause``)."""
     return (
         offer.shop.is_active
         and offer.availability != UNAVAILABLE
+        and offer.price > ZERO
+        and (offer.product_url or "").startswith(("http://", "https://"))
+        and not offer.external_id.startswith(DEMO_PREFIX)
         and (shop_id is None or offer.shop_id == shop_id)
         and (shop_ids is None or offer.shop_id in shop_ids)
     )
+
+
+def usable_offer_clause():
+    """SQL conditions of ``_usable`` (the shop must be joined)."""
+    return and_(
+        Shop.is_active.is_(True),
+        ProductOffer.availability != UNAVAILABLE,
+        ProductOffer.price > ZERO,
+        or_(
+            ProductOffer.product_url.startswith("http://"),
+            ProductOffer.product_url.startswith("https://"),
+        ),
+        ~ProductOffer.external_id.startswith(DEMO_PREFIX),
+    )
+
+
+def complete_product_clause():
+    """A product worth listing has a name and an image (the offer brings the
+    price and the link)."""
+    return and_(
+        func.length(func.trim(Product.name)) > 0,
+        Product.image_url.is_not(None),
+        func.length(func.trim(Product.image_url)) > 0,
+    )
+
+
+def is_complete(product: Product) -> bool:
+    return bool((product.name or "").strip()) and bool((product.image_url or "").strip())
 
 
 def best_offer(
@@ -173,6 +228,38 @@ def rate(
         best_offer=offer,
         result=compute_verdict(ctx, ProductCandidate(price=offer.price)),
     )
+
+
+# ── The user's scope ─────────────────────────────────────────────────
+
+
+def selected_shop_ids(db: Session, user: User) -> set[int]:
+    """The user's selected shops that are active (rule 31)."""
+    return set(
+        db.scalars(
+            select(Shop.id)
+            .join(user_shops, user_shops.c.shop_id == Shop.id)
+            .where(user_shops.c.user_id == user.id, Shop.is_active.is_(True))
+        )
+    )
+
+
+def selected_category_ids(db: Session, user: User) -> set[int]:
+    """The categories the user picked, plus those of their wanted products.
+
+    The catalog is shared by every user (preloads and other users' scans fill
+    it), so the personal list keeps only what this user asked for (doc 03,
+    step 1: drop products outside the selected categories).
+    """
+    picked = db.scalars(
+        select(user_categories.c.category_id).where(user_categories.c.user_id == user.id)
+    )
+    wanted = db.scalars(
+        select(WantedProduct.category_id).where(
+            WantedProduct.user_id == user.id, WantedProduct.category_id.is_not(None)
+        )
+    )
+    return set(picked) | set(wanted)
 
 
 # ── List and detail ──────────────────────────────────────────────────
@@ -232,15 +319,11 @@ def load_scored_set(
     usable_offer = (
         select(ProductOffer.id)
         .join(ProductOffer.shop)
-        .where(
-            ProductOffer.product_id == Product.id,
-            Shop.is_active.is_(True),
-            ProductOffer.availability != UNAVAILABLE,
-        )
+        .where(ProductOffer.product_id == Product.id, usable_offer_clause())
     )
     products = db.scalars(
         select(Product)
-        .where(usable_offer.exists())
+        .where(usable_offer.exists(), complete_product_clause())
         .options(
             selectinload(Product.offers).selectinload(ProductOffer.shop),
             selectinload(Product.category),
@@ -286,6 +369,20 @@ def list_products(
     *qdrant* and *embedder* feed the semantic part of the score; without them
     (or if they fail) the score is still computed, minus that part.
     """
+    ctx = build_financial_context(user, today)
+
+    # Only the user's own scope: their categories, offers from their shops.
+    # Nothing picked yet (a new account) means an empty list, not the
+    # products other users' scans brought in.
+    shops = selected_shop_ids(db, user)
+    if shop_id is not None:
+        shops &= {shop_id}
+    categories = selected_category_ids(db, user)
+    if category_id is not None:
+        categories &= {category_id}
+    if not shops or not categories:
+        return [], 0, ctx.has_budget
+
     # Only products with at least one usable offer (EXISTS, not JOIN + DISTINCT:
     # products.specifications is JSON, which Postgres can't compare for DISTINCT).
     usable_offer = (
@@ -293,27 +390,26 @@ def list_products(
         .join(ProductOffer.shop)
         .where(
             ProductOffer.product_id == Product.id,
-            Shop.is_active.is_(True),
-            ProductOffer.availability != UNAVAILABLE,
+            usable_offer_clause(),
+            ProductOffer.shop_id.in_(shops),
         )
     )
-    if shop_id is not None:
-        usable_offer = usable_offer.where(ProductOffer.shop_id == shop_id)
-
     stmt = (
         select(Product)
-        .where(usable_offer.exists())
+        .where(
+            usable_offer.exists(),
+            complete_product_clause(),
+            Product.category_id.in_(categories),
+        )
         .options(selectinload(Product.offers).selectinload(ProductOffer.shop))
     )
-    if category_id is not None:
-        stmt = stmt.where(Product.category_id == category_id)
     if search:
         term = f"%{search.strip()}%"
         stmt = stmt.where(or_(Product.name.ilike(term), Product.brand.ilike(term)))
 
-    ctx = build_financial_context(user, today)
     scores = score_catalog(db, user, ctx, qdrant, embedder)
-    rated = [rate(product, ctx, shop_id) for product in db.scalars(stmt).all()]
+    # The verdict uses the cheapest offer among the user's shops (as search does).
+    rated = [rate(product, ctx, shop_ids=shops) for product in db.scalars(stmt).all()]
     rated = [with_score(item, scores) for item in rated if item.best_offer is not None]
 
     if verdicts:
@@ -329,6 +425,30 @@ def list_products(
     return rated[start : start + page_size], len(rated), ctx.has_budget
 
 
+#: Offers checked at most per product page (the user is waiting).
+MAX_PRICE_CHECKS = 2
+
+
+def _recheck_stale_price(
+    db: Session, item: RatedProduct, ctx: FinancialContext, checker: CheckerFactory
+) -> RatedProduct:
+    """M7-04: a "Fits your budget" verdict on a price older than 24 hours is
+    shown only after the shop page is read again. A removed page marks the
+    offer unavailable and the next best offer is rated (and checked) instead."""
+    for _ in range(MAX_PRICE_CHECKS):
+        offer = item.best_offer
+        if offer is None or item.result.verdict is not Verdict.IN_BUDGET:
+            break
+        if not offer_check.is_stale(offer):
+            break
+        result = offer_check.check_offer(db, offer, factory=checker)
+        db.commit()
+        item = rate(item.product, ctx)
+        if result.status is not offer_check.CheckStatus.GONE:
+            break
+    return item
+
+
 def get_product(
     db: Session,
     user: User,
@@ -336,6 +456,7 @@ def get_product(
     today: date | None = None,
     qdrant: QdrantClient | None = None,
     embedder: Embedder | None = None,
+    checker: CheckerFactory | None = None,
 ) -> tuple[RatedProduct, bool] | None:
     product = db.scalar(
         select(Product)
@@ -346,6 +467,8 @@ def get_product(
         return None
     ctx = build_financial_context(user, today)
     item = rate(product, ctx)
+    if checker is not None:
+        item = _recheck_stale_price(db, item, ctx, checker)
     if item.best_offer is None:
         return item, ctx.has_budget  # nothing to buy: no score, no reasons
     scores = score_catalog(db, user, ctx, qdrant, embedder)

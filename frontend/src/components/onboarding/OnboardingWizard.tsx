@@ -161,7 +161,7 @@ export function OnboardingWizard() {
 
   if (isPending || sendHome) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-page p-6">
+      <main className="flex min-h-dvh items-center justify-center bg-page p-6">
         <p className="text-body text-muted">Loading your setup…</p>
       </main>
     );
@@ -176,9 +176,10 @@ export function OnboardingWizard() {
   const skippable = setup.sections.find((item) => item.key === screen.section)?.skippable ?? false;
 
   return (
-    <main className="min-h-screen bg-page px-3 py-4 sm:px-6 lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:py-3">
-      {/* Desktop: the card is exactly one screen tall, so the page never scrolls. */}
-      <div className="mx-auto flex w-full max-w-7xl flex-col rounded-lg bg-card px-5 py-6 sm:px-10 lg:min-h-0 lg:flex-1 lg:px-14 lg:py-6">
+    <main className="min-h-dvh bg-page px-3 py-4 sm:px-6 lg:py-6">
+      {/* The card grows with the step and the page scrolls; the step's buttons
+          stay in reach at the bottom of the window (StepFooter is sticky). */}
+      <div className="mx-auto flex w-full max-w-7xl flex-col rounded-lg bg-card px-5 pt-6 sm:px-10 lg:px-14">
         {finished ? (
           <Link href="/" className="mb-3 self-start text-small font-semibold text-primary hover:underline">
             ← Back to home
@@ -197,15 +198,14 @@ export function OnboardingWizard() {
           Step {activeStep + 1} of {SETUP_SCREENS.length}: {screen.label}
         </p>
 
-        <div className="mt-6 flex flex-col lg:min-h-0 lg:flex-1">
+        <div className="mt-6 flex flex-col">
           {actionError ? (
             <div className="mb-4 shrink-0">
               <FormAlert message={actionError} />
             </div>
           ) : null}
 
-          {/* lg:*:h-full lets the step's <form> fill the space left under the stepper. */}
-          <div className={`lg:min-h-0 lg:flex-1 lg:*:h-full ${busy ? "pointer-events-none opacity-60" : ""}`}>
+          <div className={busy ? "pointer-events-none opacity-60" : undefined}>
             <Component
               key={activeStep}
               onComplete={() => void handleComplete()}

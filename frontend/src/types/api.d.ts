@@ -311,6 +311,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/{product_id}/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Product Advice
+         * @description What the user can do about this product (wait for payday, instalments,
+         *     saving) and better options nearby, computed by rules; the paragraph is
+         *     worded by AI from those facts, or by a fixed template.
+         */
+        get: operations["get_product_advice_api_v1_products__product_id__advice_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offers/{offer_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Offer */
+        post: operations["check_offer_api_v1_offers__offer_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search": {
         parameters: {
             query?: never;
@@ -445,7 +484,10 @@ export interface paths {
         };
         /** Get Preferences */
         get: operations["get_preferences_api_v1_preferences_get"];
-        /** Replace Preferences */
+        /**
+         * Replace Preferences
+         * @description Replace categories and wanted products; a change starts a new scan.
+         */
         put: operations["replace_preferences_api_v1_preferences_put"];
         post?: never;
         delete?: never;
@@ -580,7 +622,10 @@ export interface paths {
         };
         /** Get My Shops */
         get: operations["get_my_shops_api_v1_me_shops_get"];
-        /** Replace My Shops */
+        /**
+         * Replace My Shops
+         * @description Replace the user's shops; a change starts a new scan (after the first one).
+         */
         put: operations["replace_my_shops_api_v1_me_shops_put"];
         post?: never;
         delete?: never;
@@ -615,7 +660,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save Shopping */
+        /**
+         * Save Shopping
+         * @description Save the shopping section; changed categories, shops or wanted products
+         *     start a new scan (only after the first scan: the scan screen starts that one).
+         */
         put: operations["save_shopping_api_v1_me_shopping_put"];
         post?: never;
         delete?: never;
@@ -659,11 +708,132 @@ export interface paths {
          * Get Financial Summary
          * @description Return the monthly remainder and the available amount.
          *
-         *     Rules 1, 2, 6, 7, 8.
+         *     Rules 1, 2, 6, 8. The salary of the month is added to the wallet first when it
+         *     is due and not yet deposited (idempotent catch-up; missed months are not
+         *     caught up), so the numbers below already include it.
          */
         get: operations["get_financial_summary_api_v1_me_financial_summary_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Wallet Transactions */
+        get: operations["list_wallet_transactions_api_v1_me_wallet_transactions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/top-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Top Up */
+        post: operations["create_top_up_api_v1_me_wallet_top_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Expense */
+        post: operations["create_expense_api_v1_me_wallet_expense_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/instalment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Instalment */
+        post: operations["create_instalment_api_v1_me_wallet_instalment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/transactions/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Wallet Transaction */
+        delete: operations["delete_wallet_transaction_api_v1_me_wallet_transactions__transaction_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/payday-deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Payday Deposits */
+        get: operations["list_payday_deposits_api_v1_me_wallet_payday_deposits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/payday-deposit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger Payday Deposit */
+        post: operations["trigger_payday_deposit_api_v1_me_wallet_payday_deposit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -834,6 +1004,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdviceFactRead */
+        AdviceFactRead: {
+            /** Code */
+            code: string;
+            /** Text */
+            text: string;
+            /** Amount */
+            amount?: string | null;
+            /** Date */
+            date?: string | null;
+            /** Months */
+            months?: number | null;
+            /** Fits */
+            fits?: boolean | null;
+        };
+        /** AlternativeRead */
+        AlternativeRead: {
+            /** Kind */
+            kind: string;
+            product: components["schemas"]["ProductListItem"];
+            /** Price Difference */
+            price_difference: string;
+            /** Similarity */
+            similarity: number | null;
+            /** Spec Differences */
+            spec_differences: components["schemas"]["SpecDifferenceRead"][];
+        };
         /** AuthResponse */
         AuthResponse: {
             /** Access Token */
@@ -847,6 +1044,18 @@ export interface components {
             token_type: string;
             user: components["schemas"]["UserRead"];
         };
+        /**
+         * BlockerRead
+         * @description What keeps a product from "Fits your budget", computed by the rules.
+         */
+        BlockerRead: {
+            /** Code */
+            code: string;
+            /** Text */
+            text: string;
+            /** Amount */
+            amount?: string | null;
+        };
         /** BudgetOut */
         BudgetOut: {
             /**
@@ -855,11 +1064,6 @@ export interface components {
              * @example 500
              */
             starting_balance: string;
-            /**
-             * Payday Amount
-             * @example 1800
-             */
-            payday_amount?: string | null;
             /**
              * Payday Day
              * @example 25
@@ -876,6 +1080,13 @@ export interface components {
              * @example 600
              */
             monthly_purchase_limit?: string | null;
+            /** @default fixed */
+            monthly_limit_mode: components["schemas"]["LimitMode"];
+            /**
+             * Monthly Limit Percent
+             * @example 30
+             */
+            monthly_limit_percent?: string | null;
             /**
              * Max Instalment
              * @example 280
@@ -898,6 +1109,31 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /**
+         * CheckStatus
+         * @enum {string}
+         */
+        CheckStatus: "ok" | "gone" | "unchecked";
+        /** ExpenseIn */
+        ExpenseIn: {
+            /**
+             * Label
+             * @example Headphones
+             */
+            label: string;
+            /**
+             * Amount
+             * @example 120
+             */
+            amount: number | string;
+            /**
+             * Counts Toward Limit
+             * @default true
+             */
+            counts_toward_limit: boolean;
+            /** Occurred On */
+            occurred_on?: string | null;
         };
         /** FinancesIn */
         FinancesIn: {
@@ -946,7 +1182,10 @@ export interface components {
          *     Rules:
          *       1  monthly_remainder = total_incomes − total_fixed_expenses − total_instalments
          *       2  available = wallet_balance − savings − instalments_before_next_payday
+         *          (the instalments still owed this pay cycle; 0 once the salary is deposited)
          *       6  negative_available_warning is True when available < 0
+         *
+         *     Percent mode: monthly_purchase_limit = floor(p% × (available + monthly_purchase_used)).
          */
         FinancialSummaryOut: {
             /** Total Incomes */
@@ -967,14 +1206,28 @@ export interface components {
             available: string;
             /** Monthly Purchase Limit */
             monthly_purchase_limit: string | null;
+            monthly_limit_mode: components["schemas"]["LimitMode"];
+            /** Monthly Limit Percent */
+            monthly_limit_percent: string | null;
             /** Monthly Purchase Used */
             monthly_purchase_used: string;
             /** Monthly Purchase Remaining */
             monthly_purchase_remaining: string | null;
+            /** Spendable Now */
+            spendable_now: string;
+            spendable_reason: components["schemas"]["SpendReason"];
+            /** Limit Resets On */
+            limit_resets_on: string | null;
             /** Negative Available Warning */
             negative_available_warning: boolean;
             /** Payday Exceeds Remainder */
             payday_exceeds_remainder: boolean;
+            /** Salary Received */
+            salary_received: boolean;
+            /** Next Payday */
+            next_payday: string | null;
+            /** Next Payday Amount */
+            next_payday_amount: string;
         };
         /** FirstScrapeRequest */
         FirstScrapeRequest: {
@@ -1116,6 +1369,12 @@ export interface components {
          * @enum {string}
          */
         JobStatus: "pending" | "running" | "completed" | "partial" | "failed";
+        /**
+         * LimitMode
+         * @description How the monthly shopping limit (rule 4) is set.
+         * @enum {string}
+         */
+        LimitMode: "off" | "fixed" | "percent";
         /** LineIn */
         LineIn: {
             /** Label */
@@ -1147,6 +1406,33 @@ export interface components {
         MyShopsOut: {
             /** Shop Ids */
             shop_ids: number[];
+        };
+        /**
+         * MyShopsSaved
+         * @description PUT /me/shops: the saved shops and the scan they started, if any.
+         */
+        MyShopsSaved: {
+            /** Shop Ids */
+            shop_ids: number[];
+            rescan: components["schemas"]["RescanOut"];
+        };
+        /** OfferCheckRead */
+        OfferCheckRead: {
+            status: components["schemas"]["CheckStatus"];
+            /** Offer Id */
+            offer_id: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Url */
+            product_url: string;
+            /** Price */
+            price: string;
+            /** Currency */
+            currency: string;
+            /** Availability */
+            availability: string;
+            /** Last Checked At */
+            last_checked_at: string | null;
         };
         /** OfferRead */
         OfferRead: {
@@ -1213,6 +1499,61 @@ export interface components {
             /** Items */
             items: components["schemas"]["PastPurchaseOut"][];
         };
+        /** PaydayDepositIn */
+        PaydayDepositIn: {
+            /** Occurred On */
+            occurred_on?: string | null;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+        };
+        /** PaydayDepositOut */
+        PaydayDepositOut: {
+            /** Id */
+            id: number;
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Payday Amount */
+            payday_amount: string;
+            /** Fixed Expenses Deducted */
+            fixed_expenses_deducted: string;
+            /** Savings Deducted */
+            savings_deducted: string;
+            /** Instalments Deducted */
+            instalments_deducted: string;
+            /** Net Amount */
+            net_amount: string;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /** Wallet Transaction Id */
+            wallet_transaction_id: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PaydayDepositResultOut */
+        PaydayDepositResultOut: {
+            /** Applied */
+            applied: boolean;
+            deposit: components["schemas"]["PaydayDepositOut"] | null;
+            summary: components["schemas"]["FinancialSummaryOut"];
+        };
+        /** PaydayDepositsPage */
+        PaydayDepositsPage: {
+            /** Items */
+            items: components["schemas"]["PaydayDepositOut"][];
+            /** Total */
+            total: number;
+        };
         /** PreferenceCategory */
         PreferenceCategory: {
             /** Id */
@@ -1233,6 +1574,32 @@ export interface components {
             categories: components["schemas"]["PreferenceCategory"][];
             /** Wanted Products */
             wanted_products: components["schemas"]["WantedProductPreference"][];
+        };
+        /**
+         * PreferencesSaved
+         * @description PUT /preferences: the saved preferences and the scan they started, if any.
+         */
+        PreferencesSaved: {
+            /** Categories */
+            categories: components["schemas"]["PreferenceCategory"][];
+            /** Wanted Products */
+            wanted_products: components["schemas"]["WantedProductPreference"][];
+            rescan: components["schemas"]["RescanOut"];
+        };
+        /** ProductAdvice */
+        ProductAdvice: {
+            /** Product Id */
+            product_id: number;
+            /** Has Budget */
+            has_budget: boolean;
+            /** Explanation */
+            explanation: string;
+            /** Explanation Source */
+            explanation_source: string;
+            /** Facts */
+            facts: components["schemas"]["AdviceFactRead"][];
+            /** Alternatives */
+            alternatives: components["schemas"]["AlternativeRead"][];
         };
         /** ProductDetail */
         ProductDetail: {
@@ -1272,6 +1639,11 @@ export interface components {
             reasons: components["schemas"]["ReasonRead"][];
             /** Last Seen At */
             last_seen_at: string | null;
+            /**
+             * Price Stale
+             * @default false
+             */
+            price_stale: boolean;
             /** Has Budget */
             has_budget: boolean;
         };
@@ -1303,6 +1675,7 @@ export interface components {
             verdict: components["schemas"]["Verdict"] | null;
             /** Reason */
             reason: string;
+            blocker?: components["schemas"]["BlockerRead"] | null;
             /** Score */
             score: number | null;
             score_breakdown: components["schemas"]["ScoreBreakdownRead"] | null;
@@ -1310,6 +1683,11 @@ export interface components {
             reasons: components["schemas"]["ReasonRead"][];
             /** Last Seen At */
             last_seen_at: string | null;
+            /**
+             * Price Stale
+             * @default false
+             */
+            price_stale: boolean;
         };
         /** ProductListPage */
         ProductListPage: {
@@ -1417,6 +1795,19 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /**
+         * RescanOut
+         * @description A scan started after the user changed categories, shops or wanted products.
+         *
+         *     status: started (job_id is the new scan), not_needed, already_running,
+         *     not_ready (setup no longer allows a scan).
+         */
+        RescanOut: {
+            /** Status */
+            status: string;
+            /** Job Id */
+            job_id?: number | null;
         };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
@@ -1614,14 +2005,17 @@ export interface components {
         SetupBudgetOut: {
             /** Starting Balance */
             starting_balance: string;
-            /** Payday Amount */
-            payday_amount: string | null;
             /** Payday Day */
             payday_day: number | null;
             /** Savings */
             savings: string;
             /** Monthly Purchase Limit */
             monthly_purchase_limit: string | null;
+            monthly_limit_mode: components["schemas"]["LimitMode"];
+            /** Monthly Limit Percent */
+            monthly_limit_percent: string | null;
+            /** Effective Monthly Limit */
+            effective_monthly_limit: string | null;
             /** Max Instalment */
             max_instalment: string | null;
             /** Payment Methods */
@@ -1737,6 +2131,27 @@ export interface components {
             /** Past Purchases */
             past_purchases?: components["schemas"]["PastPurchaseIn"][];
         };
+        /** ShoppingSaved */
+        ShoppingSaved: {
+            /** Ok */
+            ok: boolean;
+            rescan: components["schemas"]["RescanOut"];
+        };
+        /** SpecDifferenceRead */
+        SpecDifferenceRead: {
+            /** Name */
+            name: string;
+            /** This */
+            this: string | null;
+            /** Other */
+            other: string | null;
+        };
+        /**
+         * SpendReason
+         * @description Why "you can spend now" has its value (the header explains it).
+         * @enum {string}
+         */
+        SpendReason: "available" | "monthly_limit" | "limit_reached" | "no_remainder" | "negative_available";
         /** TokenPair */
         TokenPair: {
             /** Access Token */
@@ -1748,6 +2163,22 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+        };
+        /** TopUpIn */
+        TopUpIn: {
+            /**
+             * Amount
+             * @example 200
+             */
+            amount: number | string;
+            /**
+             * Label
+             * @default Top-up
+             * @example Payday top-up
+             */
+            label: string;
+            /** Occurred On */
+            occurred_on?: string | null;
         };
         /** UserRead */
         UserRead: {
@@ -1795,6 +2226,77 @@ export interface components {
          * @enum {string}
          */
         Verdict: "in_budget" | "stretch" | "over_budget";
+        /** WalletInstalmentIn */
+        WalletInstalmentIn: {
+            /**
+             * Label
+             * @example Laptop 6x
+             */
+            label: string;
+            /**
+             * Monthly Amount
+             * @example 250
+             */
+            monthly_amount: number | string;
+            /**
+             * Months Count
+             * @example 6
+             */
+            months_count: number;
+            /**
+             * Debit Day
+             * @example 8
+             */
+            debit_day?: number | null;
+            /** Start Date */
+            start_date?: string | null;
+            /**
+             * Counts Toward Limit
+             * @default true
+             */
+            counts_toward_limit: boolean;
+        };
+        /** WalletOperationOut */
+        WalletOperationOut: {
+            transaction: components["schemas"]["WalletTransactionOut"];
+            summary: components["schemas"]["FinancialSummaryOut"];
+        };
+        /**
+         * WalletOperationType
+         * @enum {string}
+         */
+        WalletOperationType: "top_up" | "expense" | "instalment";
+        /** WalletTransactionOut */
+        WalletTransactionOut: {
+            /** Id */
+            id: number;
+            kind: components["schemas"]["WalletOperationType"];
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: string;
+            /** Counts Toward Limit */
+            counts_toward_limit: boolean;
+            /** Instalment Id */
+            instalment_id: number | null;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** WalletTransactionsPage */
+        WalletTransactionsPage: {
+            /** Items */
+            items: components["schemas"]["WalletTransactionOut"][];
+            /** Total */
+            total: number;
+        };
         /** WantedProductInput */
         WantedProductInput: {
             /** Category Id */
@@ -1889,14 +2391,16 @@ export interface components {
         app__routers__setup__BudgetIn: {
             /** Starting Balance */
             starting_balance: number | string;
-            /** Payday Amount */
-            payday_amount: number | string;
             /** Payday Day */
             payday_day: number;
             /** Savings */
             savings: number | string;
             /** Monthly Purchase Limit */
-            monthly_purchase_limit: number | string;
+            monthly_purchase_limit?: number | string | null;
+            /** @default fixed */
+            monthly_limit_mode: components["schemas"]["LimitMode"];
+            /** Monthly Limit Percent */
+            monthly_limit_percent?: number | string | null;
             /** Max Instalment */
             max_instalment: number | string;
             /** Payment Methods */
@@ -1925,11 +2429,6 @@ export interface components {
              */
             starting_balance: number | string;
             /**
-             * Payday Amount
-             * @example 1800
-             */
-            payday_amount?: number | string | null;
-            /**
              * Payday Day
              * @example 25
              */
@@ -1945,6 +2444,13 @@ export interface components {
              * @example 600
              */
             monthly_purchase_limit?: number | string | null;
+            /** @default fixed */
+            monthly_limit_mode: components["schemas"]["LimitMode"];
+            /**
+             * Monthly Limit Percent
+             * @example 30
+             */
+            monthly_limit_percent?: number | string | null;
             /**
              * Max Instalment
              * @example 280
@@ -2473,6 +2979,68 @@ export interface operations {
             };
         };
     };
+    get_product_advice_api_v1_products__product_id__advice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductAdvice"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_offer_api_v1_offers__offer_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferCheckRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_api_v1_search_post: {
         parameters: {
             query?: never;
@@ -2794,7 +3362,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PreferencesResponse"];
+                    "application/json": components["schemas"]["PreferencesSaved"];
                 };
             };
             /** @description Validation Error */
@@ -3077,7 +3645,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MyShopsOut"];
+                    "application/json": components["schemas"]["MyShopsSaved"];
                 };
             };
             /** @description Validation Error */
@@ -3163,7 +3731,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ShoppingSaved"];
                 };
             };
             /** @description Validation Error */
@@ -3226,6 +3794,209 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinancialSummaryOut"];
+                };
+            };
+        };
+    };
+    list_wallet_transactions_api_v1_me_wallet_transactions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletTransactionsPage"];
+                };
+            };
+        };
+    };
+    create_top_up_api_v1_me_wallet_top_up_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopUpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletOperationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_expense_api_v1_me_wallet_expense_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletOperationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_instalment_api_v1_me_wallet_instalment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletInstalmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletOperationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_wallet_transaction_api_v1_me_wallet_transactions__transaction_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_payday_deposits_api_v1_me_wallet_payday_deposits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaydayDepositsPage"];
+                };
+            };
+        };
+    };
+    trigger_payday_deposit_api_v1_me_wallet_payday_deposit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaydayDepositIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaydayDepositResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

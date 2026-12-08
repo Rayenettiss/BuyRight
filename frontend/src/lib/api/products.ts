@@ -1,4 +1,5 @@
 import { api } from "@/lib/api/client";
+import type { components } from "@/types/api";
 import { isApiError, networkError, toApiError } from "@/lib/api/errors";
 import type {
   ApiProductSort,

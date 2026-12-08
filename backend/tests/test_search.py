@@ -75,6 +75,7 @@ def catalog(db):
             brand=brand,
             category_id=category.id,
             description=f"{name} by {brand}.",
+            image_url=f"https://img.test/{key}.jpg",
         )
         db.add(item)
         db.flush()
@@ -130,7 +131,6 @@ def _user(db, catalog, email, *, budget=True, shops=("A", "B")):
             Budget(
                 user_id=user.id,
                 starting_balance=Decimal("1000"),
-                payday_amount=Decimal("800"),
                 payday_day=27,
                 savings=Decimal("0"),
                 monthly_purchase_limit=None,
@@ -498,7 +498,10 @@ def test_result_count_counts_every_match_while_50_are_stored(client, db, me, cat
     shop = catalog["shops"]["A"]
     for i in range(55):
         item = Product(
-            catalog_key=f"m604-bulk-{i}", name=f"Bulk widget {i}", category_id=catalog["phones"].id
+            catalog_key=f"m604-bulk-{i}",
+            name=f"Bulk widget {i}",
+            category_id=catalog["phones"].id,
+            image_url=f"https://img.test/bulk-{i}.jpg",
         )
         db.add(item)
         db.flush()

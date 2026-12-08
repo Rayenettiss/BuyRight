@@ -20,12 +20,14 @@ from app.routers import (
     health,
     jobs,
     oauth,
+    offers,
     onboarding,
     preferences,
     products,
     search,
     search_history,
     setup,
+    wallet,
     wishlist,
 )
 
@@ -68,6 +70,7 @@ app.include_router(auth.router)
 app.include_router(oauth.router)
 app.include_router(catalog.router)
 app.include_router(products.router)
+app.include_router(offers.router)
 app.include_router(search.router)
 app.include_router(search_history.router)
 app.include_router(wishlist.router)
@@ -75,6 +78,7 @@ app.include_router(preferences.router)
 app.include_router(onboarding.router)
 app.include_router(setup.router, prefix="/api/v1")
 app.include_router(financial.router)
+app.include_router(wallet.router)
 app.include_router(jobs.router, prefix="/api/v1")
 
 

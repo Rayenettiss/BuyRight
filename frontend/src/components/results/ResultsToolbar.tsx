@@ -1,5 +1,6 @@
 import type { ProductSortOrder, VerdictFilter, VerdictStatus } from "@/types/products";
 import { VERDICT_LABELS } from "@/components/products/VerdictBadge";
+import { filterCount } from "@/lib/results/counts";
 
 interface ResultsToolbarProps {
   filter: VerdictFilter;
@@ -35,7 +36,7 @@ export function ResultsToolbar({
         <h2 className="text-label uppercase text-muted">Filter by verdict</h2>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by verdict">
           {FILTERS.map((option) => {
-            const count = option.value === "all" ? resultCount : counts[option.value];
+            const count = filterCount(option.value, counts);
             const selected = filter === option.value;
 
             return (

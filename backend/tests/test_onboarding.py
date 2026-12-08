@@ -29,7 +29,6 @@ FINANCES = {
 }
 BUDGET = {
     "starting_balance": "600",
-    "payday_amount": "800",
     "payday_day": 27,
     "savings": "150",
     "monthly_purchase_limit": "250",
@@ -202,9 +201,9 @@ def test_money_screen_with_no_expenses_or_instalments_is_complete(client, db):
     assert _status(_state(client, headers))["money"] == "complete"
 
 
-def test_payday_amount_of_zero_completes_the_budget_screen(client, db):
+def test_budget_screen_completes_without_a_salary_amount(client, db):
     _, headers = _user(db, "setup-no-salary@example.com", profile=True)
-    body = {**BUDGET, "payday_amount": "0", "savings": "100"}
+    body = {**BUDGET, "savings": "100"}
 
     assert client.put("/api/v1/budget", headers=headers, json=body).status_code == 200
 
@@ -255,7 +254,7 @@ def test_partial_budget_update_through_financial_profile_keeps_other_fields(clie
     budget = db.scalar(select(Budget).where(Budget.user_id == user.id))
     assert budget.savings == Decimal("50")
     assert budget.monthly_purchase_limit == Decimal("250")
-    assert budget.payday_amount == Decimal("800")
+    assert budget.payday_amount is None  # deprecated: never written any more
 
 
 # ── instalments: months left and payment day ────────────────────────────────

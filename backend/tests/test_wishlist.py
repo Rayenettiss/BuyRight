@@ -24,12 +24,11 @@ def _user(db, email: str, *, budget: bool = True) -> tuple[User, dict[str, str]]
     db.add(user)
     db.flush()
     if budget:
-        db.add(Income(user_id=user.id, label="Salary", amount=Decimal("0")))
+        db.add(Income(user_id=user.id, label="Salary", amount=Decimal("800")))
         db.add(
             Budget(
                 user_id=user.id,
                 starting_balance=Decimal("1000"),
-                payday_amount=Decimal("800"),
                 payday_day=27,
                 savings=Decimal("0"),
                 monthly_purchase_limit=None,
@@ -49,7 +48,12 @@ def catalog(db):
     db.flush()
 
     def product(key: str, category: Category, price: str, availability: str = "in_stock"):
-        item = Product(catalog_key=f"m606-{key}", name=f"M606 {key}", category_id=category.id)
+        item = Product(
+            catalog_key=f"m606-{key}",
+            name=f"M606 {key}",
+            category_id=category.id,
+            image_url=f"https://img.test/{key}.jpg",
+        )
         db.add(item)
         db.flush()
         offer = ProductOffer(

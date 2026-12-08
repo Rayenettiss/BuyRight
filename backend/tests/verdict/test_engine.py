@@ -513,3 +513,51 @@ class TestEdgeCases:
         assert result.verdict is Verdict.OVER_BUDGET
         # ceil((50000-500)/300) = ceil(165) = 165
         assert result.months_to_save == 165
+
+
+# ── Monthly limit: the reason names what blocks the product ─────────
+
+
+class TestMonthlyLimitReason:
+    """Rules 4 and 10: the price must also fit what is left of the monthly limit."""
+
+    def test_only_the_limit_blocks_it(self) -> None:
+        ctx = _ctx(available="3120", limit="750", payday="2000")
+        result = compute_verdict(ctx, ProductCandidate(price=Decimal("2749")))
+
+        assert result.verdict == Verdict.OVER_BUDGET
+        assert result.over_limit is True
+        assert result.months_to_save is None  # saving changes nothing
+        assert result.reason == (
+            "This 2749 DT product fits your available amount (3120 DT) but is above "
+            "what is left of your monthly shopping limit (750 DT)."
+        )
+
+    def test_available_and_limit_both_block_it(self) -> None:
+        ctx = _ctx(available="3120", limit="750", remainder="900")
+        result = compute_verdict(ctx, ProductCandidate(price=Decimal("5000")))
+
+        assert result.over_limit is True
+        assert result.months_to_save == 3
+        assert result.reason == (
+            "This 5000 DT product is over your budget (available: 3120 DT) and above what "
+            "is left of your monthly shopping limit (750 DT). Savings needed: about 3 months."
+        )
+
+    def test_one_month_is_singular(self) -> None:
+        ctx = _ctx(available="1000", limit=None, payday="0", remainder="500")
+        result = compute_verdict(ctx, ProductCandidate(price=Decimal("1400")))
+
+        assert result.reason.endswith("Savings needed: about 1 month.")
+        assert result.over_limit is False
+
+    def test_small_overshoot_of_the_limit_names_the_limit(self) -> None:
+        ctx = _ctx(available="1000", limit="750", payday="0")
+        result = compute_verdict(ctx, ProductCandidate(price=Decimal("900")))
+
+        assert result.verdict == Verdict.STRETCH
+        assert result.over_limit is True
+        assert result.reason == (
+            "This 900 DT product is slightly above what is left of your monthly "
+            "shopping limit (750 DT, +20%)."
+        )

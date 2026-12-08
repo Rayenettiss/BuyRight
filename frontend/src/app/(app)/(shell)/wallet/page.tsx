@@ -1,5 +1,5 @@
-import { PagePlaceholder } from "@/components/app/PagePlaceholder";
+import { WalletClient } from "@/components/wallet/WalletClient";
 
 export default function WalletPage() {
-  return <PagePlaceholder title="Wallet" description="Your available amount, monthly limit and payday top-ups." />;
+  return <WalletClient />;
 }

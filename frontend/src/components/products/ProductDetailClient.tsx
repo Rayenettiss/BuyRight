@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { PageContainer } from "@/components/app/PageContainer";
+import { AdvicePanel } from "@/components/products/AdvicePanel";
+import { GoToShopButton } from "@/components/products/GoToShopButton";
 import { VerdictBadge } from "@/components/products/VerdictBadge";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { getProductDetail } from "@/lib/api/products";
@@ -169,6 +171,11 @@ function VerdictSection({ product }: { product: ProductDetail }) {
       <div className="mt-4 rounded-md bg-page p-4">
         <h3 className="text-label font-semibold text-ink">Why this verdict?</h3>
         <p className="mt-2 text-body leading-relaxed text-ink-secondary">{product.reason}</p>
+        {product.price_stale ? (
+          <p className="mt-2 text-small text-muted">
+            The shop could not confirm this price in the last 24 hours. Check it on the shop before buying.
+          </p>
+        ) : null}
       </div>
 
       {product.has_budget && verdict !== null ? (
@@ -274,15 +281,7 @@ function OfferCard({ offer, selected }: { offer: ProductOffer; selected: boolean
         {formatPrice(offer.price, offer.currency)}
       </p>
       {selected && shopUrl ? (
-        <a
-          href={shopUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-5 text-body font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:w-auto"
-        >
-          Go to the shop
-          <span className="sr-only"> {offer.shop.name}</span>
-        </a>
+        <GoToShopButton offerId={offer.id} url={shopUrl} shopName={offer.shop.name} />
       ) : selected ? (
         <p className="mt-3 text-small text-muted">The link to this offer is not available.</p>
       ) : null}
@@ -318,6 +317,8 @@ function ProductDetailView({ product }: { product: ProductDetail }) {
           <ScoreSection product={product} />
         </div>
       </div>
+
+      {product.best_offer !== null ? <AdvicePanel productId={product.id} /> : null}
 
       {product.description ? (
         <section className="rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6">

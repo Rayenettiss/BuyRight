@@ -1,5 +1,11 @@
-import { PagePlaceholder } from "@/components/app/PagePlaceholder";
+import { Suspense } from "react";
+import { SettingsClient } from "@/components/settings/SettingsClient";
 
 export default function SettingsPage() {
-  return <PagePlaceholder title="Settings" description="Your profile, budget, preferences and account." />;
+  // useSearchParams (?tab=) needs a Suspense boundary with Cache Components.
+  return (
+    <Suspense fallback={null}>
+      <SettingsClient />
+    </Suspense>
+  );
 }

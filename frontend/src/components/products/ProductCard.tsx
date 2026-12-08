@@ -95,7 +95,10 @@ export function ProductCard({ product, showVerdict = true, reserveReason = false
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="font-display text-figure text-ink">{formatPrice(product.price, product.currency)}</p>
-            <p className="text-small text-muted">at {product.shop.name}</p>
+            <p className="text-small text-muted">
+              at {product.shop.name}
+              {product.price_stale ? " · price to confirm" : ""}
+            </p>
           </div>
           {showVerdict && product.score !== null ? (
             <p className="shrink-0 text-small text-muted">
@@ -104,10 +107,19 @@ export function ProductCard({ product, showVerdict = true, reserveReason = false
           ) : null}
         </div>
 
-        {showVerdict && (reason || reserveReason) ? (
-          <p className={`line-clamp-2 border-t border-line pt-3 text-small text-ink-secondary ${reserveReason ? "min-h-[calc(2lh+0.75rem+1px)]" : ""}`}>
-            {reason}
-          </p>
+        {showVerdict && (reason || reserveReason || product.blocker) ? (
+          product.blocker ? (
+            <div className="flex flex-col gap-1 border-t border-line pt-3 text-small">
+              <p className={`line-clamp-1 font-semibold ${verdict === "over" ? "text-signal-over" : "text-(--color-signal-stretch-text)"}`}>
+                {product.blocker.text}
+              </p>
+              <p className="line-clamp-1 text-ink-secondary">{reason}</p>
+            </div>
+          ) : (
+            <p className={`line-clamp-2 border-t border-line pt-3 text-small text-ink-secondary ${reserveReason ? "min-h-[calc(2lh+0.75rem+1px)]" : ""}`}>
+              {reason}
+            </p>
+          )
         ) : null}
       </div>
     </article>

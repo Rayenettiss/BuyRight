@@ -25,20 +25,27 @@ from app.schemas.financial import (
     IncomeOut,
     InstalmentOut,
 )
+from app.services import payday as payday_service
 from app.services.financial import (
     BudgetData,
     IncomeData,
-    InstalmentData,
+    LimitMode,
     available_to_spend,
+    effective_monthly_limit,
     instalments_before_next_payday,
     is_negative_available,
     monthly_remainder,
-    payday_exceeds_remainder,
+    pay_cycle,
+    payday_deposit_amount,
+    percent_limit_base,
+    spending_power,
     total_fixed_expenses,
     total_income,
     total_instalment_payments,
 )
 from app.services.financial_profile import apply_financial_profile
+from app.services.onboarding import budget_is_set
+from app.services.wallet import monthly_purchase_used
 
 router = APIRouter(prefix="/api/v1/me", tags=["financial-profile"])
 
@@ -75,9 +82,17 @@ def get_financial_summary(
 ) -> FinancialSummaryOut:
     """Return the monthly remainder and the available amount.
 
-    Rules 1, 2, 6, 7, 8.
+    Rules 1, 2, 6, 8. The salary of the month is added to the wallet first when it
+    is due and not yet deposited (idempotent catch-up; missed months are not
+    caught up), so the numbers below already include it.
     """
-    today = date.today()
+    payday_service.apply_payday_deposit(db, user)
+    return build_financial_summary(user, date.today())
+
+
+def build_financial_summary(user: User, today: date | None = None) -> FinancialSummaryOut:
+    """Compute FinancialSummaryOut for *user* on *today*."""
+    today = today or date.today()
 
     income_data = [
         IncomeData(
@@ -91,22 +106,18 @@ def get_financial_summary(
     ]
     expense_amounts = [e.amount for e in user.fixed_expenses]
     instalment_data = [
-        InstalmentData(
-            monthly_amount=inst.monthly_amount,
-            debit_day=inst.debit_day,
-            months_remaining=inst.months_remaining(today),
-        )
-        for inst in user.instalments
+        payday_service.instalment_data(inst, today) for inst in user.instalments
     ]
 
     budget = user.budget
     budget_data = BudgetData(
         wallet_balance=budget.starting_balance if budget else ZERO,
-        payday_amount=budget.payday_amount if budget else None,
         payday_day=budget.payday_day if budget else None,
         savings=budget.savings if budget else ZERO,
         monthly_purchase_limit=budget.monthly_purchase_limit if budget else None,
         max_instalment=budget.max_instalment if budget else None,
+        salary_received=payday_service.salary_received_this_cycle(user, today),
+        owed_since=payday_service.owed_since(budget),
     )
 
     inc_total = total_income(income_data)
@@ -117,12 +128,31 @@ def get_financial_summary(
 
     # Recompute the component so the response is transparent
     inst_before_payday = instalments_before_next_payday(
-        instalment_data, today, budget_data.payday_day
+        instalment_data,
+        today,
+        budget_data.payday_day,
+        salary_received=budget_data.salary_received,
+        owed_since=budget_data.owed_since,
+    )
+    next_payday = (
+        pay_cycle(budget_data.payday_day, today)[1] if budget_data.payday_day else None
     )
 
-    limit = budget_data.monthly_purchase_limit
-    used = ZERO  # will be filled when wallet transactions land
+    used = monthly_purchase_used(getattr(user, "wallet_transactions", ()) or (), today)
+    limit = (
+        effective_monthly_limit(
+            budget.monthly_limit_mode,
+            budget.monthly_purchase_limit,
+            budget.monthly_limit_percent,
+            percent_limit_base(avail, used),
+        )
+        if budget
+        else None
+    )
     remaining = (limit - used) if limit is not None else None
+    power = spending_power(
+        avail, limit, used, budget.monthly_limit_mode if budget else None, today
+    )
 
     return FinancialSummaryOut(
         total_incomes=inc_total,
@@ -134,12 +164,20 @@ def get_financial_summary(
         instalments_before_next_payday=inst_before_payday,
         available=avail,
         monthly_purchase_limit=limit,
+        monthly_limit_mode=budget.monthly_limit_mode if budget else LimitMode.FIXED,
+        monthly_limit_percent=budget.monthly_limit_percent if budget else None,
         monthly_purchase_used=used,
         monthly_purchase_remaining=remaining,
+        spendable_now=power.amount,
+        spendable_reason=power.reason,
+        limit_resets_on=power.limit_resets_on,
         negative_available_warning=is_negative_available(avail),
-        payday_exceeds_remainder=payday_exceeds_remainder(
-            budget_data.payday_amount, remainder
+        salary_received=budget_data.salary_received,
+        next_payday=next_payday,
+        next_payday_amount=(
+            payday_deposit_amount(remainder) if budget_is_set(budget) else ZERO
         ),
+        payday_exceeds_remainder=False,
     )
 
 
@@ -169,10 +207,11 @@ def _profile_response(user: User, today: date) -> FinancialProfileOut:
             BudgetOut(
                 id=user.budget.id,
                 starting_balance=user.budget.starting_balance,
-                payday_amount=user.budget.payday_amount,
                 payday_day=user.budget.payday_day,
                 savings=user.budget.savings,
                 monthly_purchase_limit=user.budget.monthly_purchase_limit,
+                monthly_limit_mode=user.budget.monthly_limit_mode,
+                monthly_limit_percent=user.budget.monthly_limit_percent,
                 max_instalment=user.budget.max_instalment,
                 payment_methods=user.budget.payment_methods,
             )

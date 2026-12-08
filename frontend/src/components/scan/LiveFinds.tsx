@@ -32,10 +32,12 @@ function toListItem(p: LiveProduct): ProductListItem {
     offers_count: 1,
     verdict: null,
     reason: "",
+    blocker: null,
     score: null,
     score_breakdown: null,
     reasons: [],
     last_seen_at: null,
+    price_stale: false,
   } as ProductListItem;
 }
 

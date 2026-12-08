@@ -46,8 +46,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
   if (setup.isPending || mustOnboard) return <SessionSkeleton />;
 
-  // The first of the money or budget screens still to do (rule 20), else the budget.
-  const budgetHref = `/onboarding?step=${stepOf(setup.data?.readiness.missing_for_verdicts[0] ?? "budget")}`;
+  // The first of the money or budget screens still to do (rule 20), else the wallet.
+  const budgetHref = hasVerdicts
+    ? "/wallet"
+    : `/onboarding?step=${stepOf(setup.data?.readiness.missing_for_verdicts[0] ?? "budget")}`;
 
   if (setup.isError) {
     return <ConnectionProblem error={setup.error} retrying={false} onRetry={() => void setup.refetch()} />;
@@ -68,7 +70,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           loading={hasVerdicts && summary.isPending}
           budgetHref={budgetHref}
         />
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+        {/* relative: the only scroll box of the page also contains anything
+            positioned inside it (sr-only labels, overlays), so nothing can make
+            the document taller and add a second scrollbar. */}
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
           <BudgetBanner
             hasVerdicts={hasVerdicts}
             available={summary.data?.available}

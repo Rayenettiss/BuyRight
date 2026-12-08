@@ -275,6 +275,11 @@ def fail_shop_task(db: Session, task_id: int, *, error_message: str) -> ShopTask
     return task
 
 
+def finalize_job(db: Session, job_id: int) -> None:
+    """Settle the job's status once all its tasks are done (flush, no commit)."""
+    _maybe_finalize_job(db, job_id)
+
+
 def _maybe_finalize_job(db: Session, job_id: int) -> None:
     """Check if all tasks are done and finalize the job accordingly.
 

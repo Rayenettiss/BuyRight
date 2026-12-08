@@ -49,6 +49,21 @@ class CollectionError(RuntimeError):
     """A site could not be safely or reliably collected."""
 
 
+@dataclass(frozen=True)
+class PageCheck:
+    """What one product page says now (see ``WebCatalogAdapter.check_page``).
+
+    status: ``ok`` (the page answered; ``offer`` is None when no price was
+    found), ``gone`` (404 or 410: the shop removed it), ``blocked`` (robots.txt,
+    403 or 429: not checked, by politeness) or ``error`` (network, server).
+    """
+
+    status: str
+    product: CatalogProduct | None = None
+    offer: CatalogOffer | None = None
+    detail: str = ""
+
+
 class _PageParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -676,6 +691,36 @@ class WebCatalogAdapter:
                     offers[(offer.shop_slug, offer.external_id)] = offer
         self._cache = (list(products.values()), list(offers.values()))
         return self._cache
+
+    def robots_state(self) -> tuple[RobotFileParser | None, float]:
+        """The parsed robots.txt (None if not read yet) and its crawl delay."""
+        return self._robots, self._crawl_delay
+
+    def use_robots(self, robots: RobotFileParser, crawl_delay: float) -> None:
+        """Reuse a robots.txt read recently by another instance (no new request)."""
+        self._robots, self._crawl_delay = robots, crawl_delay
+
+    def check_page(self, url: str) -> PageCheck:
+        """Read one product page now (robots.txt and the shop's pace still apply)."""
+        try:
+            if not self._allowed(url):
+                return PageCheck("blocked", detail="disallowed by robots.txt")
+            response = self._get(url)
+        except CollectionError as exc:
+            message = str(exc)
+            if "HTTP 404" in message or "HTTP 410" in message:
+                return PageCheck("gone", detail=message)
+            if any(f"{status} " in message for status in (403, 429)):
+                return PageCheck("blocked", detail=message)
+            return PageCheck("error", detail=message)
+        parsed = parse_product_page(response.text, str(response.url), self.shop_slug)
+        if not parsed:
+            if str(response.url) != url:
+                # Sent somewhere else (home or category page): the product left.
+                return PageCheck("gone", detail=f"redirected to {response.url}")
+            return PageCheck("error", detail="the page could not be read as a product")
+        product, offer = parsed
+        return PageCheck("ok", product=product, offer=offer)
 
     def products(self):
         return self._collect()[0]

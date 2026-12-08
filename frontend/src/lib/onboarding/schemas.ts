@@ -3,7 +3,7 @@ import { z } from "zod";
 /* ---------- Shared fields ---------- */
 
 /** Required amount typed in an <input type="number"> (a string), 0 or more. */
-const amountField = z
+export const amountField = z
   .string()
   .trim()
   .min(1, "This field is required.")
@@ -25,7 +25,7 @@ const positiveAmountField = z
   .transform(Number);
 
 /** Optional amount: empty -> null. */
-const optionalAmountField = z
+export const optionalAmountField = z
   .string()
   .trim()
   .refine(
@@ -34,7 +34,7 @@ const optionalAmountField = z
   )
   .transform((value) => (value === "" ? null : Number(value)));
 
-const dayField = z.coerce
+export const dayField = z.coerce
   .number({ message: "Pick a day." })
   .int("Pick a day.")
   .min(1, "Pick a day between 1 and 31.")
@@ -99,20 +99,42 @@ export const PAYMENT_METHODS = [
   { value: "instalments", label: "Instalments" },
 ] as const;
 
+/** How the monthly shopping limit is set: a fixed amount, or a share of the money available to spend (rule 2). */
+export const LIMIT_MODES = [
+  { value: "fixed", label: "Fixed amount" },
+  { value: "percent", label: "% of what you can spend" },
+] as const;
+
+/** Optional percentage typed in an <input type="number">: empty -> null, else 1 to 100. */
+const optionalPercentField = z
+  .string()
+  .trim()
+  .refine(
+    (value) => value === "" || (Number.isFinite(Number(value)) && Number(value) > 0 && Number(value) <= 100),
+    "Enter a percentage between 1 and 100.",
+  )
+  .transform((value) => (value === "" ? null : Number(value)));
+
 export const budgetSchema = z
   .object({
     starting_balance: amountField,
-    // 0 is allowed: nothing is added to the wallet on payday.
-    payday_amount: amountField,
     payday_day: dayField,
     savings: amountField,
-    monthly_purchase_limit: amountField,
+    // "off": no monthly limit; the amount and percentage stay saved for later.
+    monthly_limit_mode: z.enum(["off", "fixed", "percent"]),
+    // Used when the mode is "fixed" (kept, but ignored, when the limit is off).
+    monthly_purchase_limit: optionalAmountField,
+    monthly_limit_percent: optionalPercentField,
     max_instalment: amountField,
     payment_methods: z.array(z.string()),
   })
-  .refine((values) => values.savings <= values.starting_balance + values.payday_amount, {
-    message: "Savings can't be more than your balance plus your salary.",
-    path: ["savings"],
+  .refine((values) => values.monthly_limit_mode !== "percent" || values.monthly_limit_percent !== null, {
+    message: "Choose a percentage.",
+    path: ["monthly_limit_percent"],
+  })
+  .refine((values) => values.monthly_limit_mode !== "fixed" || values.monthly_purchase_limit !== null, {
+    message: "Enter an amount, or turn the monthly limit off.",
+    path: ["monthly_purchase_limit"],
   });
 
 export type BudgetInput = z.input<typeof budgetSchema>;

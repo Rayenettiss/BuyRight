@@ -87,7 +87,6 @@ def budget_is_set(budget: Budget | None) -> bool:
     """
     return (
         budget is not None
-        and budget.payday_amount is not None
         and budget.payday_day is not None
         and budget.max_instalment is not None
     )

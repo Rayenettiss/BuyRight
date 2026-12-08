@@ -14,18 +14,12 @@ import {
   getProducts,
   productQueryKeys,
   type ProductListParams,
-  type ProductVerdictCounts,
 } from "@/lib/api/products";
+import { countVerdicts, totalCount } from "@/lib/results/counts";
 import type { ProductSortOrder, VerdictFilter } from "@/types/products";
 import { toApiVerdict } from "@/types/products";
 
 const PAGE_SIZE = 20;
-const EMPTY_COUNTS: ProductVerdictCounts = {
-  fits: 0,
-  stretch: 0,
-  over: 0,
-  "no-verdict": 0,
-};
 
 function LoadingState() {
   return (
@@ -59,21 +53,6 @@ function MessageState({
       <p className="mx-auto mt-2 max-w-lg text-body text-muted">{message}</p>
       {children ? <div className="mx-auto mt-6 max-w-xs">{children}</div> : null}
     </section>
-  );
-}
-
-function getPageCounts(
-  products: { verdict: "in_budget" | "stretch" | "over_budget" | null }[],
-): ProductVerdictCounts {
-  return products.reduce<ProductVerdictCounts>(
-    (counts, product) => {
-      if (product.verdict === null) counts["no-verdict"] += 1;
-      else if (product.verdict === "in_budget") counts.fits += 1;
-      else if (product.verdict === "stretch") counts.stretch += 1;
-      else counts.over += 1;
-      return counts;
-    },
-    { ...EMPTY_COUNTS },
   );
 }
 
@@ -114,7 +93,7 @@ export function ResultsClient() {
   const counts = countsQuery.data ?? getPageCounts(productsQuery.data?.items ?? []);
   const resultCount = productsQuery.data?.total ?? 0;
   const pageCount = Math.ceil(resultCount / PAGE_SIZE);
-  const totalProducts = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const totalProducts = totalCount(counts);
 
   return (
     <PageContainer>
@@ -164,9 +143,21 @@ export function ResultsClient() {
 
         {!productsQuery.isLoading && !productsQuery.isError && totalProducts === 0 ? (
           <MessageState
-            title="No results yet"
-            message="No matching product is available in the catalogue right now."
-          />
+            title="No products yet"
+            message="Your results only show products from your own categories and shops. Start a scan to fill them, or add more categories and shops."
+          >
+            <div className="flex flex-col gap-3">
+              <Link
+                href="/scan"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-5 text-body font-semibold text-on-primary hover:bg-primary-hover"
+              >
+                Start a scan
+              </Link>
+              <Link href="/onboarding?step=4" className={`${SECONDARY_LINK} w-full`}>
+                Edit my categories and shops
+              </Link>
+            </div>
+          </MessageState>
         ) : null}
 
         {productsQuery.data && totalProducts > 0 ? (

@@ -6,22 +6,26 @@ Covered rules:
   Rule 1  monthly_remainder = incomes − fixed_expenses − instalments
   Rule 2  available = wallet_balance − savings − instalments_before_next_payday
   Rule 6  negative available → warning
-  Rule 7  payday > remainder → warning
+  Rule 7  deprecated (the salary deposit is the remainder)
   Rule 8  variable income → min of history
 """
 
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from app.services.financial import (
     BudgetData,
     IncomeData,
     InstalmentData,
     available_to_spend,
+    debit_dates,
     instalments_before_next_payday,
     is_negative_available,
     monthly_remainder,
-    payday_exceeds_remainder,
+    pay_cycle,
+    payday_deposit_amount,
     total_fixed_expenses,
     total_income,
     total_instalment_payments,
@@ -178,17 +182,62 @@ class TestNegativeAvailableWarning:
         assert is_negative_available(D("-1")) is True
 
 
-# ── Rule 7: payday exceeds remainder ─────────────────────────────────
+# ── Rule 7 is deprecated: the salary deposit is the rule 1 remainder ──
 
-class TestPaydayExceedsRemainder:
-    def test_payday_within(self):
-        assert payday_exceeds_remainder(D("1000"), D("1200")) is False
+class TestPaydayDepositAmount:
+    def test_positive_remainder_is_added(self):
+        assert payday_deposit_amount(D("1960")) == D("1960")
 
-    def test_payday_exceeds(self):
-        assert payday_exceeds_remainder(D("1500"), D("1200")) is True
+    def test_negative_remainder_adds_nothing(self):
+        assert payday_deposit_amount(D("-380")) == ZERO
 
-    def test_no_payday(self):
-        assert payday_exceeds_remainder(None, D("1200")) is False
+
+# ── Rule 2: the instalments the wallet still owes this pay cycle ──────
+
+PC = InstalmentData(
+    monthly_amount=D("280"),
+    debit_day=10,
+    months_remaining=9,
+    start_date=date(2026, 11, 1),
+    months_count=10,
+)
+
+
+@pytest.mark.parametrize(
+    ("today", "received", "owed_since", "expected"),
+    [
+        (date(2026, 12, 8), False, date(2026, 12, 8), "280"),
+        (date(2026, 12, 11), False, date(2026, 12, 1), "280"),  # past-day debit still owed
+        (date(2026, 12, 11), False, date(2026, 12, 11), "0"),  # budget created after it
+        (date(2026, 12, 27), True, date(2026, 12, 1), "0"),  # salary already paid it out
+        (date(2026, 12, 27), False, date(2026, 12, 1), "280"),  # next cycle: January debit
+        (date(2027, 1, 5), True, date(2026, 12, 1), "0"),
+    ],
+)
+def test_reserve_table(today, received, owed_since, expected):
+    got = instalments_before_next_payday(
+        [PC], today, 27, salary_received=received, owed_since=owed_since
+    )
+    assert got == D(expected)
+
+
+def test_reserve_without_payday_day_is_legacy():
+    assert instalments_before_next_payday([PC], date(2026, 12, 8), None) == D("280")
+    assert instalments_before_next_payday([PC], date(2026, 12, 11), None) == ZERO
+
+
+def test_pay_cycle_clamps_short_months():
+    assert pay_cycle(31, date(2027, 2, 28)) == (date(2027, 2, 28), date(2027, 3, 31))
+    assert pay_cycle(31, date(2027, 2, 27)) == (date(2027, 1, 31), date(2027, 2, 28))
+    assert pay_cycle(27, date(2026, 12, 27)) == (date(2026, 12, 27), date(2027, 1, 27))
+
+
+def test_debit_dates_stop_after_months_count():
+    two = InstalmentData(
+        D("280"), 10, 1, start_date=date(2026, 11, 1), months_count=2
+    )
+    assert debit_dates(two, date(2026, 12, 1), date(2027, 1, 1)) == [date(2026, 12, 10)]
+    assert debit_dates(two, date(2027, 1, 1), date(2027, 2, 1)) == []
 
 
 # ── Integration: full scenario ────────────────────────────────────────
@@ -207,7 +256,6 @@ class TestFullScenario:
 
         budget = BudgetData(
             wallet_balance=D("500"),
-            payday_amount=D("400"),
             payday_day=25,
             savings=D("50"),
             monthly_purchase_limit=D("300"),
@@ -217,4 +265,3 @@ class TestFullScenario:
         # available = 500 − 50 − 0 = 450
         assert avail == D("450")
         assert is_negative_available(avail) is False
-        assert payday_exceeds_remainder(budget.payday_amount, remainder) is False

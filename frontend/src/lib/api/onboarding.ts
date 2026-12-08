@@ -81,10 +81,11 @@ export async function getBudget() {
 
 export async function saveBudget(body: {
   starting_balance: Money;
-  payday_amount: Money;
   payday_day: number;
   savings: Money;
-  monthly_purchase_limit: Money;
+  monthly_purchase_limit?: Money | null;
+  monthly_limit_mode: "off" | "fixed" | "percent";
+  monthly_limit_percent?: Money | null;
   max_instalment: Money;
   payment_methods?: string[];
 }) {
