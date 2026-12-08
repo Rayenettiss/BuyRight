@@ -44,11 +44,13 @@ from app.verdict.types import FinancialContext, ProductCandidate
 TODAY = date(2026, 12, 8)
 
 
-def _ctx(available="1000", payday="800", max_instalment="300", remainder="500", budget=True):
+def _ctx(
+    available="1000", payday="800", max_instalment="300", remainder="500", budget=True, limit=None
+):
     return FinancialContext(
         has_budget=budget,
         available_amount=Decimal(available),
-        monthly_limit_remaining=None,
+        monthly_limit_remaining=Decimal(limit) if limit is not None else None,
         next_payday_amount=Decimal(payday),
         max_instalment=Decimal(max_instalment),
         monthly_remainder=Decimal(remainder),
@@ -121,6 +123,10 @@ def test_instalment_plans_round_up_and_compare_with_the_max():
         ("5000", _ctx(), False, [FactCode.SAVE_FOR]),
         ("5000", _ctx(remainder="0"), False, [FactCode.CANNOT_SAVE]),
         ("400", _ctx(budget=False), True, [FactCode.NO_BUDGET]),
+        # Only the monthly limit blocks it: no saving fact, the limit fact instead.
+        ("1000", _ctx(limit="750", payday="0"), False, [FactCode.OVER_LIMIT]),
+        ("900", _ctx(limit="750", payday="0"), False, [FactCode.OVER_LIMIT]),  # stretch
+        ("5000", _ctx(limit="750"), False, [FactCode.OVER_LIMIT, FactCode.SAVE_FOR]),
     ],
 )
 def test_facts_by_verdict(price, ctx, instalments, codes):
@@ -155,6 +161,15 @@ def test_save_for_gives_the_affordable_from_date():
     assert fact.months == 8
     assert fact.on == date(2027, 7, 27)  # 8th payday from 27 Dec 2026
     assert fact.amount == Decimal("4000")
+
+
+def test_over_limit_says_how_much_is_left_and_what_to_do():
+    ctx = _ctx(available="3120", limit="750", payday="0")
+    (fact,) = build_facts(_rated("2749", ctx), ctx, payday_day=27, instalments_enabled=False, today=TODAY)
+
+    assert fact.code is FactCode.OVER_LIMIT
+    assert fact.amount == Decimal("750")
+    assert "750 DT left" in fact.text and "raise the limit" in fact.text
 
 
 def test_computed_plans_say_if_the_shop_offers_it():

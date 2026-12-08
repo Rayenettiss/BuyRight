@@ -107,7 +107,7 @@ class ProductDetail(BaseModel):
 
 
 class AdviceFactRead(BaseModel):
-    # fits_now, wait_for_payday, instalment_plan, save_for, cannot_save, no_budget
+    # fits_now, wait_for_payday, instalment_plan, save_for, cannot_save, over_limit, no_budget
     code: str
     text: str
     amount: Decimal | None = None

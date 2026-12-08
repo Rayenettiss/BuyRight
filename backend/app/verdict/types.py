@@ -129,6 +129,9 @@ class VerdictResult:
             those under *max_instalment*, if any (rule 11-b).
         stretch_via: For ``STRETCH``, the sub-condition that applies
             (priority payday > instalment > overshoot); ``None`` otherwise.
+        over_limit: The price is above what is left of the monthly shopping
+            limit (rules 4 and 10). When it is the only blocker, saving does
+            not help: ``months_to_save`` is ``None``.
     """
 
     verdict: Verdict | None
@@ -137,3 +140,4 @@ class VerdictResult:
     months_to_save: int | None = None
     feasible_instalment: InstalmentOption | None = None
     stretch_via: StretchVia | None = None
+    over_limit: bool = False
