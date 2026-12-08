@@ -85,7 +85,7 @@ function Results({ job }: { job: ScrapeJob }) {
       ) : (
         <>
           <SummaryStrip
-            available={summary.data?.available}
+            spend={summary.data ?? undefined}
             counts={counts.data}
             total={total}
             hasBudget={hasBudget}
