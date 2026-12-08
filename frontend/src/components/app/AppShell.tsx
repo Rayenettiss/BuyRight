@@ -70,7 +70,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           loading={hasVerdicts && summary.isPending}
           budgetHref={budgetHref}
         />
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+        {/* relative: the only scroll box of the page also contains anything
+            positioned inside it (sr-only labels, overlays), so nothing can make
+            the document taller and add a second scrollbar. */}
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
           <BudgetBanner
             hasVerdicts={hasVerdicts}
             available={summary.data?.available}
