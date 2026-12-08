@@ -107,10 +107,19 @@ export function ProductCard({ product, showVerdict = true, reserveReason = false
           ) : null}
         </div>
 
-        {showVerdict && (reason || reserveReason) ? (
-          <p className={`line-clamp-2 border-t border-line pt-3 text-small text-ink-secondary ${reserveReason ? "min-h-[calc(2lh+0.75rem+1px)]" : ""}`}>
-            {reason}
-          </p>
+        {showVerdict && (reason || reserveReason || product.blocker) ? (
+          product.blocker ? (
+            <div className="flex flex-col gap-1 border-t border-line pt-3 text-small">
+              <p className={`line-clamp-1 font-semibold ${verdict === "over" ? "text-signal-over" : "text-(--color-signal-stretch-text)"}`}>
+                {product.blocker.text}
+              </p>
+              <p className="line-clamp-1 text-ink-secondary">{reason}</p>
+            </div>
+          ) : (
+            <p className={`line-clamp-2 border-t border-line pt-3 text-small text-ink-secondary ${reserveReason ? "min-h-[calc(2lh+0.75rem+1px)]" : ""}`}>
+              {reason}
+            </p>
+          )
         ) : null}
       </div>
     </article>

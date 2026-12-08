@@ -1042,6 +1042,18 @@ export interface components {
             token_type: string;
             user: components["schemas"]["UserRead"];
         };
+        /**
+         * BlockerRead
+         * @description What keeps a product from "Fits your budget", computed by the rules.
+         */
+        BlockerRead: {
+            /** Code */
+            code: string;
+            /** Text */
+            text: string;
+            /** Amount */
+            amount?: string | null;
+        };
         /** BudgetOut */
         BudgetOut: {
             /**
@@ -1655,6 +1667,7 @@ export interface components {
             verdict: components["schemas"]["Verdict"] | null;
             /** Reason */
             reason: string;
+            blocker?: components["schemas"]["BlockerRead"] | null;
             /** Score */
             score: number | null;
             score_breakdown: components["schemas"]["ScoreBreakdownRead"] | null;

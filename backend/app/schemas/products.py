@@ -38,6 +38,14 @@ class ReasonRead(BaseModel):
     text: str  # English sentence, shown as is
 
 
+class BlockerRead(BaseModel):
+    """What keeps a product from "Fits your budget", computed by the rules."""
+
+    code: str  # monthly_limit | limit_reached | available | available_and_limit | negative_available
+    text: str  # short card line, numbers included
+    amount: Decimal | None = None  # limit left, or the shortfall (see VerdictResult)
+
+
 class ProductListItem(BaseModel):
     id: int
     name: str
@@ -54,6 +62,7 @@ class ProductListItem(BaseModel):
     offers_count: int
     verdict: Verdict | None  # None when the user has no budget (rule 20)
     reason: str
+    blocker: BlockerRead | None = None  # None when it fits, or without a budget (rule 20)
     score: int | None  # 0-100 (rule 15)
     score_breakdown: ScoreBreakdownRead | None
     reasons: list[ReasonRead]  # up to 3, strongest first
