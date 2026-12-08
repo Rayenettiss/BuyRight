@@ -49,8 +49,12 @@ def create_search(
     query: str | None = None,
     label: str | None = None,
     category_id: int | None = None,
+    filters: dict | None = None,
 ) -> int:
     """Saves a new search for *user* and returns its id.
+
+    *filters* (JSON-able) are the form filters, kept so the search can be
+    reproduced (see models.search.SearchHistory.filters).
 
     A text search needs a query or a category. The label defaults to the
     query, or to the category name for a category-only search; a photo search
@@ -73,6 +77,7 @@ def create_search(
         query=query[:QUERY_MAX] if query else None,
         label=label[:LABEL_MAX],
         category_id=category_id,
+        filters=filters,
         result_count=0,
     )
     db.add(search)

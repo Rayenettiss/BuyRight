@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.models.jobs import ScrapeJob
+from app.models.jobs import JobKind, ScrapeJob
 from app.models.profile import WantedProduct, user_categories, user_shops
 from app.models.user import User
 from app.services import jobs
@@ -71,7 +71,9 @@ def rescan_if_changed(
     """Starts a scan when the saved choices differ from *before* (call after commit)."""
     if scan_inputs(db, user) == before:
         return Rescan(RescanStatus.NOT_NEEDED)
-    has_scanned = db.scalar(select(ScrapeJob.id).where(ScrapeJob.user_id == user.id).limit(1))
+    has_scanned = db.scalar(select(ScrapeJob.id)
+        .where(ScrapeJob.user_id == user.id, ScrapeJob.kind == JobKind.SCAN)
+        .limit(1))
     if has_scanned is None:
         return Rescan(RescanStatus.NOT_NEEDED)  # the scan screen starts the first one
     try:
