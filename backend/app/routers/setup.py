@@ -254,7 +254,7 @@ class BudgetIn(BaseModel):
     payday_day: int = Field(ge=1, le=31)
     savings: Decimal = Field(ge=0)
     monthly_purchase_limit: Decimal | None = Field(default=None, ge=0)
-    # Fixed amount, or a percentage of what is left each month (rule 1).
+    # Fixed amount, or a percentage of the money available to spend (rule 2).
     monthly_limit_mode: LimitMode = LimitMode.FIXED
     monthly_limit_percent: Decimal | None = Field(default=None, gt=0, le=100)
     max_instalment: Decimal = Field(ge=0)
@@ -277,8 +277,8 @@ class SetupBudgetOut(BaseModel):
     monthly_purchase_limit: Decimal | None
     monthly_limit_mode: LimitMode
     monthly_limit_percent: Decimal | None
-    # The limit in DT today: the fixed amount, or the percentage of what is left
-    # each month (changes with incomes and expenses). None: no limit.
+    # The limit in DT today: the fixed amount, or the percentage of the money
+    # available to spend (changes with wallet, savings, instalments). None: no limit.
     effective_monthly_limit: Decimal | None
     max_instalment: Decimal | None
     payment_methods: list[str]

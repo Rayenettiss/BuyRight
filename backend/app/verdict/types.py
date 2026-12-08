@@ -90,7 +90,8 @@ class FinancialContext:
         available_amount: Rule 2 — ``wallet − savings − upcoming
             instalments before the next pay-day``.
         monthly_limit_remaining: Rule 4 — ``monthly limit − purchases
-            already made this month``.  ``None`` when the user has not
+            already made this month`` (a % limit is taken from the money
+            available plus those purchases, so they are counted once).  ``None`` when the user has not
             set a monthly spending limit.
         next_payday_amount: Amount arriving on the next pay-day.  ``0``
             if no pay-day is configured.

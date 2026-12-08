@@ -46,8 +46,9 @@ class BudgetIn(BaseModel):
     payday_day: int | None = Field(None, ge=1, le=31, examples=[25])
     savings: Decimal = Field(Decimal("0"), ge=0, examples=[200])
     monthly_purchase_limit: Decimal | None = Field(None, ge=0, examples=[600])
-    # "fixed": monthly_purchase_limit. "percent": monthly_limit_percent % of what is
-    # left each month (rule 1), recomputed when incomes or expenses change.
+    # "fixed": monthly_purchase_limit. "percent": monthly_limit_percent % of the money
+    # available to spend this month (rule 2 + purchases already counted), recomputed
+    # when the wallet, savings or instalments change.
     monthly_limit_mode: LimitMode = LimitMode.FIXED
     monthly_limit_percent: Decimal | None = Field(None, gt=0, le=100, examples=[30])
     max_instalment: Decimal | None = Field(None, ge=0, examples=[280])
@@ -110,6 +111,8 @@ class FinancialSummaryOut(BaseModel):
       1  monthly_remainder = total_incomes − total_fixed_expenses − total_instalments
       2  available = wallet_balance − savings − instalments_before_next_payday
       6  negative_available_warning is True when available < 0
+
+    Percent mode: monthly_purchase_limit = floor(p% × (available + monthly_purchase_used)).
     """
 
     total_incomes: Decimal
@@ -122,16 +125,17 @@ class FinancialSummaryOut(BaseModel):
     instalments_before_next_payday: Decimal
     available: Decimal                  # rule 2
 
-    monthly_purchase_limit: Decimal | None   # the limit in DT (computed in percent mode)
+    monthly_purchase_limit: Decimal | None   # the limit in DT (computed in percent mode from available + used)
     monthly_limit_mode: LimitMode
     monthly_limit_percent: Decimal | None
-    monthly_purchase_used: Decimal      # placeholder — filled by the wallet later
+    monthly_purchase_used: Decimal      # purchases counted against the limit this month
     monthly_purchase_remaining: Decimal | None
 
     # What one purchase can cost today and still fit: min(available, limit left),
     # never below 0 — the same rule as the verdicts (rules 2, 4, 10).
     spendable_now: Decimal
-    # available, monthly_limit, limit_reached, no_remainder, negative_available
+    # available, monthly_limit, limit_reached, negative_available, and no_remainder
+    # (percent limit that rounds to 0 DT: too little money available)
     spendable_reason: SpendReason
     limit_resets_on: date | None
 

@@ -56,27 +56,36 @@ class LimitMode(StrEnum):
 
     OFF = "off"  # no monthly limit (the amount and percentage are kept for later)
     FIXED = "fixed"  # the amount the user typed
-    PERCENT = "percent"  # a share of what is left each month (rule 1)
+    PERCENT = "percent"  # a share of the money available to spend (rule 2)
 
 
 def effective_monthly_limit(
     mode: str | None,
     fixed_amount: Decimal | None,
     percent: Decimal | None,
-    remainder: Decimal,
+    base: Decimal,
 ) -> Decimal | None:
     """The monthly shopping limit in DT, or None when there is none.
 
-    In percent mode it follows the money: ``percent`` % of what is left each
-    month after incomes, fixed expenses and instalments (rule 1), rounded down
-    to the dinar, never below 0. It changes as soon as those change.
+    In percent mode it is ``percent`` % of ``base`` (see ``percent_limit_base``:
+    the money available to spend, rule 2, plus the purchases already counted this
+    month), rounded down to the dinar, never below 0. It changes as soon as the
+    wallet, the savings or the instalments change.
     """
     if mode == LimitMode.OFF:
         return None
     if mode == LimitMode.PERCENT and percent is not None:
-        share = max(remainder, ZERO) * percent / 100
+        share = max(base, ZERO) * percent / 100
         return share.quantize(Decimal("1"), rounding=ROUND_DOWN)
     return fixed_amount
+
+
+def percent_limit_base(available: Decimal, used: Decimal) -> Decimal:
+    """What a % limit is taken from: the money available to spend (rule 2) plus the
+    purchases already counted against the limit this month. A purchase leaves the
+    wallet AND counts in `used`; adding it back keeps the limit steady, so it is
+    counted once (in `used`), not twice."""
+    return available + used
 
 
 class SpendReason(StrEnum):
@@ -85,7 +94,7 @@ class SpendReason(StrEnum):
     AVAILABLE = "available"  # the money available decides (no limit, or limit not tighter)
     MONTHLY_LIMIT = "monthly_limit"  # what is left of the monthly limit is smaller
     LIMIT_REACHED = "limit_reached"  # the monthly limit is used up until next month
-    NO_REMAINDER = "no_remainder"  # percent limit, but nothing is left each month
+    NO_REMAINDER = "no_remainder"  # value kept for API compat: only reached when the % limit rounds to 0 DT (too little money available)
     NEGATIVE_AVAILABLE = "negative_available"  # rule 6: savings and instalments take it all
 
 
@@ -118,6 +127,7 @@ def spending_power(
     if limit is None:
         return SpendingPower(available, SpendReason.AVAILABLE, None)
     remaining = limit - used
+    # A % limit of 0 DT means too little money available for the share to reach 1 DT.
     if mode == LimitMode.PERCENT and limit <= ZERO:
         return SpendingPower(ZERO, SpendReason.NO_REMAINDER, resets_on)
     if remaining <= ZERO:
