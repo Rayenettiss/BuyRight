@@ -36,8 +36,8 @@ from app.services.financial import (
     monthly_remainder,
 )
 from app.services.onboarding import verdicts_ready
-from app.services.wallet import monthly_purchase_used
 from app.services.recommendations import score_rated
+from app.services.wallet import monthly_purchase_used
 from app.verdict.engine import compute_verdict
 from app.verdict.types import FinancialContext, ProductCandidate, Verdict, VerdictResult
 
