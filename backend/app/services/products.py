@@ -24,6 +24,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.catalog import Product, ProductOffer, Shop
+from app.models.profile import WantedProduct, user_categories, user_shops
 from app.models.user import User
 from app.schemas.products import ProductSort
 from app.scoring.types import Reason, ScoreBreakdown, ScoreResult
@@ -175,6 +176,38 @@ def rate(
     )
 
 
+# ── The user's scope ─────────────────────────────────────────────────
+
+
+def selected_shop_ids(db: Session, user: User) -> set[int]:
+    """The user's selected shops that are active (rule 31)."""
+    return set(
+        db.scalars(
+            select(Shop.id)
+            .join(user_shops, user_shops.c.shop_id == Shop.id)
+            .where(user_shops.c.user_id == user.id, Shop.is_active.is_(True))
+        )
+    )
+
+
+def selected_category_ids(db: Session, user: User) -> set[int]:
+    """The categories the user picked, plus those of their wanted products.
+
+    The catalog is shared by every user (preloads and other users' scans fill
+    it), so the personal list keeps only what this user asked for (doc 03,
+    step 1: drop products outside the selected categories).
+    """
+    picked = db.scalars(
+        select(user_categories.c.category_id).where(user_categories.c.user_id == user.id)
+    )
+    wanted = db.scalars(
+        select(WantedProduct.category_id).where(
+            WantedProduct.user_id == user.id, WantedProduct.category_id.is_not(None)
+        )
+    )
+    return set(picked) | set(wanted)
+
+
 # ── List and detail ──────────────────────────────────────────────────
 
 
@@ -283,6 +316,20 @@ def list_products(
     *qdrant* and *embedder* feed the semantic part of the score; without them
     (or if they fail) the score is still computed, minus that part.
     """
+    ctx = build_financial_context(user, today)
+
+    # Only the user's own scope: their categories, offers from their shops.
+    # Nothing picked yet (a new account) means an empty list, not the
+    # products other users' scans brought in.
+    shops = selected_shop_ids(db, user)
+    if shop_id is not None:
+        shops &= {shop_id}
+    categories = selected_category_ids(db, user)
+    if category_id is not None:
+        categories &= {category_id}
+    if not shops or not categories:
+        return [], 0, ctx.has_budget
+
     # Only products with at least one usable offer (EXISTS, not JOIN + DISTINCT:
     # products.specifications is JSON, which Postgres can't compare for DISTINCT).
     usable_offer = (
@@ -292,25 +339,21 @@ def list_products(
             ProductOffer.product_id == Product.id,
             Shop.is_active.is_(True),
             ProductOffer.availability != UNAVAILABLE,
+            ProductOffer.shop_id.in_(shops),
         )
     )
-    if shop_id is not None:
-        usable_offer = usable_offer.where(ProductOffer.shop_id == shop_id)
-
     stmt = (
         select(Product)
-        .where(usable_offer.exists())
+        .where(usable_offer.exists(), Product.category_id.in_(categories))
         .options(selectinload(Product.offers).selectinload(ProductOffer.shop))
     )
-    if category_id is not None:
-        stmt = stmt.where(Product.category_id == category_id)
     if search:
         term = f"%{search.strip()}%"
         stmt = stmt.where(or_(Product.name.ilike(term), Product.brand.ilike(term)))
 
-    ctx = build_financial_context(user, today)
     scores = score_catalog(db, user, ctx, qdrant, embedder)
-    rated = [rate(product, ctx, shop_id) for product in db.scalars(stmt).all()]
+    # The verdict uses the cheapest offer among the user's shops (as search does).
+    rated = [rate(product, ctx, shop_ids=shops) for product in db.scalars(stmt).all()]
     rated = [with_score(item, scores) for item in rated if item.best_offer is not None]
 
     if verdicts:

@@ -14,6 +14,12 @@ from app.models.catalog import Product, ProductOffer, Shop
 from app.models.profile import Category
 from app.models.user import User
 
+
+@pytest.fixture(autouse=True)
+def _whole_catalog(whole_catalog_scope: None) -> None:
+    """These tests are not about the user's scope (see conftest)."""
+
+
 SEARCH = "ZZM505"
 
 

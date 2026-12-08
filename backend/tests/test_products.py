@@ -3,6 +3,10 @@
 The test database may already hold the seeded catalog, so every list call is
 narrowed with SEARCH (a name no real product has).
 
+The list is personal: only products of the user's categories (picked or from
+a wanted product) with an offer in the user's shops. ``_user`` picks every
+category and shop by default; the scope tests pick their own.
+
 Budget used: wallet 1000 DT, no savings, 800 DT on payday, no limit.
   - "Phone"  500 DT  → in budget
   - "Laptop" 1500 DT → stretch (passes after payday: 1000 + 800)
@@ -12,20 +16,42 @@ Budget used: wallet 1000 DT, no savings, 800 DT on payday, no limit.
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import insert, select
 
 from app.core.security import create_access_token
 from app.models.catalog import Product, ProductOffer, Shop
-from app.models.profile import Budget, Category, Income
+from app.models.profile import Budget, Category, Income, WantedProduct, user_shops
 from app.models.user import User
 
 URL = "/api/v1/products"
 SEARCH = "ZZM504"
 
 
-def _user(db, email: str, *, budget: bool = True) -> dict[str, str]:
+def _pick(db, user: User, categories: list[Category], shops: list[Shop]) -> None:
+    user.categories.extend(categories)
+    for shop in shops:
+        db.execute(insert(user_shops).values(user_id=user.id, shop_id=shop.id))
+    db.flush()
+
+
+def _user(
+    db,
+    email: str,
+    *,
+    budget: bool = True,
+    categories: list[Category] | None = None,
+    shops: list[Shop] | None = None,
+) -> dict[str, str]:
+    """A user who picked *categories* and *shops* (default: every one that exists)."""
     user = User(email=email, password_hash="test-password-hash")
     db.add(user)
     db.flush()
+    _pick(
+        db,
+        user,
+        list(db.scalars(select(Category))) if categories is None else categories,
+        list(db.scalars(select(Shop))) if shops is None else shops,
+    )
     if budget:
         # Verdicts need the money screen too: one income line (0 keeps the
         # monthly remainder at 0, as the saving-time test expects).
@@ -136,15 +162,20 @@ def test_list_ranks_by_verdict_with_cheapest_available_offer(client, db, catalog
     assert phone["currency"] == "TND"
     assert phone["image_url"] == "https://a.m504.test/img/phone.jpg"
     assert body["items"][1]["image_url"] is None  # the laptop has no image
-    # need 50 (no preferences), payment 100, value 100 (cheapest of 2 phones), budget 75
-    assert phone["score"] == 81
+    # need 100 (the user picked Phones), payment 100, value 100 (cheapest of 2 phones),
+    # budget 75
+    assert phone["score"] == 94
     assert phone["score_breakdown"] == {
-        "need_match": 50,
+        "need_match": 100,
         "payment_fit": 100,
         "value_for_price": 100,
         "budget_fit": 75,
     }
-    assert [r["code"] for r in phone["reasons"]] == ["within_budget", "cheapest_in_category"]
+    assert [r["code"] for r in phone["reasons"]] == [
+        "within_budget",
+        "matches_category",
+        "cheapest_in_category",
+    ]
     assert "500" in phone["reason"]
 
 
@@ -281,7 +312,7 @@ def test_detail_lists_unavailable_offers_but_ignores_them(client, db, catalog):
     assert gone["best_offer"] is None
     assert gone["verdict"] is None
     assert (gone["score"], gone["score_breakdown"], gone["reasons"]) == (None, None, [])
-    assert phone["score"] == 81
+    assert phone["score"] == 94  # the user picked the Phones category
 
 
 def test_detail_over_budget_estimates_saving_time(client, db, catalog):
@@ -301,6 +332,73 @@ def test_detail_not_found(client, db):
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "PRODUCT_NOT_FOUND"
+
+
+# ---------- Scope: only what the user picked ----------
+
+
+def test_a_new_account_sees_no_products_of_the_shared_catalog(client, db, catalog):
+    headers = _user(db, "m504-new@example.com", categories=[], shops=[])
+
+    response = _get(client, headers)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 0
+    assert response.json()["items"] == []
+
+
+def test_list_keeps_only_the_users_categories_and_shops(client, db, catalog):
+    headers = _user(
+        db, "m504-scope@example.com", categories=[catalog["phones"]], shops=[catalog["shop_a"]]
+    )
+
+    response = _get(client, headers)
+
+    assert _names(response) == ["Phone", "Laptop"]  # the TV is a screen sold by shop B
+
+
+def test_categories_without_shops_or_shops_without_categories_list_nothing(client, db, catalog):
+    no_shops = _user(db, "m504-noshop@example.com", categories=[catalog["phones"]], shops=[])
+    no_categories = _user(db, "m504-nocat@example.com", categories=[], shops=[catalog["shop_a"]])
+
+    assert _get(client, no_shops).json()["total"] == 0
+    assert _get(client, no_categories).json()["total"] == 0
+
+
+def test_only_offers_from_the_users_shops_count(client, db, catalog):
+    # Shop B's phone offer is unavailable and shop B sells no laptop.
+    headers = _user(
+        db, "m504-shopb@example.com", categories=[catalog["phones"]], shops=[catalog["shop_b"]]
+    )
+
+    assert _get(client, headers).json()["total"] == 0
+
+
+def test_a_wanted_products_category_is_in_scope(client, db, catalog):
+    headers = _user(db, "m504-wanted@example.com", categories=[], shops=[catalog["shop_b"]])
+    user = db.scalar(select(User).where(User.email == "m504-wanted@example.com"))
+    db.add(WantedProduct(user_id=user.id, label="A big TV", category_id=catalog["screens"].id))
+    db.flush()
+
+    assert _names(_get(client, headers)) == ["TV"]
+
+
+def test_another_users_picks_never_widen_my_list(client, db, catalog):
+    _user(db, "m504-other@example.com")  # picks everything
+    headers = _user(
+        db, "m504-mine@example.com", categories=[catalog["screens"]], shops=[catalog["shop_b"]]
+    )
+
+    assert _names(_get(client, headers)) == ["TV"]
+
+
+def test_filters_outside_the_scope_give_an_empty_list(client, db, catalog):
+    headers = _user(
+        db, "m504-outside@example.com", categories=[catalog["phones"]], shops=[catalog["shop_a"]]
+    )
+
+    assert _get(client, headers, category_id=catalog["screens"].id).json()["total"] == 0
+    assert _get(client, headers, shop_id=catalog["shop_b"].id).json()["total"] == 0
 
 
 # ---------- Authentication ----------
