@@ -2,6 +2,7 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
@@ -9,6 +10,9 @@ from app.core.config import settings
 from app.core.db import Base, engine, get_db
 from app.core.rate_limit import limiter
 from app.main import app
+from app.models.catalog import Shop
+from app.models.profile import Category
+from app.services import products as products_service
 
 
 @pytest.fixture(scope="session")
@@ -93,3 +97,24 @@ def sent_emails(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
 
     monkeypatch.setattr("app.services.email.send_email", fake_send_email)
     return sent
+
+
+@pytest.fixture
+def whole_catalog_scope(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every user's list covers every category and every active shop.
+
+    For tests about something other than the user's scope (scores, budget,
+    live scans): their users never picked categories or shops, and the
+    personal list would otherwise be empty. The scope itself is tested in
+    test_products.py.
+    """
+    monkeypatch.setattr(
+        products_service,
+        "selected_shop_ids",
+        lambda db, user: set(db.scalars(select(Shop.id).where(Shop.is_active.is_(True)))),
+    )
+    monkeypatch.setattr(
+        products_service,
+        "selected_category_ids",
+        lambda db, user: set(db.scalars(select(Category.id))),
+    )

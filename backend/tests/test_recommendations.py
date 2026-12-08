@@ -28,6 +28,12 @@ from app.models.user import User
 from app.services.embedder import FakeEmbedder
 from app.services.indexer import chunks_of, index_catalog
 
+
+@pytest.fixture(autouse=True)
+def _whole_catalog(whole_catalog_scope: None) -> None:
+    """These tests are not about the user's scope (see conftest)."""
+
+
 URL = "/api/v1/products"
 
 

@@ -24,6 +24,12 @@ from app.services.embedder import FakeEmbedder
 from app.services.scan_runner import run_scan_job
 from scripts.adapters.base import CatalogOffer, CatalogProduct
 
+
+@pytest.fixture(autouse=True)
+def _whole_catalog(whole_catalog_scope: None) -> None:
+    """These tests are not about the user's scope (see conftest)."""
+
+
 NAME = "ZZLIVE"
 
 
