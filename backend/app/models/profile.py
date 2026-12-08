@@ -39,6 +39,8 @@ class Budget(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = user_fk(unique=True)  # one budget per user
     starting_balance: Mapped[Decimal] = mapped_column(server_default="0")
+    # Deprecated (#115): no longer read or written; the payday deposit is rule 1.
+    # Drop in a later migration.
     payday_amount: Mapped[Decimal | None]
     payday_day: Mapped[int | None]
     savings: Mapped[Decimal] = mapped_column(server_default="0")

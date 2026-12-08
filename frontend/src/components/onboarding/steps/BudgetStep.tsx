@@ -57,7 +57,6 @@ export function BudgetStep({ onComplete, onBack, onSkip, editing = false }: Step
     resolver: zodResolver(budgetSchema),
     defaultValues: {
       starting_balance: "",
-      payday_amount: "",
       payday_day: "",
       savings: "0",
       monthly_limit_mode: "off",
@@ -73,7 +72,6 @@ export function BudgetStep({ onComplete, onBack, onSkip, editing = false }: Step
     if (!budget) return;
     reset({
       starting_balance: toInput(budget.starting_balance),
-      payday_amount: toInput(budget.payday_amount),
       payday_day: budget.payday_day ?? "",
       savings: toInput(budget.savings) || "0",
       // Legacy: "fixed" with no amount meant "no limit".
@@ -134,7 +132,9 @@ export function BudgetStep({ onComplete, onBack, onSkip, editing = false }: Step
   const upcoming = toNumber(summaryQuery.data?.instalments_before_next_payday);
   const available = balance - savings - upcoming;
   const paydayDay = toNumber(watched.payday_day);
-  const paydayAmount = toNumber(watched.payday_amount);
+  // The next salary adds what is left of the income (rule 1): income minus fixed expenses
+  // and instalments, computed by the server.
+  const remainder = toNumber(summaryQuery.data?.next_payday_amount);
   const nextTopUp =
     paydayDay >= 1 && paydayDay <= 31
       ? nextPayday(paydayDay).toLocaleDateString("en-GB", { day: "numeric", month: "long" })
@@ -224,14 +224,18 @@ export function BudgetStep({ onComplete, onBack, onSkip, editing = false }: Step
               </dl>
             </div>
 
-            {nextTopUp && paydayAmount > 0 ? (
+            {nextTopUp && summaryQuery.data && Number(summaryQuery.data.total_incomes) > 0 ? (
               <div className="flex items-center gap-4 rounded-lg border border-line bg-surface px-5 py-4">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-pill bg-signal-fits-tint text-signal-fits">
                   <ArrowUpIcon className="size-4" />
                 </span>
                 <div>
-                  <p className="text-small font-semibold text-ink">Next top-up: {nextTopUp}</p>
-                  <p className="text-small text-muted">+ {formatDT(paydayAmount)} added to your wallet</p>
+                  <p className="text-small font-semibold text-ink">Next salary: {nextTopUp}</p>
+                  <p className="text-small text-muted">
+                    {remainder > 0
+                      ? `+ ${formatDT(remainder)} to spend: your income minus fixed expenses and instalments`
+                      : "Nothing added: your fixed expenses and instalments use all your income"}
+                  </p>
                 </div>
               </div>
             ) : null}
@@ -254,15 +258,8 @@ export function BudgetStep({ onComplete, onBack, onSkip, editing = false }: Step
             error={errors.starting_balance?.message}
           />
           <MoneyField
-            id="payday_amount"
-            label="Added on salary"
-            placeholder="800"
-            {...register("payday_amount")}
-            error={errors.payday_amount?.message}
-          />
-          <MoneyField
             id="savings"
-            label="Monthly savings"
+            label="Savings set aside"
             placeholder="150"
             {...register("savings")}
             error={errors.savings?.message}

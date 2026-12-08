@@ -250,7 +250,6 @@ def save_finances(
 
 class BudgetIn(BaseModel):
     starting_balance: Decimal = Field(ge=0)
-    payday_amount: Decimal = Field(ge=0)
     payday_day: int = Field(ge=1, le=31)
     savings: Decimal = Field(ge=0)
     monthly_purchase_limit: Decimal | None = Field(default=None, ge=0)
@@ -261,9 +260,7 @@ class BudgetIn(BaseModel):
     payment_methods: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def validate_savings(self):
-        if self.savings > self.starting_balance + self.payday_amount:
-            raise ValueError("Savings cannot exceed the money available")
+    def validate_limit_percent(self):
         if self.monthly_limit_mode == LimitMode.PERCENT and self.monthly_limit_percent is None:
             raise ValueError("Choose a percentage for the monthly limit")
         return self
@@ -271,7 +268,6 @@ class BudgetIn(BaseModel):
 
 class SetupBudgetOut(BaseModel):
     starting_balance: Decimal
-    payday_amount: Decimal | None
     payday_day: int | None
     savings: Decimal
     monthly_purchase_limit: Decimal | None
@@ -292,7 +288,6 @@ def get_budget(user: User = Depends(get_current_user)) -> SetupBudgetOut | None:
     summary = build_financial_summary(user)
     return SetupBudgetOut(
         starting_balance=budget.starting_balance,
-        payday_amount=budget.payday_amount,
         payday_day=budget.payday_day,
         savings=budget.savings,
         monthly_purchase_limit=budget.monthly_purchase_limit,

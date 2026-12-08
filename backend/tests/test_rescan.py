@@ -186,7 +186,6 @@ def test_a_budget_change_starts_no_scan(client, db, setup, started):
         headers=setup["headers"],
         json={
             "starting_balance": "900",
-            "payday_amount": "800",
             "payday_day": 27,
             "savings": "0",
             "monthly_purchase_limit": None,

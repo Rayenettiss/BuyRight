@@ -29,14 +29,15 @@ from app.models.user import User
 from app.schemas.products import ProductSort
 from app.scoring.types import Reason, ScoreBreakdown, ScoreResult
 from app.services import offer_check
+from app.services import payday as payday_service
 from app.services.embedder import Embedder
 from app.services.financial import (
     BudgetData,
     IncomeData,
-    InstalmentData,
     available_to_spend,
     effective_monthly_limit,
     monthly_remainder,
+    payday_deposit_amount,
     percent_limit_base,
 )
 from app.services.offer_check import CheckerFactory
@@ -101,21 +102,15 @@ def build_financial_context(user: User, today: date | None = None) -> FinancialC
         for item in user.incomes
     ]
     expenses = [item.amount for item in user.fixed_expenses]
-    instalments = [
-        InstalmentData(
-            monthly_amount=item.monthly_amount,
-            debit_day=item.debit_day,
-            months_remaining=item.months_remaining(today),
-        )
-        for item in user.instalments
-    ]
+    instalments = [payday_service.instalment_data(item, today) for item in user.instalments]
     budget_data = BudgetData(
         wallet_balance=budget.starting_balance if budget else ZERO,
-        payday_amount=budget.payday_amount if budget else None,
         payday_day=budget.payday_day if budget else None,
         savings=budget.savings if budget else ZERO,
         monthly_purchase_limit=budget.monthly_purchase_limit if budget else None,
         max_instalment=budget.max_instalment if budget else None,
+        salary_received=payday_service.salary_received_this_cycle(user, today),
+        owed_since=payday_service.owed_since(budget),
     )
 
     used_this_month = monthly_purchase_used(
@@ -140,7 +135,12 @@ def build_financial_context(user: User, today: date | None = None) -> FinancialC
         has_budget=verdicts_ready(user),
         available_amount=available,
         monthly_limit_remaining=(limit - used_this_month) if limit is not None else None,
-        next_payday_amount=(budget.payday_amount or ZERO) if budget else ZERO,
+        # Rule 11 (a): the real next salary, the rule 1 remainder (0 until verdicts are ready).
+        next_payday_amount=(
+            payday_deposit_amount(remainder)
+            if verdicts_ready(user) and budget is not None and budget.payday_day
+            else ZERO
+        ),
         max_instalment=(budget.max_instalment or ZERO) if budget else ZERO,
         monthly_remainder=remainder,
     )

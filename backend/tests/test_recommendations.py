@@ -136,7 +136,6 @@ def _user(db, email: str, *, budget: bool = True) -> tuple[User, dict[str, str]]
             Budget(
                 user_id=user.id,
                 starting_balance=Decimal("1000"),
-                payday_amount=Decimal("800"),
                 payday_day=27,
                 savings=Decimal("0"),
                 monthly_purchase_limit=None,

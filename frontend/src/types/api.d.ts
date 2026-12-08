@@ -708,7 +708,9 @@ export interface paths {
          * Get Financial Summary
          * @description Return the monthly remainder and the available amount.
          *
-         *     Rules 1, 2, 6, 7, 8.
+         *     Rules 1, 2, 6, 8. The salary of the month is added to the wallet first when it
+         *     is due and not yet deposited (idempotent catch-up; missed months are not
+         *     caught up), so the numbers below already include it.
          */
         get: operations["get_financial_summary_api_v1_me_financial_summary_get"];
         put?: never;
@@ -1063,11 +1065,6 @@ export interface components {
              */
             starting_balance: string;
             /**
-             * Payday Amount
-             * @example 1800
-             */
-            payday_amount?: string | null;
-            /**
              * Payday Day
              * @example 25
              */
@@ -1185,6 +1182,7 @@ export interface components {
          *     Rules:
          *       1  monthly_remainder = total_incomes − total_fixed_expenses − total_instalments
          *       2  available = wallet_balance − savings − instalments_before_next_payday
+         *          (the instalments still owed this pay cycle; 0 once the salary is deposited)
          *       6  negative_available_warning is True when available < 0
          *
          *     Percent mode: monthly_purchase_limit = floor(p% × (available + monthly_purchase_used)).
@@ -1224,6 +1222,12 @@ export interface components {
             negative_available_warning: boolean;
             /** Payday Exceeds Remainder */
             payday_exceeds_remainder: boolean;
+            /** Salary Received */
+            salary_received: boolean;
+            /** Next Payday */
+            next_payday: string | null;
+            /** Next Payday Amount */
+            next_payday_amount: string;
         };
         /** FirstScrapeRequest */
         FirstScrapeRequest: {
@@ -1515,6 +1519,8 @@ export interface components {
             month: number;
             /** Payday Amount */
             payday_amount: string;
+            /** Fixed Expenses Deducted */
+            fixed_expenses_deducted: string;
             /** Savings Deducted */
             savings_deducted: string;
             /** Instalments Deducted */
@@ -1999,8 +2005,6 @@ export interface components {
         SetupBudgetOut: {
             /** Starting Balance */
             starting_balance: string;
-            /** Payday Amount */
-            payday_amount: string | null;
             /** Payday Day */
             payday_day: number | null;
             /** Savings */
@@ -2387,8 +2391,6 @@ export interface components {
         app__routers__setup__BudgetIn: {
             /** Starting Balance */
             starting_balance: number | string;
-            /** Payday Amount */
-            payday_amount: number | string;
             /** Payday Day */
             payday_day: number;
             /** Savings */
@@ -2426,11 +2428,6 @@ export interface components {
              * @example 500
              */
             starting_balance: number | string;
-            /**
-             * Payday Amount
-             * @example 1800
-             */
-            payday_amount?: number | string | null;
             /**
              * Payday Day
              * @example 25

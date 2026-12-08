@@ -7,7 +7,7 @@ The list is personal: only products of the user's categories (picked or from
 a wanted product) with an offer in the user's shops. ``_user`` picks every
 category and shop by default; the scope tests pick their own.
 
-Budget used: wallet 1000 DT, no savings, 800 DT on payday, no limit.
+Budget used: wallet 1000 DT, no savings, 800 DT income (the next salary), no limit.
   - "Phone"  500 DT  → in budget
   - "Laptop" 1500 DT → stretch (passes after payday: 1000 + 800)
   - "TV"     5000 DT → over budget
@@ -39,6 +39,7 @@ def _user(
     email: str,
     *,
     budget: bool = True,
+    income: str = "800",
     categories: list[Category] | None = None,
     shops: list[Shop] | None = None,
 ) -> dict[str, str]:
@@ -53,14 +54,13 @@ def _user(
         list(db.scalars(select(Shop))) if shops is None else shops,
     )
     if budget:
-        # Verdicts need the money screen too: one income line (0 keeps the
-        # monthly remainder at 0, as the saving-time test expects).
-        db.add(Income(user_id=user.id, label="Salary", amount=Decimal("0")))
+        # Verdicts need the money screen too: one income line. The next salary is the
+        # monthly remainder (rule 1), 800 DT here with no expenses.
+        db.add(Income(user_id=user.id, label="Salary", amount=Decimal(income)))
         db.add(
             Budget(
                 user_id=user.id,
                 starting_balance=Decimal("1000"),
-                payday_amount=Decimal("800"),
                 payday_day=27,
                 savings=Decimal("0"),
                 monthly_purchase_limit=None,
@@ -322,7 +322,7 @@ def test_detail_lists_unavailable_offers_but_ignores_them(client, db, catalog):
 
 
 def test_detail_over_budget_estimates_saving_time(client, db, catalog):
-    headers = _user(db, "m504-detail-over@example.com")
+    headers = _user(db, "m504-detail-over@example.com", income="0")
 
     body = client.get(f"{URL}/{catalog['tv'].id}", headers=headers).json()
 

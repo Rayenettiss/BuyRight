@@ -16,7 +16,6 @@ def _user_with_budget(db, email: str):
         Budget(
             user_id=user.id,
             starting_balance=Decimal("1000"),
-            payday_amount=Decimal("2000"),
             payday_day=25,
             savings=Decimal("200"),
             monthly_purchase_limit=Decimal("500"),

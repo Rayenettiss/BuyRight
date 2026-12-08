@@ -118,8 +118,6 @@ const optionalPercentField = z
 export const budgetSchema = z
   .object({
     starting_balance: amountField,
-    // 0 is allowed: nothing is added to the wallet on payday.
-    payday_amount: amountField,
     payday_day: dayField,
     savings: amountField,
     // "off": no monthly limit; the amount and percentage stay saved for later.
@@ -129,10 +127,6 @@ export const budgetSchema = z
     monthly_limit_percent: optionalPercentField,
     max_instalment: amountField,
     payment_methods: z.array(z.string()),
-  })
-  .refine((values) => values.savings <= values.starting_balance + values.payday_amount, {
-    message: "Savings can't be more than your balance plus your salary.",
-    path: ["savings"],
   })
   .refine((values) => values.monthly_limit_mode !== "percent" || values.monthly_limit_percent !== null, {
     message: "Choose a percentage.",
