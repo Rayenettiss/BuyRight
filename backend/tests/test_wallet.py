@@ -48,6 +48,8 @@ def test_summary_and_verdict_context_reflect_wallet_transactions_and_instalments
         payday_day=25,
         savings=Decimal("200"),
         monthly_purchase_limit=Decimal("600"),
+        monthly_limit_mode="fixed",
+        monthly_limit_percent=None,
         max_instalment=Decimal("300"),
         payment_methods=["card"],
     )

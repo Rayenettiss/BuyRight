@@ -1,5 +1,5 @@
-import { PagePlaceholder } from "@/components/app/PagePlaceholder";
+import { SettingsClient } from "@/components/settings/SettingsClient";
 
 export default function SettingsPage() {
-  return <PagePlaceholder title="Settings" description="Your profile, budget, preferences and account." />;
+  return <SettingsClient />;
 }

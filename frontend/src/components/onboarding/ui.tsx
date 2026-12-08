@@ -85,6 +85,31 @@ export function StepFooter({ onBack, onSkip, submitting, continueLabel = "Contin
   );
 }
 
+interface EditFooterProps {
+  submitting: boolean;
+  dirty: boolean;
+  onDiscard: () => void;
+}
+
+/** Settings page: Discard changes + Save changes, both off until something changed. */
+export function EditFooter({ submitting, dirty, onDiscard }: EditFooterProps) {
+  return (
+    <div className="mt-6 flex shrink-0 flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end sm:gap-6">
+      <button
+        type="button"
+        onClick={onDiscard}
+        disabled={submitting || !dirty}
+        className="h-10 text-small font-semibold text-primary-hover hover:underline disabled:opacity-50 disabled:hover:no-underline"
+      >
+        Discard changes
+      </button>
+      <Button type="submit" variant="deep" loading={submitting} disabled={!dirty} className="sm:w-auto sm:px-10">
+        Save changes
+      </Button>
+    </div>
+  );
+}
+
 /** Loading / error placeholder while a step fetches its saved data. */
 export function StepLoadState({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
   if (!failed) {

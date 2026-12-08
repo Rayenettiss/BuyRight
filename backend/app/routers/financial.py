@@ -29,7 +29,9 @@ from app.services.financial import (
     BudgetData,
     IncomeData,
     InstalmentData,
+    LimitMode,
     available_to_spend,
+    effective_monthly_limit,
     instalments_before_next_payday,
     is_negative_available,
     monthly_remainder,
@@ -126,7 +128,16 @@ def build_financial_summary(user: User, today: date | None = None) -> FinancialS
         instalment_data, today, budget_data.payday_day
     )
 
-    limit = budget_data.monthly_purchase_limit
+    limit = (
+        effective_monthly_limit(
+            budget.monthly_limit_mode,
+            budget.monthly_purchase_limit,
+            budget.monthly_limit_percent,
+            remainder,
+        )
+        if budget
+        else None
+    )
     used = monthly_purchase_used(getattr(user, "wallet_transactions", ()) or (), today)
     remaining = (limit - used) if limit is not None else None
 
@@ -140,6 +151,8 @@ def build_financial_summary(user: User, today: date | None = None) -> FinancialS
         instalments_before_next_payday=inst_before_payday,
         available=avail,
         monthly_purchase_limit=limit,
+        monthly_limit_mode=budget.monthly_limit_mode if budget else LimitMode.FIXED,
+        monthly_limit_percent=budget.monthly_limit_percent if budget else None,
         monthly_purchase_used=used,
         monthly_purchase_remaining=remaining,
         negative_available_warning=is_negative_available(avail),
@@ -179,6 +192,8 @@ def _profile_response(user: User, today: date) -> FinancialProfileOut:
                 payday_day=user.budget.payday_day,
                 savings=user.budget.savings,
                 monthly_purchase_limit=user.budget.monthly_purchase_limit,
+                monthly_limit_mode=user.budget.monthly_limit_mode,
+                monthly_limit_percent=user.budget.monthly_limit_percent,
                 max_instalment=user.budget.max_instalment,
                 payment_methods=user.budget.payment_methods,
             )

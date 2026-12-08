@@ -14,7 +14,9 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from app.services.financial import LimitMode
 
 # ── Nested sub-schemas ────────────────────────────────────────────────
 
@@ -44,8 +46,18 @@ class BudgetIn(BaseModel):
     payday_day: int | None = Field(None, ge=1, le=31, examples=[25])
     savings: Decimal = Field(Decimal("0"), ge=0, examples=[200])
     monthly_purchase_limit: Decimal | None = Field(None, ge=0, examples=[600])
+    # "fixed": monthly_purchase_limit. "percent": monthly_limit_percent % of what is
+    # left each month (rule 1), recomputed when incomes or expenses change.
+    monthly_limit_mode: LimitMode = LimitMode.FIXED
+    monthly_limit_percent: Decimal | None = Field(None, gt=0, le=100, examples=[30])
     max_instalment: Decimal | None = Field(None, ge=0, examples=[280])
     payment_methods: list[str] = Field(default_factory=list, examples=[["cash", "card"]])
+
+    @model_validator(mode="after")
+    def percent_needs_a_value(self) -> BudgetIn:
+        if self.monthly_limit_mode == LimitMode.PERCENT and self.monthly_limit_percent is None:
+            raise ValueError("Choose a percentage for the monthly limit")
+        return self
 
 
 # ── Top-level request body ────────────────────────────────────────────
@@ -110,7 +122,9 @@ class FinancialSummaryOut(BaseModel):
     instalments_before_next_payday: Decimal
     available: Decimal                  # rule 2
 
-    monthly_purchase_limit: Decimal | None
+    monthly_purchase_limit: Decimal | None   # the limit in DT (computed in percent mode)
+    monthly_limit_mode: LimitMode
+    monthly_limit_percent: Decimal | None
     monthly_purchase_used: Decimal      # placeholder — filled by the wallet later
     monthly_purchase_remaining: Decimal | None
 

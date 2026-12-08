@@ -26,6 +26,14 @@ class Budget(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("payday_day BETWEEN 1 AND 31", name="payday_day_range"),
         CheckConstraint("savings >= 0", name="savings_positive"),
+        CheckConstraint(
+            "monthly_limit_mode IN ('fixed', 'percent')", name="monthly_limit_mode_valid"
+        ),
+        CheckConstraint(
+            "monthly_limit_percent IS NULL OR "
+            "(monthly_limit_percent > 0 AND monthly_limit_percent <= 100)",
+            name="monthly_limit_percent_range",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -35,6 +43,10 @@ class Budget(TimestampMixin, Base):
     payday_day: Mapped[int | None]
     savings: Mapped[Decimal] = mapped_column(server_default="0")
     monthly_purchase_limit: Mapped[Decimal | None]
+    # "fixed": monthly_purchase_limit as typed. "percent": monthly_limit_percent %
+    # of what is left each month (rule 1), recomputed when incomes or expenses change.
+    monthly_limit_mode: Mapped[str] = mapped_column(String(10), server_default="fixed")
+    monthly_limit_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     max_instalment: Mapped[Decimal | None]
     payment_methods: Mapped[list[str]] = mapped_column(
         ARRAY(String(30)), server_default="{}"

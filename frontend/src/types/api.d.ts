@@ -804,6 +804,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/wallet/payday-deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Payday Deposits */
+        get: operations["list_payday_deposits_api_v1_me_wallet_payday_deposits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/wallet/payday-deposit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger Payday Deposit */
+        post: operations["trigger_payday_deposit_api_v1_me_wallet_payday_deposit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/first-scrape": {
         parameters: {
             query?: never;
@@ -1037,6 +1071,13 @@ export interface components {
              * @example 600
              */
             monthly_purchase_limit?: string | null;
+            /** @default fixed */
+            monthly_limit_mode: components["schemas"]["LimitMode"];
+            /**
+             * Monthly Limit Percent
+             * @example 30
+             */
+            monthly_limit_percent?: string | null;
             /**
              * Max Instalment
              * @example 280
@@ -1153,6 +1194,9 @@ export interface components {
             available: string;
             /** Monthly Purchase Limit */
             monthly_purchase_limit: string | null;
+            monthly_limit_mode: components["schemas"]["LimitMode"];
+            /** Monthly Limit Percent */
+            monthly_limit_percent: string | null;
             /** Monthly Purchase Used */
             monthly_purchase_used: string;
             /** Monthly Purchase Remaining */
@@ -1302,6 +1346,12 @@ export interface components {
          * @enum {string}
          */
         JobStatus: "pending" | "running" | "completed" | "partial" | "failed";
+        /**
+         * LimitMode
+         * @description How the monthly shopping limit (rule 4) is set.
+         * @enum {string}
+         */
+        LimitMode: "fixed" | "percent";
         /** LineIn */
         LineIn: {
             /** Label */
@@ -1425,6 +1475,59 @@ export interface components {
         PastPurchasesOut: {
             /** Items */
             items: components["schemas"]["PastPurchaseOut"][];
+        };
+        /** PaydayDepositIn */
+        PaydayDepositIn: {
+            /** Occurred On */
+            occurred_on?: string | null;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+        };
+        /** PaydayDepositOut */
+        PaydayDepositOut: {
+            /** Id */
+            id: number;
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Payday Amount */
+            payday_amount: string;
+            /** Savings Deducted */
+            savings_deducted: string;
+            /** Instalments Deducted */
+            instalments_deducted: string;
+            /** Net Amount */
+            net_amount: string;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /** Wallet Transaction Id */
+            wallet_transaction_id: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PaydayDepositResultOut */
+        PaydayDepositResultOut: {
+            /** Applied */
+            applied: boolean;
+            deposit: components["schemas"]["PaydayDepositOut"] | null;
+            summary: components["schemas"]["FinancialSummaryOut"];
+        };
+        /** PaydayDepositsPage */
+        PaydayDepositsPage: {
+            /** Items */
+            items: components["schemas"]["PaydayDepositOut"][];
+            /** Total */
+            total: number;
         };
         /** PreferenceCategory */
         PreferenceCategory: {
@@ -1884,6 +1987,11 @@ export interface components {
             savings: string;
             /** Monthly Purchase Limit */
             monthly_purchase_limit: string | null;
+            monthly_limit_mode: components["schemas"]["LimitMode"];
+            /** Monthly Limit Percent */
+            monthly_limit_percent: string | null;
+            /** Effective Monthly Limit */
+            effective_monthly_limit: string | null;
             /** Max Instalment */
             max_instalment: string | null;
             /** Payment Methods */
@@ -2261,6 +2369,10 @@ export interface components {
             savings: number | string;
             /** Monthly Purchase Limit */
             monthly_purchase_limit?: number | string | null;
+            /** @default fixed */
+            monthly_limit_mode: components["schemas"]["LimitMode"];
+            /** Monthly Limit Percent */
+            monthly_limit_percent?: number | string | null;
             /** Max Instalment */
             max_instalment: number | string;
             /** Payment Methods */
@@ -2309,6 +2421,13 @@ export interface components {
              * @example 600
              */
             monthly_purchase_limit?: number | string | null;
+            /** @default fixed */
+            monthly_limit_mode: components["schemas"]["LimitMode"];
+            /**
+             * Monthly Limit Percent
+             * @example 30
+             */
+            monthly_limit_percent?: number | string | null;
             /**
              * Max Instalment
              * @example 280
@@ -3791,6 +3910,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinancialSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_payday_deposits_api_v1_me_wallet_payday_deposits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaydayDepositsPage"];
+                };
+            };
+        };
+    };
+    trigger_payday_deposit_api_v1_me_wallet_payday_deposit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaydayDepositIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaydayDepositResultOut"];
                 };
             };
             /** @description Validation Error */

@@ -22,11 +22,13 @@ from app.models.catalog import Shop
 from app.models.enums import UserStatus
 from app.models.profile import Category, Instalment, PastPurchase, user_shops
 from app.models.user import User
+from app.routers.financial import build_financial_summary
 from app.schemas.financial import BudgetIn as FinancialBudgetIn
 from app.schemas.financial import FinancialProfileIn
 from app.schemas.jobs import RescanOut
 from app.schemas.preferences import PreferencesReplace, WantedProductInput
 from app.services import rescan
+from app.services.financial import LimitMode
 from app.services.financial_profile import apply_financial_profile, save_profile_fields
 from app.services.onboarding import sync_setup_flag
 from app.services.preferences import (
@@ -252,6 +254,9 @@ class BudgetIn(BaseModel):
     payday_day: int = Field(ge=1, le=31)
     savings: Decimal = Field(ge=0)
     monthly_purchase_limit: Decimal | None = Field(default=None, ge=0)
+    # Fixed amount, or a percentage of what is left each month (rule 1).
+    monthly_limit_mode: LimitMode = LimitMode.FIXED
+    monthly_limit_percent: Decimal | None = Field(default=None, gt=0, le=100)
     max_instalment: Decimal = Field(ge=0)
     payment_methods: list[str] = Field(default_factory=list)
 
@@ -259,6 +264,8 @@ class BudgetIn(BaseModel):
     def validate_savings(self):
         if self.savings > self.starting_balance + self.payday_amount:
             raise ValueError("Savings cannot exceed the money available")
+        if self.monthly_limit_mode == LimitMode.PERCENT and self.monthly_limit_percent is None:
+            raise ValueError("Choose a percentage for the monthly limit")
         return self
 
 
@@ -268,6 +275,11 @@ class SetupBudgetOut(BaseModel):
     payday_day: int | None
     savings: Decimal
     monthly_purchase_limit: Decimal | None
+    monthly_limit_mode: LimitMode
+    monthly_limit_percent: Decimal | None
+    # The limit in DT today: the fixed amount, or the percentage of what is left
+    # each month (changes with incomes and expenses). None: no limit.
+    effective_monthly_limit: Decimal | None
     max_instalment: Decimal | None
     payment_methods: list[str]
 
@@ -277,12 +289,16 @@ def get_budget(user: User = Depends(get_current_user)) -> SetupBudgetOut | None:
     budget = user.budget
     if budget is None:
         return None
+    summary = build_financial_summary(user)
     return SetupBudgetOut(
         starting_balance=budget.starting_balance,
         payday_amount=budget.payday_amount,
         payday_day=budget.payday_day,
         savings=budget.savings,
         monthly_purchase_limit=budget.monthly_purchase_limit,
+        monthly_limit_mode=budget.monthly_limit_mode,
+        monthly_limit_percent=budget.monthly_limit_percent,
+        effective_monthly_limit=summary.monthly_purchase_limit,
         max_instalment=budget.max_instalment,
         payment_methods=list(budget.payment_methods or []),
     )
