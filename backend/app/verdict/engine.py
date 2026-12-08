@@ -25,6 +25,7 @@ from decimal import Decimal
 from app.core.money import format_dt
 
 from .types import (
+    Blocker,
     FinancialContext,
     InstalmentOption,
     ProductCandidate,
@@ -90,6 +91,7 @@ def compute_verdict(
             months_to_save=_months_to_save(
                 price, ctx.available_amount, ctx.monthly_remainder
             ),
+            blocker=Blocker.NEGATIVE_AVAILABLE,
         )
 
     # ── Rule 10: IN_BUDGET ──────────────────────────────────────────
@@ -135,6 +137,8 @@ def compute_verdict(
     # (c) Small overshoot of available and/or limit
     small_overshoot = _is_small_overshoot(price, ctx, stretch_tolerance)
 
+    blocker, blocker_amount = _blocker(price, ctx)
+
     if after_payday or feasible is not None or small_overshoot:
         reason = _stretch_reason(
             price, ctx, after_payday, feasible, small_overshoot
@@ -146,6 +150,8 @@ def compute_verdict(
             feasible_instalment=feasible,
             stretch_via=_stretch_via(after_payday, feasible, small_overshoot),
             over_limit=not within_limit,
+            blocker=blocker,
+            blocker_amount=blocker_amount,
         )
 
     # ── Rule 12: OVER_BUDGET ────────────────────────────────────────
@@ -163,6 +169,8 @@ def compute_verdict(
             cash_allowed=False,
             months_to_save=None,
             over_limit=True,
+            blocker=blocker,
+            blocker_amount=blocker_amount,
         )
     return VerdictResult(
         verdict=Verdict.OVER_BUDGET,
@@ -172,10 +180,44 @@ def compute_verdict(
             price, ctx.available_amount, ctx.monthly_remainder
         ),
         over_limit=over_limit,
+        blocker=blocker,
+        blocker_amount=blocker_amount,
     )
 
 
 # ── Internal helpers ─────────────────────────────────────────────────
+
+
+def _blocker(price: Decimal, ctx: FinancialContext) -> tuple[Blocker, Decimal | None]:
+    """What keeps *price* from fitting (only called when it is not IN_BUDGET)."""
+    if ctx.available_amount < 0:
+        return Blocker.NEGATIVE_AVAILABLE, None
+    over_available = price > ctx.available_amount
+    left = ctx.monthly_limit_remaining
+    over_limit = left is not None and price > left
+    if over_available and over_limit:
+        return Blocker.AVAILABLE_AND_LIMIT, price - ctx.available_amount
+    if over_available:
+        return Blocker.AVAILABLE, price - ctx.available_amount
+    assert left is not None  # not IN_BUDGET, so the limit is what blocks
+    if left <= 0:
+        return Blocker.LIMIT_REACHED, None
+    return Blocker.MONTHLY_LIMIT, left
+
+
+def blocker_text(blocker: Blocker, amount: Decimal | None) -> str:
+    """Short card line (numbers included)."""
+    match blocker:
+        case Blocker.MONTHLY_LIMIT:
+            return f"Above your monthly limit ({format_dt(amount)} DT left)"
+        case Blocker.LIMIT_REACHED:
+            return "Monthly limit reached for this month"
+        case Blocker.AVAILABLE:
+            return f"More than you can spend now (needs {format_dt(amount)} DT more)"
+        case Blocker.AVAILABLE_AND_LIMIT:
+            return f"Needs {format_dt(amount)} DT more, and above your monthly limit"
+        case Blocker.NEGATIVE_AVAILABLE:
+            return "Your savings and instalments use all your money"
 
 
 def _best_feasible_instalment(
