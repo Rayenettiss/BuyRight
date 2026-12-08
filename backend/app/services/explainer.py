@@ -30,6 +30,7 @@ logger = logging.getLogger("app.explainer")
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 MAX_CHARS = 700
+OUTPUT_TOKENS = 4096
 CHUNK_CHARS = 500
 MAX_CHUNKS = 5
 NOT_PROVIDED = "not provided"
@@ -203,13 +204,20 @@ class GeminiExplainer:
             json={
                 "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
                 "contents": [{"role": "user", "parts": [{"text": body}]}],
-                "generationConfig": {"temperature": 0.3, "maxOutputTokens": 400},
+                # Room for the model's thinking as well as the answer: on thinking
+                # models (2.5 Pro, Flash) the thoughts count against this limit,
+                # and a small one leaves an empty answer. The text length is
+                # still capped by MAX_CHARS below.
+                "generationConfig": {"temperature": 0.3, "maxOutputTokens": OUTPUT_TOKENS},
             },
         )
         response.raise_for_status()
         data = response.json()
-        parts = data["candidates"][0]["content"]["parts"]
-        text = " ".join(part.get("text", "") for part in parts).strip()
+        parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+        # Thought summaries (when a model returns them) are not the answer.
+        text = " ".join(
+            part.get("text", "") for part in parts if not part.get("thought")
+        ).strip()
         if not text or len(text) > MAX_CHARS:
             return None
         if not only_known_numbers(text, payload):

@@ -301,6 +301,42 @@ def test_gemini_text_is_used_when_it_only_uses_known_numbers():
     assert "gemini-test:generateContent" in str(calls[0].url)
 
 
+def test_an_empty_answer_falls_back_and_thoughts_are_not_the_answer():
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = request.read().decode()
+        assert '"maxOutputTokens": 4096' in body.replace(":4096", ": 4096")
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {"text": "Let me think about 42 things.", "thought": True},
+                                {"text": "You can pay it after your payday on 27 December."},
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    thinking = GeminiExplainer("k", "gemini-pro", 2.0, transport=httpx.MockTransport(handler))
+    result = explain(_advice(), thinking)
+    assert result.source is ExplanationSource.AI
+    assert result.text == "You can pay it after your payday on 27 December."
+
+    empty = GeminiExplainer(
+        "k",
+        "gemini-pro",
+        2.0,
+        transport=httpx.MockTransport(
+            lambda r: httpx.Response(200, json={"candidates": [{"finishReason": "MAX_TOKENS"}]})
+        ),
+    )
+    assert explain(_advice(), empty).source is ExplanationSource.TEMPLATE
+
+
 def test_a_number_not_in_the_facts_falls_back_to_the_template():
     calls: list[httpx.Request] = []
     result = explain(_advice(), _gemini("It is 999 DT cheaper at another shop.", calls=calls))

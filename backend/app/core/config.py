@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     # AI explanations (Gemini). Empty key = the fixed template is used.
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    # Thinking models (Pro) need longer: raise it to 20-30 s when using one.
     gemini_timeout_seconds: float = 8.0
 
     # Rate limiting
