@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    String,
     Text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -29,6 +30,11 @@ class JobStatus(enum.StrEnum):
     FAILED = "failed"
 
 
+class JobKind(enum.StrEnum):
+    SCAN = "scan"  # reads the shops the user picked (first scan, rescan)
+    SEARCH = "search"  # reads the chosen shops for the words of one search
+
+
 class ShopTaskStatus(enum.StrEnum):
     PENDING = "pending"
     RUNNING = "running"
@@ -47,6 +53,16 @@ class ScrapeJob(TimestampMixin, Base):
         text_enum(JobStatus, "job_status"),
         default=JobStatus.PENDING,
         server_default=JobStatus.PENDING.name,
+    )
+    kind: Mapped[JobKind] = mapped_column(
+        text_enum(JobKind, "job_kind"),
+        default=JobKind.SCAN,
+        server_default=JobKind.SCAN.name,
+    )
+    # Search jobs only: the words searched and the history row to refresh at the end.
+    query: Mapped[str | None] = mapped_column(String(500))
+    search_id: Mapped[int | None] = mapped_column(
+        ForeignKey("search_history.id", ondelete="SET NULL"), index=True
     )
     total_products: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

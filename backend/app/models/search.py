@@ -11,6 +11,7 @@ import enum
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy import CheckConstraint, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -49,6 +50,12 @@ class SearchHistory(TimestampMixin, Base):
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="SET NULL")
     )
+    # The form filters, so re-opening the search reproduces it. Keys (all optional):
+    # min_price, max_price (strings), shop_ids (list[int]), match ("exact"|"similar"),
+    # min_similarity (float), mode ("new"|"existing"), max_price_used (string),
+    # max_price_source ("user"|"spendable_now"|"none"). Room for m7-08: include_brands,
+    # exclude_brands, must_have.
+    filters: Mapped[dict | None] = mapped_column(JSONB)
     # Every product the search found, even past the stored results cap.
     result_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
