@@ -6,7 +6,13 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Numeric,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, TimestampMixin
@@ -43,3 +49,34 @@ class WalletTransaction(TimestampMixin, Base):
 
     user: Mapped[User] = relationship(back_populates="wallet_transactions")
     instalment: Mapped[Instalment | None] = relationship()
+
+
+class PaydayDeposit(TimestampMixin, Base):
+    """Record of a monthly automatic payday deposit (at most one per user per month)."""
+
+    __tablename__ = "payday_deposits"
+    __table_args__ = (
+        UniqueConstraint("user_id", "year", "month", name="uq_payday_deposits_user_month"),
+        CheckConstraint("month BETWEEN 1 AND 12", name="payday_month_range"),
+        CheckConstraint("payday_amount > 0", name="payday_amount_positive"),
+        CheckConstraint("savings_deducted >= 0", name="savings_deducted_nonnegative"),
+        CheckConstraint("instalments_deducted >= 0", name="instalments_deducted_nonnegative"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    year: Mapped[int]
+    month: Mapped[int]
+    payday_amount: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    savings_deducted: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    instalments_deducted: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    net_amount: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    occurred_on: Mapped[date]
+    wallet_transaction_id: Mapped[int | None] = mapped_column(
+        ForeignKey("wallet_transactions.id", ondelete="SET NULL"), index=True
+    )
+
+    user: Mapped[User] = relationship(back_populates="payday_deposits")
+    wallet_transaction: Mapped[WalletTransaction | None] = relationship()

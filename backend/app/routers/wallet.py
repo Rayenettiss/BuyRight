@@ -5,6 +5,8 @@ POST   /api/v1/me/wallet/top-up
 POST   /api/v1/me/wallet/expense
 POST   /api/v1/me/wallet/instalment
 DELETE /api/v1/me/wallet/transactions/{transaction_id}
+GET    /api/v1/me/wallet/payday-deposits
+POST   /api/v1/me/wallet/payday-deposit
 """
 
 from __future__ import annotations
@@ -21,12 +23,17 @@ from app.routers.financial import build_financial_summary
 from app.schemas.financial import FinancialSummaryOut
 from app.schemas.wallet import (
     ExpenseIn,
+    PaydayDepositIn,
+    PaydayDepositOut,
+    PaydayDepositResultOut,
+    PaydayDepositsPage,
     TopUpIn,
     WalletInstalmentIn,
     WalletOperationOut,
     WalletTransactionOut,
     WalletTransactionsPage,
 )
+from app.services import payday as payday_service
 from app.services import wallet as service
 
 router = APIRouter(prefix="/api/v1/me/wallet", tags=["wallet"])
@@ -118,3 +125,36 @@ def delete_wallet_transaction(
 ) -> FinancialSummaryOut:
     service.delete_transaction(db, user, transaction_id)
     return build_financial_summary(user, date.today())
+
+
+@router.get("/payday-deposits", response_model=PaydayDepositsPage)
+def list_payday_deposits(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> PaydayDepositsPage:
+    items = payday_service.list_payday_deposits(db, user.id)
+    return PaydayDepositsPage(
+        items=[PaydayDepositOut.model_validate(item) for item in items],
+        total=len(items),
+    )
+
+
+@router.post("/payday-deposit", response_model=PaydayDepositResultOut)
+def trigger_payday_deposit(
+    body: PaydayDepositIn | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> PaydayDepositResultOut:
+    target_date = body.occurred_on if body and body.occurred_on else date.today()
+    force = body.force if body else False
+    deposit = payday_service.apply_payday_deposit(
+        db,
+        user,
+        today=target_date,
+        force=force,
+    )
+    return PaydayDepositResultOut(
+        applied=deposit is not None,
+        deposit=PaydayDepositOut.model_validate(deposit) if deposit else None,
+        summary=build_financial_summary(user, target_date),
+    )

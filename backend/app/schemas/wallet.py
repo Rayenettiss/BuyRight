@@ -67,3 +67,34 @@ class WalletOperationOut(BaseModel):
 class WalletTransactionsPage(BaseModel):
     items: list[WalletTransactionOut]
     total: int
+
+
+class PaydayDepositIn(BaseModel):
+    occurred_on: date | None = None
+    force: bool = False
+
+
+class PaydayDepositOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    year: int
+    month: int
+    payday_amount: Decimal
+    savings_deducted: Decimal
+    instalments_deducted: Decimal
+    net_amount: Decimal
+    occurred_on: date
+    wallet_transaction_id: int | None
+    created_at: datetime
+
+
+class PaydayDepositResultOut(BaseModel):
+    applied: bool
+    deposit: PaydayDepositOut | None
+    summary: FinancialSummaryOut
+
+
+class PaydayDepositsPage(BaseModel):
+    items: list[PaydayDepositOut]
+    total: int
