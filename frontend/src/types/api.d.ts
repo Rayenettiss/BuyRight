@@ -1186,6 +1186,8 @@ export interface components {
          *       1  monthly_remainder = total_incomes − total_fixed_expenses − total_instalments
          *       2  available = wallet_balance − savings − instalments_before_next_payday
          *       6  negative_available_warning is True when available < 0
+         *
+         *     Percent mode: monthly_purchase_limit = floor(p% × (available + monthly_purchase_used)).
          */
         FinancialSummaryOut: {
             /** Total Incomes */

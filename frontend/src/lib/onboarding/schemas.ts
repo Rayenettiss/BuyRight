@@ -99,10 +99,10 @@ export const PAYMENT_METHODS = [
   { value: "instalments", label: "Instalments" },
 ] as const;
 
-/** How the monthly shopping limit is set: a fixed amount, or a share of what is left each month. */
+/** How the monthly shopping limit is set: a fixed amount, or a share of the money available to spend (rule 2). */
 export const LIMIT_MODES = [
   { value: "fixed", label: "Fixed amount" },
-  { value: "percent", label: "% of what's left each month" },
+  { value: "percent", label: "% of what you can spend" },
 ] as const;
 
 /** Optional percentage typed in an <input type="number">: empty -> null, else 1 to 100. */

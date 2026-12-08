@@ -44,8 +44,9 @@ class Budget(TimestampMixin, Base):
     savings: Mapped[Decimal] = mapped_column(server_default="0")
     monthly_purchase_limit: Mapped[Decimal | None]
     # "off": no limit (amount and percentage kept). "fixed": monthly_purchase_limit as
-    # typed. "percent": monthly_limit_percent % of what is left each month (rule 1),
-    # recomputed when incomes or expenses change.
+    # typed. "percent": monthly_limit_percent % of the money available to spend
+    # (rule 2, plus purchases already counted this month), recomputed when the wallet,
+    # savings or instalments change.
     monthly_limit_mode: Mapped[str] = mapped_column(String(10), server_default="fixed")
     monthly_limit_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     max_instalment: Mapped[Decimal | None]

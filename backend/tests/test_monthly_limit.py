@@ -1,8 +1,10 @@
-"""Monthly shopping limit: a fixed amount, or a percentage of what is left each month.
+"""Monthly shopping limit: a fixed amount, or a percentage of the money available.
 
-In percent mode the limit follows the money (rule 1 remainder): changing an
-income or an expense changes the limit and every verdict, without saving the
-budget again (rule 5).
+In percent mode the limit is floor(p% x max(available + used, 0)): a share of the
+money available to spend (rule 2), with this month's counted purchases added back so
+a purchase is counted once. Changing the wallet, the savings or the instalments
+changes the limit and every verdict, without saving the budget again (rule 5). The
+monthly remainder (rule 1) no longer feeds the limit.
 """
 
 from datetime import date
@@ -18,33 +20,58 @@ from app.services.financial import (
     LimitMode,
     SpendReason,
     effective_monthly_limit,
+    percent_limit_base,
     spending_power,
 )
 
 
 @pytest.mark.parametrize(
-    ("mode", "fixed", "percent", "remainder", "expected"),
+    ("mode", "fixed", "percent", "base", "expected"),
     [
-        (LimitMode.FIXED, "600", None, "820", "600"),
-        (LimitMode.FIXED, None, "30", "820", None),  # fixed without amount: no limit
-        (LimitMode.PERCENT, None, "30", "820", "246"),
-        (LimitMode.PERCENT, "600", "30", "820", "246"),  # the typed amount is ignored
+        (LimitMode.FIXED, "600", None, "6320", "600"),
+        (LimitMode.FIXED, None, "30", "6320", None),  # fixed without amount: no limit
+        (LimitMode.PERCENT, None, "30", "6320", "1896"),
+        (LimitMode.PERCENT, "600", "30", "6320", "1896"),  # the typed amount is ignored
         (LimitMode.PERCENT, None, "33", "1000", "330"),
         (LimitMode.PERCENT, None, "30", "999", "299"),  # rounded down to the dinar
-        (LimitMode.PERCENT, None, "30", "-100", "0"),  # nothing left: nothing to spend
-        (LimitMode.PERCENT, None, "100", "820", "820"),
-        (LimitMode.PERCENT, "600", None, "820", "600"),  # no percentage: the fixed amount
-        (None, "600", None, "820", "600"),
+        (LimitMode.PERCENT, None, "30", "6320.50", "1896"),
+        (LimitMode.PERCENT, None, "30", "-100", "0"),  # nothing available: nothing to spend
+        (LimitMode.PERCENT, None, "30", "0", "0"),
+        (LimitMode.PERCENT, None, "0", "6320", "0"),
+        (LimitMode.PERCENT, None, "100", "6320", "6320"),
+        (LimitMode.PERCENT, None, "1", "50", "0"),  # rounds down to 0 DT
+        (LimitMode.PERCENT, "600", None, "6320", "600"),  # no percentage: the fixed amount
+        (LimitMode.OFF, "600", "30", "6320", None),
+        (None, "600", None, "6320", "600"),
     ],
 )
-def test_effective_monthly_limit(mode, fixed, percent, remainder, expected):
+def test_effective_monthly_limit(mode, fixed, percent, base, expected):
     result = effective_monthly_limit(
         mode,
         Decimal(fixed) if fixed else None,
         Decimal(percent) if percent else None,
-        Decimal(remainder),
+        Decimal(base),
     )
     assert result == (Decimal(expected) if expected is not None else None)
+
+
+@pytest.mark.parametrize(
+    ("available", "used", "percent", "limit", "left"),
+    [
+        ("6320", "0", "30", "1896", "1896"),
+        ("5820", "500", "30", "1896", "1396"),  # a 500 DT purchase: same limit, 500 used
+        ("5820", "500", "100", "6320", "5820"),
+        ("-50", "0", "30", "0", "0"),
+        ("0", "0", "30", "0", "0"),
+        ("-50", "500", "30", "135", "-365"),  # overspent: the limit is already behind
+    ],
+)
+def test_percent_limit_base_counts_a_purchase_once(available, used, percent, limit, left):
+    base = percent_limit_base(Decimal(available), Decimal(used))
+    result = effective_monthly_limit(LimitMode.PERCENT, None, Decimal(percent), base)
+
+    assert result == Decimal(limit)
+    assert result - Decimal(used) == Decimal(left)
 
 
 BUDGET = {
@@ -65,7 +92,7 @@ def user(db, client, whole_catalog_scope):
     headers = {"Authorization": f"Bearer {create_access_token(row.id)}"}
     finances = {
         "incomes": [{"label": "Salary", "amount": "1500"}],
-        "expenses": [{"label": "Rent", "amount": "680"}],  # 820 left each month
+        "expenses": [{"label": "Rent", "amount": "680"}],  # rule 1 remainder: 820 (no longer feeds the % limit)
     }
     assert client.put("/api/v1/finances", headers=headers, json=finances).status_code == 200
     return headers
@@ -112,26 +139,67 @@ def test_percent_limit_is_saved_and_returned_with_its_amount(client, user):
 
     assert budget["monthly_limit_mode"] == "percent"
     assert Decimal(budget["monthly_limit_percent"]) == Decimal("30")
-    assert Decimal(budget["effective_monthly_limit"]) == Decimal("246")  # 30 % of 820
-    assert Decimal(summary["monthly_purchase_limit"]) == Decimal("246")
+    assert Decimal(budget["effective_monthly_limit"]) == Decimal("900")  # 30 % of 3000 available
+    assert Decimal(summary["monthly_purchase_limit"]) == Decimal("900")
     assert summary["monthly_limit_mode"] == "percent"
 
 
-def test_the_limit_and_verdicts_follow_a_change_of_income(client, user, product):
-    body = {**BUDGET, "monthly_limit_mode": "percent", "monthly_limit_percent": "30"}
+def test_the_limit_and_verdicts_follow_a_change_of_wallet(client, user, product):
+    body = {
+        **BUDGET,
+        "starting_balance": "800",
+        "monthly_limit_mode": "percent",
+        "monthly_limit_percent": "30",
+    }
     client.put("/api/v1/budget", headers=user, json=body)
 
-    assert _verdict(client, user, product) != "in_budget"  # 300 DT > 246 DT limit
+    budget = client.get("/api/v1/budget", headers=user).json()
+    assert Decimal(budget["effective_monthly_limit"]) == Decimal("240")  # 30 % of 800
+    assert _verdict(client, user, product) != "in_budget"  # 300 DT > 240 DT limit
+
+    top_up = client.post("/api/v1/me/wallet/top-up", headers=user, json={"amount": "500"})
+    assert top_up.status_code == 201
+
+    budget = client.get("/api/v1/budget", headers=user).json()
+    assert Decimal(budget["effective_monthly_limit"]) == Decimal("390")  # 30 % of 1300
+    assert _verdict(client, user, product) == "in_budget"
 
     raise_ = {
-        "incomes": [{"label": "Salary", "amount": "2000"}],  # 1320 left: limit 396
+        "incomes": [{"label": "Salary", "amount": "2000"}],
         "expenses": [{"label": "Rent", "amount": "680"}],
     }
     assert client.put("/api/v1/finances", headers=user, json=raise_).status_code == 200
-
     budget = client.get("/api/v1/budget", headers=user).json()
-    assert Decimal(budget["effective_monthly_limit"]) == Decimal("396")
-    assert _verdict(client, user, product) == "in_budget"
+    assert Decimal(budget["effective_monthly_limit"]) == Decimal("390")  # income does not move it
+
+
+def test_a_counted_purchase_is_not_counted_twice(client, user):
+    body = {**BUDGET, "monthly_limit_mode": "percent", "monthly_limit_percent": "30"}
+    client.put("/api/v1/budget", headers=user, json=body)
+
+    expense = {"label": "Headphones", "amount": "500", "counts_toward_limit": True}
+    assert client.post("/api/v1/me/wallet/expense", headers=user, json=expense).status_code == 201
+
+    summary = client.get("/api/v1/me/financial-summary", headers=user).json()
+    assert Decimal(summary["available"]) == Decimal("2500")
+    assert Decimal(summary["monthly_purchase_used"]) == Decimal("500")
+    assert Decimal(summary["monthly_purchase_limit"]) == Decimal("900")  # unchanged
+    assert Decimal(summary["monthly_purchase_remaining"]) == Decimal("400")
+    assert Decimal(summary["spendable_now"]) == Decimal("400")
+    assert summary["spendable_reason"] == "monthly_limit"
+
+
+def test_an_expense_outside_the_limit_lowers_the_base(client, user):
+    body = {**BUDGET, "monthly_limit_mode": "percent", "monthly_limit_percent": "30"}
+    client.put("/api/v1/budget", headers=user, json=body)
+
+    expense = {"label": "Rent top", "amount": "1000", "counts_toward_limit": False}
+    assert client.post("/api/v1/me/wallet/expense", headers=user, json=expense).status_code == 201
+
+    summary = client.get("/api/v1/me/financial-summary", headers=user).json()
+    assert Decimal(summary["available"]) == Decimal("2000")
+    assert Decimal(summary["monthly_purchase_limit"]) == Decimal("600")  # 30 % of 2000
+    assert Decimal(summary["monthly_purchase_used"]) == Decimal("0")
 
 
 def test_fixed_limit_stays_as_typed(client, user, product):
@@ -173,15 +241,16 @@ DEC_8 = date(2026, 12, 8)
         # more limit left than money: still the money, but the limit resets monthly
         ("3120", "3500", "0", LimitMode.FIXED, "3120", SpendReason.AVAILABLE, date(2027, 1, 1)),
         # less limit left than money (the screenshot case): the limit decides
-        ("3120", "588", "0", LimitMode.PERCENT, "588", SpendReason.MONTHLY_LIMIT, date(2027, 1, 1)),
-        ("3120", "588", "200", LimitMode.PERCENT, "388", SpendReason.MONTHLY_LIMIT, date(2027, 1, 1)),
+        ("6320", "1896", "0", LimitMode.PERCENT, "1896", SpendReason.MONTHLY_LIMIT, date(2027, 1, 1)),
+        ("5820", "1896", "500", LimitMode.PERCENT, "1396", SpendReason.MONTHLY_LIMIT, date(2027, 1, 1)),
         # limit used up this month
-        ("3120", "588", "588", LimitMode.PERCENT, "0", SpendReason.LIMIT_REACHED, date(2027, 1, 1)),
+        ("6320", "1896", "1896", LimitMode.PERCENT, "0", SpendReason.LIMIT_REACHED, date(2027, 1, 1)),
         ("3120", "250", "300", LimitMode.FIXED, "0", SpendReason.LIMIT_REACHED, date(2027, 1, 1)),
-        # percent limit with nothing left each month
-        ("3120", "0", "0", LimitMode.PERCENT, "0", SpendReason.NO_REMAINDER, date(2027, 1, 1)),
+        # percent limit that rounds to 0 DT (too little money available)
+        ("3", "0", "0", LimitMode.PERCENT, "0", SpendReason.NO_REMAINDER, date(2027, 1, 1)),
         # rule 6: savings and instalments take all the money
         ("-50", "588", "0", LimitMode.PERCENT, "0", SpendReason.NEGATIVE_AVAILABLE, date(2027, 1, 1)),
+        ("-50", "135", "500", LimitMode.PERCENT, "0", SpendReason.NEGATIVE_AVAILABLE, date(2027, 1, 1)),
         ("0", None, "0", LimitMode.OFF, "0", SpendReason.NEGATIVE_AVAILABLE, None),
     ],
 )
@@ -207,23 +276,23 @@ def test_summary_says_what_can_be_spent_now(client, user):
     summary = client.get("/api/v1/me/financial-summary", headers=user).json()
 
     assert Decimal(summary["available"]) == Decimal("3000")
-    assert Decimal(summary["spendable_now"]) == Decimal("246")  # 30 % of 820
+    assert Decimal(summary["spendable_now"]) == Decimal("900")  # 30 % of 3000
     assert summary["spendable_reason"] == "monthly_limit"
     assert summary["limit_resets_on"] is not None
 
 
 def test_switching_the_limit_off_keeps_its_settings(client, user, product):
-    on = {**BUDGET, "monthly_limit_mode": "percent", "monthly_limit_percent": "30"}
+    on = {**BUDGET, "monthly_limit_mode": "percent", "monthly_limit_percent": "5"}
     client.put("/api/v1/budget", headers=user, json=on)
-    assert _verdict(client, user, product) != "in_budget"  # 300 DT > 246 DT
+    assert _verdict(client, user, product) != "in_budget"  # 300 DT > 150 DT
 
-    off = {**BUDGET, "monthly_limit_mode": "off", "monthly_limit_percent": "30"}
+    off = {**BUDGET, "monthly_limit_mode": "off", "monthly_limit_percent": "5"}
     assert client.put("/api/v1/budget", headers=user, json=off).status_code == 200
 
     budget = client.get("/api/v1/budget", headers=user).json()
     summary = client.get("/api/v1/me/financial-summary", headers=user).json()
     assert budget["monthly_limit_mode"] == "off"
-    assert Decimal(budget["monthly_limit_percent"]) == Decimal("30")  # kept for later
+    assert Decimal(budget["monthly_limit_percent"]) == Decimal("5")  # kept for later
     assert budget["effective_monthly_limit"] is None
     assert Decimal(summary["spendable_now"]) == Decimal("3000")
     assert summary["spendable_reason"] == "available"

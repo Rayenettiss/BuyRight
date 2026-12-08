@@ -37,6 +37,7 @@ from app.services.financial import (
     available_to_spend,
     effective_monthly_limit,
     monthly_remainder,
+    percent_limit_base,
 )
 from app.services.offer_check import CheckerFactory
 from app.services.onboarding import verdicts_ready
@@ -121,12 +122,13 @@ def build_financial_context(user: User, today: date | None = None) -> FinancialC
         getattr(user, "wallet_transactions", ()) or (), today
     )
     remainder = monthly_remainder(incomes, expenses, instalments)
+    available = available_to_spend(budget_data, instalments, today)
     limit = (
         effective_monthly_limit(
             budget.monthly_limit_mode,
             budget.monthly_purchase_limit,
             budget.monthly_limit_percent,
-            remainder,
+            percent_limit_base(available, used_this_month),
         )
         if budget
         else None
@@ -136,7 +138,7 @@ def build_financial_context(user: User, today: date | None = None) -> FinancialC
         # Rule 20: verdicts only once the money and budget screens are saved
         # (a budget row created by the salary day alone is not a budget).
         has_budget=verdicts_ready(user),
-        available_amount=available_to_spend(budget_data, instalments, today),
+        available_amount=available,
         monthly_limit_remaining=(limit - used_this_month) if limit is not None else None,
         next_payday_amount=(budget.payday_amount or ZERO) if budget else ZERO,
         max_instalment=(budget.max_instalment or ZERO) if budget else ZERO,
