@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.services.financial import LimitMode
+from app.services.financial import LimitMode, SpendReason
 
 # ── Nested sub-schemas ────────────────────────────────────────────────
 
@@ -127,6 +127,13 @@ class FinancialSummaryOut(BaseModel):
     monthly_limit_percent: Decimal | None
     monthly_purchase_used: Decimal      # placeholder — filled by the wallet later
     monthly_purchase_remaining: Decimal | None
+
+    # What one purchase can cost today and still fit: min(available, limit left),
+    # never below 0 — the same rule as the verdicts (rules 2, 4, 10).
+    spendable_now: Decimal
+    # available, monthly_limit, limit_reached, no_remainder, negative_available
+    spendable_reason: SpendReason
+    limit_resets_on: date | None
 
     negative_available_warning: bool    # rule 6
     payday_exceeds_remainder: bool      # rule 7

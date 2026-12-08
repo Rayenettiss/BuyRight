@@ -2,20 +2,32 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { VERDICT_LABELS } from "@/components/products/VerdictBadge";
-import { formatDt } from "@/lib/dashboard";
+import { spendLine, type SpendSummary } from "@/lib/budget/spend";
 import type { ProductVerdictCounts } from "@/lib/api/products";
 
-function Tile({ label, children, tint }: { label: string; children: ReactNode; tint?: string }) {
+function Tile({
+  label,
+  children,
+  tint,
+  detail,
+}: {
+  label: string;
+  children: ReactNode;
+  tint?: string;
+  detail?: string | null;
+}) {
   return (
     <div className={`flex min-w-0 flex-col gap-1 rounded-lg border border-line p-4 shadow-card ${tint ?? "bg-surface"}`}>
       <p className="text-small text-ink-secondary">{label}</p>
       <p className="font-display text-heading-2 text-ink">{children}</p>
+      {detail ? <p className="text-label text-muted">{detail}</p> : null}
     </div>
   );
 }
 
 interface SummaryStripProps {
-  available: string | number | undefined;
+  /** GET /me/financial-summary: what can be spent now and why. */
+  spend: SpendSummary | undefined;
   counts: ProductVerdictCounts | undefined;
   /** Products found, from an unfiltered call. */
   total: number;
@@ -23,12 +35,13 @@ interface SummaryStripProps {
 }
 
 /** Available to spend, products found and a count per verdict. */
-export function SummaryStrip({ available, counts, total, hasBudget }: SummaryStripProps) {
+export function SummaryStrip({ spend, counts, total, hasBudget }: SummaryStripProps) {
+  const line = hasBudget && spend ? spendLine(spend) : null;
   return (
     <section aria-label="Summary" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-      <Tile label="Available to spend">
-        {hasBudget && available !== undefined ? (
-          formatDt(available)
+      <Tile label={line?.label ?? "Available to spend"} detail={line?.detail}>
+        {line ? (
+          line.amount
         ) : (
           <Link href="/onboarding?step=3" className="text-body font-semibold text-primary hover:underline">
             Set your budget

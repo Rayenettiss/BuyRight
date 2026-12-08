@@ -16,6 +16,7 @@ import {
   walletQueryKeys,
 } from "@/lib/api/wallet";
 import { formatDt } from "@/lib/budget/format";
+import { spendLine } from "@/lib/budget/spend";
 import { refreshAfterBudgetChange } from "@/lib/budget/refresh";
 import { SUMMARY_KEY } from "@/lib/onboarding/keys";
 import type { WalletFinancialSummary, WalletOperationType, WalletTransaction } from "@/types/wallet";
@@ -201,6 +202,9 @@ export function WalletClient() {
   const usedNum = summary ? Number(summary.monthly_purchase_used) : 0;
   const limitPct = limitNum && limitNum > 0 ? Math.min(100, Math.round((usedNum / limitNum) * 100)) : 0;
   const limitExceeded = limitNum !== null && usedNum > limitNum;
+  const spend = summary ? spendLine(summary) : null;
+  const limitIsWhatBinds =
+    summary?.spendable_reason === "monthly_limit" || summary?.spendable_reason === "limit_reached";
 
   return (
     <PageContainer>
@@ -224,6 +228,11 @@ export function WalletClient() {
             <p className="mt-2 text-small text-muted">
               {formatDt(summary.wallet_balance)} − {formatDt(summary.savings)} savings −{" "}
               {formatDt(summary.instalments_before_next_payday)} due
+            </p>
+          ) : null}
+          {spend && limitIsWhatBinds ? (
+            <p className="mt-1 text-small text-muted">
+              {spend.label}: {spend.amount}
             </p>
           ) : null}
         </div>
@@ -263,7 +272,7 @@ export function WalletClient() {
               </p>
             </div>
           ) : (
-            <p className="mt-2 text-small text-muted">No monthly purchase limit set</p>
+            <p className="mt-2 text-small text-muted">No monthly limit</p>
           )}
         </div>
 

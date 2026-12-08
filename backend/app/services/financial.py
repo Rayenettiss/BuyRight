@@ -54,6 +54,7 @@ class BudgetData:
 class LimitMode(StrEnum):
     """How the monthly shopping limit (rule 4) is set."""
 
+    OFF = "off"  # no monthly limit (the amount and percentage are kept for later)
     FIXED = "fixed"  # the amount the user typed
     PERCENT = "percent"  # a share of what is left each month (rule 1)
 
@@ -70,10 +71,60 @@ def effective_monthly_limit(
     month after incomes, fixed expenses and instalments (rule 1), rounded down
     to the dinar, never below 0. It changes as soon as those change.
     """
+    if mode == LimitMode.OFF:
+        return None
     if mode == LimitMode.PERCENT and percent is not None:
         share = max(remainder, ZERO) * percent / 100
         return share.quantize(Decimal("1"), rounding=ROUND_DOWN)
     return fixed_amount
+
+
+class SpendReason(StrEnum):
+    """Why "you can spend now" has its value (the header explains it)."""
+
+    AVAILABLE = "available"  # the money available decides (no limit, or limit not tighter)
+    MONTHLY_LIMIT = "monthly_limit"  # what is left of the monthly limit is smaller
+    LIMIT_REACHED = "limit_reached"  # the monthly limit is used up until next month
+    NO_REMAINDER = "no_remainder"  # percent limit, but nothing is left each month
+    NEGATIVE_AVAILABLE = "negative_available"  # rule 6: savings and instalments take it all
+
+
+@dataclass(frozen=True)
+class SpendingPower:
+    amount: Decimal  # never below 0
+    reason: SpendReason
+    limit_resets_on: date | None  # first day of next month, when a limit applies
+
+
+def spending_power(
+    available: Decimal,
+    limit: Decimal | None,
+    used: Decimal,
+    mode: str | None,
+    today: date,
+) -> SpendingPower:
+    """What one purchase can cost today and still fit the budget (rules 2, 4, 10).
+
+    The same rule as the verdict: the price must fit both the money available
+    and what is left of the monthly limit, so the header and the badges agree.
+    """
+    resets_on = (
+        date(today.year + (today.month == 12), today.month % 12 + 1, 1)
+        if limit is not None
+        else None
+    )
+    if available <= ZERO:
+        return SpendingPower(ZERO, SpendReason.NEGATIVE_AVAILABLE, resets_on)
+    if limit is None:
+        return SpendingPower(available, SpendReason.AVAILABLE, None)
+    remaining = limit - used
+    if mode == LimitMode.PERCENT and limit <= ZERO:
+        return SpendingPower(ZERO, SpendReason.NO_REMAINDER, resets_on)
+    if remaining <= ZERO:
+        return SpendingPower(ZERO, SpendReason.LIMIT_REACHED, resets_on)
+    if remaining < available:
+        return SpendingPower(remaining, SpendReason.MONTHLY_LIMIT, resets_on)
+    return SpendingPower(available, SpendReason.AVAILABLE, resets_on)
 
 
 # ── Calculations ──────────────────────────────────────────────────────

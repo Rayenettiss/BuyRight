@@ -5,6 +5,7 @@ income or an expense changes the limit and every verdict, without saving the
 budget again (rule 5).
 """
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -13,7 +14,12 @@ from app.core.security import create_access_token
 from app.models.catalog import Product, ProductOffer, Shop
 from app.models.profile import Category
 from app.models.user import User
-from app.services.financial import LimitMode, effective_monthly_limit
+from app.services.financial import (
+    LimitMode,
+    SpendReason,
+    effective_monthly_limit,
+    spending_power,
+)
 
 
 @pytest.mark.parametrize(
@@ -152,3 +158,73 @@ def test_invalid_limit_settings_are_refused(client, user, extra):
     response = client.put("/api/v1/budget", headers=user, json={**BUDGET, **extra})
 
     assert response.status_code == 422
+
+
+# ── Spendable now: the header follows the same rule as the verdicts ──
+
+DEC_8 = date(2026, 12, 8)
+
+
+@pytest.mark.parametrize(
+    ("available", "limit", "used", "mode", "amount", "reason", "resets"),
+    [
+        # limit off: the money available decides
+        ("3120", None, "0", LimitMode.OFF, "3120", SpendReason.AVAILABLE, None),
+        # more limit left than money: still the money, but the limit resets monthly
+        ("3120", "3500", "0", LimitMode.FIXED, "3120", SpendReason.AVAILABLE, date(2027, 1, 1)),
+        # less limit left than money (the screenshot case): the limit decides
+        ("3120", "588", "0", LimitMode.PERCENT, "588", SpendReason.MONTHLY_LIMIT, date(2027, 1, 1)),
+        ("3120", "588", "200", LimitMode.PERCENT, "388", SpendReason.MONTHLY_LIMIT, date(2027, 1, 1)),
+        # limit used up this month
+        ("3120", "588", "588", LimitMode.PERCENT, "0", SpendReason.LIMIT_REACHED, date(2027, 1, 1)),
+        ("3120", "250", "300", LimitMode.FIXED, "0", SpendReason.LIMIT_REACHED, date(2027, 1, 1)),
+        # percent limit with nothing left each month
+        ("3120", "0", "0", LimitMode.PERCENT, "0", SpendReason.NO_REMAINDER, date(2027, 1, 1)),
+        # rule 6: savings and instalments take all the money
+        ("-50", "588", "0", LimitMode.PERCENT, "0", SpendReason.NEGATIVE_AVAILABLE, date(2027, 1, 1)),
+        ("0", None, "0", LimitMode.OFF, "0", SpendReason.NEGATIVE_AVAILABLE, None),
+    ],
+)
+def test_spending_power(available, limit, used, mode, amount, reason, resets):
+    power = spending_power(
+        Decimal(available), Decimal(limit) if limit else None, Decimal(used), mode, DEC_8
+    )
+
+    assert (power.amount, power.reason, power.limit_resets_on) == (Decimal(amount), reason, resets)
+
+
+def test_limit_resets_in_january_after_december():
+    power = spending_power(Decimal("100"), Decimal("50"), Decimal("0"), LimitMode.FIXED, DEC_8)
+    assert power.limit_resets_on == date(2027, 1, 1)
+    june = spending_power(Decimal("100"), Decimal("50"), Decimal("0"), LimitMode.FIXED, date(2026, 6, 30))
+    assert june.limit_resets_on == date(2026, 7, 1)
+
+
+def test_summary_says_what_can_be_spent_now(client, user):
+    body = {**BUDGET, "monthly_limit_mode": "percent", "monthly_limit_percent": "30"}
+    client.put("/api/v1/budget", headers=user, json=body)
+
+    summary = client.get("/api/v1/me/financial-summary", headers=user).json()
+
+    assert Decimal(summary["available"]) == Decimal("3000")
+    assert Decimal(summary["spendable_now"]) == Decimal("246")  # 30 % of 820
+    assert summary["spendable_reason"] == "monthly_limit"
+    assert summary["limit_resets_on"] is not None
+
+
+def test_switching_the_limit_off_keeps_its_settings(client, user, product):
+    on = {**BUDGET, "monthly_limit_mode": "percent", "monthly_limit_percent": "30"}
+    client.put("/api/v1/budget", headers=user, json=on)
+    assert _verdict(client, user, product) != "in_budget"  # 300 DT > 246 DT
+
+    off = {**BUDGET, "monthly_limit_mode": "off", "monthly_limit_percent": "30"}
+    assert client.put("/api/v1/budget", headers=user, json=off).status_code == 200
+
+    budget = client.get("/api/v1/budget", headers=user).json()
+    summary = client.get("/api/v1/me/financial-summary", headers=user).json()
+    assert budget["monthly_limit_mode"] == "off"
+    assert Decimal(budget["monthly_limit_percent"]) == Decimal("30")  # kept for later
+    assert budget["effective_monthly_limit"] is None
+    assert Decimal(summary["spendable_now"]) == Decimal("3000")
+    assert summary["spendable_reason"] == "available"
+    assert _verdict(client, user, product) == "in_budget"
