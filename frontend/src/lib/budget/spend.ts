@@ -1,22 +1,34 @@
 import { formatDt } from "@/lib/budget/format";
 
+export type SpendReason = "available" | "monthly_limit" | "limit_reached" | "no_remainder" | "negative_available";
+export type SpendTone = "normal" | "warn" | "danger";
+
 /** The parts of GET /me/financial-summary that say what can be spent now. */
 export interface SpendSummary {
   available: string;
   spendable_now: string;
-  spendable_reason: string;
+  spendable_reason: SpendReason;
+  monthly_purchase_limit: string | null;
   monthly_purchase_remaining: string | null;
+  monthly_limit_mode: "off" | "fixed" | "percent";
+  monthly_limit_percent: string | null;
   limit_resets_on: string | null;
 }
 
-export interface SpendLine {
-  /** Short title: "You can spend", "Monthly limit reached"... */
+export interface SpendRow {
   label: string;
+  value: string;
+  note: string | null;
+  tone: SpendTone;
+}
+
+export interface SpendView {
+  label: "Can spend now";
   amount: string;
-  /** Why this amount, in a few words (null when nothing to add). */
-  detail: string | null;
-  /** Red: nothing can be spent because of the money itself (rule 6). */
-  warn: boolean;
+  tone: SpendTone;
+  /** Why this amount, in one line. */
+  reason: string;
+  rows: SpendRow[];
 }
 
 function resetDay(iso: string | null): string {
@@ -24,52 +36,72 @@ function resetDay(iso: string | null): string {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 }
 
+const TONE: Record<SpendReason, SpendTone> = {
+  available: "normal",
+  monthly_limit: "normal",
+  limit_reached: "warn",
+  no_remainder: "warn",
+  negative_available: "danger",
+};
+
+function reasonLine(s: SpendSummary): string {
+  switch (s.spendable_reason) {
+    case "monthly_limit":
+      return "Limited by your monthly limit";
+    case "limit_reached":
+      return `Monthly limit reached — resets on ${resetDay(s.limit_resets_on)}`;
+    case "no_remainder":
+      return "Too little money available for your % limit";
+    case "negative_available":
+      return "Your savings and instalments use all your money";
+    default:
+      return s.monthly_purchase_limit === null
+        ? "Your full available money"
+        : "Your available money, within your monthly limit";
+  }
+}
+
+function limitRow(s: SpendSummary): SpendRow {
+  if (s.monthly_purchase_limit === null) {
+    return { label: "Monthly limit", value: "Off", note: "No monthly limit", tone: "normal" };
+  }
+  const share =
+    s.monthly_limit_mode === "percent" && s.monthly_limit_percent
+      ? ` (${Number(s.monthly_limit_percent)}% of your money)`
+      : "";
+  return {
+    label: "Monthly limit left",
+    value: formatDt(s.monthly_purchase_remaining ?? "0"),
+    note: `of ${formatDt(s.monthly_purchase_limit)}${share}, resets on ${resetDay(s.limit_resets_on)}`,
+    tone: s.spendable_reason === "limit_reached" || s.spendable_reason === "no_remainder" ? "warn" : "normal",
+  };
+}
+
 /**
  * What one purchase can cost today and still fit: the smaller of the money
  * available and what is left of the monthly limit (rules 2, 4, 10) — the same
  * rule as the verdict badges, so the header never contradicts them.
  */
-export function spendLine(summary: SpendSummary): SpendLine {
-  const amount = formatDt(summary.spendable_now);
-  switch (summary.spendable_reason) {
-    case "monthly_limit":
-      return {
-        label: "You can spend this month",
-        amount,
-        detail: `Monthly limit · ${formatDt(summary.available)} in your wallet`,
-        warn: false,
-      };
-    case "limit_reached":
-      return {
-        label: "Monthly limit reached",
-        amount,
-        detail: `Resets on ${resetDay(summary.limit_resets_on)}`,
-        warn: false,
-      };
-    case "no_remainder":
-      // Kept for API compatibility: now means the % limit rounds to 0 DT.
-      return {
-        label: "You can spend",
-        amount,
-        detail: "Too little money available for your % limit",
-        warn: true,
-      };
-    case "negative_available":
-      return {
-        label: "You can spend",
-        amount,
-        detail: "Your savings and instalments use all your money",
-        warn: true,
-      };
-    default:
-      return {
-        label: summary.monthly_purchase_remaining !== null ? "You can spend" : "Available to spend",
-        amount,
-        detail:
-          summary.monthly_purchase_remaining !== null
-            ? `Limit ${formatDt(summary.monthly_purchase_remaining)} left this month`
-            : null,
-        warn: false,
-      };
-  }
+export function spendView(s: SpendSummary): SpendView {
+  return {
+    label: "Can spend now",
+    amount: formatDt(s.spendable_now),
+    tone: TONE[s.spendable_reason] ?? "normal",
+    reason: reasonLine(s),
+    rows: [
+      {
+        label: "Available to spend",
+        value: formatDt(s.available),
+        note: "Wallet minus savings and instalments due before payday",
+        tone: s.spendable_reason === "negative_available" ? "danger" : "normal",
+      },
+      limitRow(s),
+    ],
+  };
 }
+
+export const TONE_TEXT: Record<SpendTone, string> = {
+  normal: "text-ink",
+  warn: "text-(--color-signal-stretch-text)",
+  danger: "text-signal-over",
+};
