@@ -24,10 +24,9 @@ interface StepShellProps {
 /** Title + form on the left, side panel on the right (Figma), actions below. */
 export function StepShell({ title, subtitle, error, aside, children, footer }: StepShellProps) {
   return (
-    <div className="flex flex-col lg:h-full lg:min-h-0">
-      {/* Desktop: everything fits one screen. If a step gets very long (many rows),
-          this part still scrolls with the wheel, without showing a scrollbar. */}
-      <div className="grid gap-8 lg:-m-1.5 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-12 lg:overflow-y-auto lg:p-1.5 lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
+    <div className="flex flex-col">
+      {/* The step is as tall as its content: the page scrolls, never the card. */}
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-12">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h2 className="font-display text-heading-2 text-ink">{title}</h2>
@@ -36,7 +35,8 @@ export function StepShell({ title, subtitle, error, aside, children, footer }: S
           {error ? <FormAlert message={error} /> : null}
           {children}
         </div>
-        {aside ? <aside className="flex min-w-0 flex-col gap-4 lg:pt-12">{aside}</aside> : null}
+        {/* Desktop: the preview stays in view while a long form scrolls. */}
+        {aside ? <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start lg:pt-12">{aside}</aside> : null}
       </div>
       {footer}
     </div>
@@ -50,10 +50,14 @@ interface StepFooterProps {
   continueLabel?: string;
 }
 
-/** Back bottom-left; Skip for now + Continue bottom-right. */
+/**
+ * Back bottom-left; Skip for now + Continue bottom-right. Sticky: on a long step
+ * the buttons stay at the bottom of the window, and sit at the end of the card
+ * once the page is scrolled down to it. It spans the card's side padding.
+ */
 export function StepFooter({ onBack, onSkip, submitting, continueLabel = "Continue" }: StepFooterProps) {
   return (
-    <div className="mt-6 flex shrink-0 flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="sm:sticky sm:bottom-0 sm:z-10 -mx-5 mt-6 flex shrink-0 flex-col-reverse gap-4 rounded-b-lg border-t border-line bg-card px-5 py-4 sm:-mx-10 sm:flex-row sm:items-center sm:justify-between sm:px-10 lg:-mx-14 lg:px-14 lg:py-5">
       <div>
         {onBack ? (
           <button
