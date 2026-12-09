@@ -634,6 +634,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/shops/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Shop By Link
+         * @description Add a shop from a link: a known shop is added to the user's shops; an unknown
+         *     one is read for a few product pages first (at most 20 s) and added only if that works.
+         */
+        post: operations["add_shop_by_link_api_v1_me_shops_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/past-purchases": {
         parameters: {
             query?: never;
@@ -2071,6 +2092,22 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
             readiness: components["schemas"]["Readiness"];
+        };
+        /** ShopLinkIn */
+        ShopLinkIn: {
+            /** Url */
+            url: string;
+        };
+        /** ShopLinkOut */
+        ShopLinkOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "added" | "existing";
+            shop: components["schemas"]["ShopRead"];
+            /** Products Found */
+            products_found: number;
         };
         /** ShopRead */
         ShopRead: {
@@ -3646,6 +3683,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyShopsSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_shop_by_link_api_v1_me_shops_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopLinkOut"];
                 };
             };
             /** @description Validation Error */

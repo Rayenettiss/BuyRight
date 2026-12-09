@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { AddShopLink } from "@/components/shops/AddShopLink";
 import { CheckIcon, ChevronDownIcon } from "@/components/ui/icons";
 import {
   getCategories,
   getMyShops,
   getPastPurchases,
   getPreferences,
-  getSupportedShops,
   saveShopping,
 } from "@/lib/api/onboarding";
+import { SHOPS_KEY, getSupportedShops, type ShopLinkResult } from "@/lib/api/shops";
 import { toInput } from "@/lib/onboarding/format";
 import {
   preferencesSchema,
@@ -23,10 +24,10 @@ import {
 import type { StepProps } from "@/lib/onboarding/types";
 import {
   Chip,
+  EditFooter,
   FieldError,
   Panel,
   ROW_INPUT_CLASS,
-  ROW_NAME_CLASS,
   RemoveRowButton,
   RowList,
   SectionLabel,
@@ -39,36 +40,26 @@ import {
 const EMPTY_PRODUCT = { label: "", price_min: "", price_max: "" };
 const EMPTY_PURCHASE = { label: "", amount: "" };
 
-type SupportedShop = { id: number; name: string; domain: string; is_active: boolean };
+/** Name field of a row: on a small screen it takes the whole line and the amounts wrap under it. */
+const WRAP_NAME_CLASS = `${ROW_INPUT_CLASS} min-w-0 flex-1 basis-full font-semibold sm:basis-0`;
 
-function cleanHost(host: string): string {
-  return host.trim().toLowerCase().replace(/^www\./, "");
+const byId = (a: number, b: number) => a - b;
+
+/** The ids of a list with one added or removed, always in the same order (so the form's dirty check is stable). */
+function toggleIn(list: number[], id: number) {
+  return (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]).sort(byId);
 }
 
-/** Finds the supported shop a pasted link belongs to (mytek.tn/... -> Mytek). */
-function matchShop(link: string, shops: SupportedShop[]): SupportedShop | undefined {
-  let host: string;
-  try {
-    host = cleanHost(new URL(link.includes("://") ? link.trim() : `https://${link.trim()}`).hostname);
-  } catch {
-    return undefined;
-  }
-  return shops.find((shop) => {
-    const domain = cleanHost(shop.domain);
-    return host === domain || host.endsWith(`.${domain}`);
-  });
-}
-
-export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
+export function PreferencesStep({ onComplete, onBack, onSkip, editing = false }: StepProps) {
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState("");
-  const [shopLink, setShopLink] = useState("");
-  const [shopLinkMessage, setShopLinkMessage] = useState("");
+  // The shops the server has saved for this user (the form's baseline for shop_ids).
+  const savedShops = useRef<number[]>([]);
   const [extraInput, setExtraInput] = useState("");
   const [extraMessage, setExtraMessage] = useState("");
 
   const categoriesQuery = useQuery({ queryKey: ["catalog", "categories"], queryFn: getCategories });
-  const shopsQuery = useQuery({ queryKey: ["catalog", "shops"], queryFn: getSupportedShops });
+  const shopsQuery = useQuery({ queryKey: SHOPS_KEY, queryFn: getSupportedShops });
   const preferencesQuery = useQuery({ queryKey: ["onboarding", "preferences"], queryFn: getPreferences });
   const myShopsQuery = useQuery({ queryKey: ["onboarding", "my-shops"], queryFn: getMyShops });
   const pastQuery = useQuery({ queryKey: ["onboarding", "past-purchases"], queryFn: getPastPurchases });
@@ -80,7 +71,9 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
     handleSubmit,
     setValue,
     reset,
-    formState: { errors, isSubmitting },
+    resetField,
+    getValues,
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<PreferencesInput, unknown, PreferencesValues>({
     resolver: zodResolver(preferencesSchema),
     defaultValues: { categories: [], new_categories: [], wanted_products: [], past_purchases: [], shop_ids: [] },
@@ -96,8 +89,9 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
     const past = pastQuery.data;
     if (!preferences || !myShops || !past) return;
 
+    savedShops.current = [...myShops.shop_ids].sort(byId);
     reset({
-      categories: preferences.categories.map((category) => category.id),
+      categories: preferences.categories.map((category) => category.id).sort(byId),
       new_categories: [],
       wanted_products: preferences.wanted_products.map((product) => ({
         label: product.label,
@@ -105,7 +99,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
         price_max: toInput(product.price_max),
       })),
       past_purchases: past.items.map((item) => ({ label: item.label, amount: toInput(item.amount) })),
-      shop_ids: myShops.shop_ids,
+      shop_ids: savedShops.current,
     });
   }, [preferencesQuery.data, myShopsQuery.data, pastQuery.data, reset]);
 
@@ -115,10 +109,6 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
   const selectedCategories = watchedCategories ?? [];
   const extraCategories = watchedExtra ?? [];
   const selectedShops = watchedShops ?? [];
-
-  function toggleIn(list: number[], id: number) {
-    return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
-  }
 
   const supportedShops = (shopsQuery.data ?? []).filter((shop) => shop.is_active);
 
@@ -134,7 +124,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
     );
     if (existing) {
       if (!selectedCategories.includes(existing.id)) {
-        setValue("categories", [...selectedCategories, existing.id], { shouldValidate: true });
+        setValue("categories", [...selectedCategories, existing.id].sort(byId), { shouldValidate: true, shouldDirty: true });
       }
       setExtraMessage(`${existing.name} is already in the list, so we selected it.`);
     } else if (extraCategories.some((item) => item.toLowerCase() === name.toLowerCase())) {
@@ -143,24 +133,23 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
       setExtraMessage("You can add up to 10 new categories at a time.");
       return;
     } else {
-      setValue("new_categories", [...extraCategories, name], { shouldValidate: true });
+      setValue("new_categories", [...extraCategories, name], { shouldValidate: true, shouldDirty: true });
       setExtraMessage("");
     }
     setExtraInput("");
   }
 
-  function addShopFromLink() {
-    if (!shopLink.trim()) return;
-    const shop = matchShop(shopLink, supportedShops);
-    if (!shop) {
-      setShopLinkMessage("We don't support this shop yet. Pick one from the list above.");
-      return;
-    }
-    if (!selectedShops.includes(shop.id)) {
-      setValue("shop_ids", [...selectedShops, shop.id], { shouldValidate: true });
-    }
-    setShopLinkMessage(`${shop.name} added.`);
-    setShopLink("");
+  /**
+   * The server already saved this shop for the user. Make it part of the saved
+   * baseline (so Discard keeps it) and select it, without losing other edits.
+   */
+  function handleShopAdded(result: ShopLinkResult) {
+    const id = result.shop.id;
+    const baseline = [...new Set([...savedShops.current, id])].sort(byId);
+    const current = [...new Set([...(getValues("shop_ids") ?? []), id])].sort(byId);
+    savedShops.current = baseline;
+    resetField("shop_ids", { defaultValue: baseline });
+    setValue("shop_ids", current, { shouldDirty: true, shouldValidate: true });
   }
 
   async function onSubmit(values: PreferencesValues) {
@@ -168,7 +157,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
     try {
       // One request: categories, wanted products, shops and past purchases are
       // all saved, or none of them (PUT replaces the full lists).
-      await saveShopping({
+      const saved = await saveShopping({
         categories: values.categories,
         new_categories: values.new_categories,
         wanted_products: values.wanted_products.map((product) => ({
@@ -186,7 +175,9 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
       // either starts a new scan (after the first one): refresh both.
       void queryClient.invalidateQueries({ queryKey: ["products"] });
       void queryClient.invalidateQueries({ queryKey: ["jobs"] });
-      onComplete();
+      void queryClient.invalidateQueries({ queryKey: ["search", "page"] });
+      void queryClient.invalidateQueries({ queryKey: ["wishlist"] });
+      onComplete({ rescan: saved?.rescan?.status });
     } catch {
       setSubmitError("Unable to save your shopping preferences. Please try again.");
     }
@@ -206,8 +197,12 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <StepShell
-        title="What do you want to buy?"
-        subtitle="Pick what interests you and the shops you use. We'll scan them for products that fit."
+        title={editing ? "Shopping preferences" : "What do you want to buy?"}
+        subtitle={
+          editing
+            ? "Change what you want to buy and the shops we read. Changing shops, categories or wanted products starts a new scan."
+            : "Pick what interests you and the shops you use. We'll scan them for products that fit."
+        }
         error={submitError}
         aside={
           <Panel>
@@ -216,10 +211,17 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
               We can scan these shops for products that fit you.
             </p>
 
-            <p className="mt-5 text-label text-muted uppercase">Pick your shops</p>
+            <p id="pick-shops-label" className="mt-5 text-label text-muted uppercase">
+              Pick your shops
+            </p>
             {supportedShops.length === 0 ? (
               <p className="mt-3 text-small text-muted">No shops are available yet, so there is nothing to scan. Please try again later.</p>
             ) : (
+              <div
+                role="group"
+                aria-labelledby="pick-shops-label"
+                aria-describedby={errors.shop_ids?.message ? "shop-ids-error" : undefined}
+              >
               <ul className="mt-3 flex flex-col gap-3">
                 {supportedShops.map((shop) => {
                   const selected = selectedShops.includes(shop.id);
@@ -230,9 +232,9 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                         role="checkbox"
                         aria-checked={selected}
                         onClick={() =>
-                          setValue("shop_ids", toggleIn(selectedShops, shop.id), { shouldValidate: true })
+                          setValue("shop_ids", toggleIn(selectedShops, shop.id), { shouldValidate: true, shouldDirty: true })
                         }
-                        className={`flex w-full items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors ${
+                        className={`flex w-full items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                           selected
                             ? "border-primary-hover bg-selected"
                             : "border-line bg-surface hover:border-primary"
@@ -254,58 +256,36 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                   );
                 })}
               </ul>
+              </div>
             )}
             <div className="mt-3">
-              <FieldError message={errors.shop_ids?.message} />
+              <FieldError id="shop-ids-error" message={errors.shop_ids?.message} />
             </div>
-            <p className="mt-6 text-label text-muted uppercase">Shop not in the list?</p>
-            <div className="mt-3 flex gap-3">
-              <label htmlFor="shop_link" className="sr-only">
-                Paste a shop link
-              </label>
-              <input
-                id="shop_link"
-                value={shopLink}
-                onChange={(event) => {
-                  setShopLink(event.target.value);
-                  setShopLinkMessage("");
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addShopFromLink();
-                  }
-                }}
-                placeholder="Paste a shop link"
-                className="h-11 min-w-0 flex-1 rounded-sm border border-line bg-card px-3 text-small text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-focus"
-              />
-              <button
-                type="button"
-                onClick={addShopFromLink}
-                className="h-11 shrink-0 rounded-sm border border-primary-hover px-5 text-small font-semibold text-primary-hover hover:bg-selected"
-              >
-                Add
-              </button>
-            </div>
-            {shopLinkMessage ? (
-              <p className="mt-2 text-small text-ink-secondary" role="status">
-                {shopLinkMessage}
-              </p>
-            ) : null}
-
+            <AddShopLink className="mt-6" onAdded={handleShopAdded} />
           </Panel>
         }
-        footer={<StepFooter onBack={onBack} onSkip={onSkip} submitting={isSubmitting} />}
+        footer={
+          editing ? (
+            <EditFooter submitting={isSubmitting} dirty={isDirty} onDiscard={() => reset()} />
+          ) : (
+            <StepFooter onBack={onBack} onSkip={onSkip} submitting={isSubmitting} />
+          )
+        }
       >
         <section className="flex flex-col gap-3">
           <SectionLabel>What are you interested in?</SectionLabel>
-          <div className="flex flex-wrap gap-3" role="group" aria-label="Categories">
+          <div
+            className="flex flex-wrap gap-3"
+            role="group"
+            aria-label="Categories"
+            aria-describedby={errors.categories?.message ? "categories-error" : undefined}
+          >
             {categories.map((category) => (
               <Chip
                 key={category.id}
                 selected={selectedCategories.includes(category.id)}
                 onClick={() =>
-                  setValue("categories", toggleIn(selectedCategories, category.id), { shouldValidate: true })
+                  setValue("categories", toggleIn(selectedCategories, category.id), { shouldValidate: true, shouldDirty: true })
                 }
               >
                 {category.name}
@@ -319,7 +299,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                   setValue(
                     "new_categories",
                     extraCategories.filter((item) => item !== name),
-                    { shouldValidate: true },
+                    { shouldValidate: true, shouldDirty: true },
                   )
                 }
               >
@@ -364,7 +344,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
               {extraMessage}
             </p>
           ) : null}
-          <FieldError message={errors.categories?.message} />
+          <FieldError id="categories-error" message={errors.categories?.message} />
         </section>
 
         <section className="flex flex-col gap-3">
@@ -374,12 +354,13 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
               const rowError = firstRowError(errors.wanted_products?.[index]);
               return (
                 <li key={field.id} className="px-2 py-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <input
                       aria-label={`Product ${index + 1}`}
                       placeholder="What do you want? (e.g. Laptop)"
-                      className={ROW_NAME_CLASS}
+                      className={WRAP_NAME_CLASS}
                       aria-invalid={errors.wanted_products?.[index]?.label ? true : undefined}
+                      aria-describedby={rowError ? `product-${index}-error` : undefined}
                       {...register(`wanted_products.${index}.label`)}
                     />
                     <input
@@ -389,6 +370,8 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                       min="0"
                       placeholder="min"
                       className={`${ROW_INPUT_CLASS} w-24 shrink-0 text-right`}
+                      aria-invalid={errors.wanted_products?.[index]?.price_min ? true : undefined}
+                      aria-describedby={rowError ? `product-${index}-error` : undefined}
                       {...register(`wanted_products.${index}.price_min`)}
                     />
                     <span className="text-small text-muted">–</span>
@@ -400,12 +383,17 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                       placeholder="max"
                       className={`${ROW_INPUT_CLASS} w-24 shrink-0 text-right`}
                       aria-invalid={errors.wanted_products?.[index]?.price_max ? true : undefined}
+                      aria-describedby={rowError ? `product-${index}-error` : undefined}
                       {...register(`wanted_products.${index}.price_max`)}
                     />
                     <span className="text-small text-ink">DT</span>
                     <RemoveRowButton label={`Remove product ${index + 1}`} onClick={() => products.remove(index)} />
                   </div>
-                  {rowError ? <p className="px-2 pb-2 text-small text-signal-over">{rowError}</p> : null}
+                  {rowError ? (
+                    <p id={`product-${index}-error`} className="px-2 pb-2 text-small text-signal-over">
+                      {rowError}
+                    </p>
+                  ) : null}
                 </li>
               );
             })}
@@ -416,7 +404,7 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
           className="group overflow-hidden rounded-md border border-line bg-surface"
           open={purchases.fields.length > 0 ? true : undefined}
         >
-          <summary className="flex cursor-pointer list-none items-center gap-4 px-4 py-3">
+          <summary className="flex cursor-pointer list-none items-center gap-4 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
             <span className="text-small font-semibold text-ink">Products you already bought</span>
             <span className="text-small text-muted">optional</span>
             <ChevronDownIcon className="ml-auto size-5 text-ink transition-transform group-open:rotate-180" />
@@ -427,12 +415,13 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                 const rowError = firstRowError(errors.past_purchases?.[index]);
                 return (
                   <li key={field.id} className="px-2 py-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <input
                         aria-label={`Past purchase ${index + 1}`}
                         placeholder="What did you buy? (e.g. Phone)"
-                        className={ROW_NAME_CLASS}
+                        className={WRAP_NAME_CLASS}
                         aria-invalid={errors.past_purchases?.[index]?.label ? true : undefined}
+                        aria-describedby={rowError ? `purchase-${index}-error` : undefined}
                         {...register(`past_purchases.${index}.label`)}
                       />
                       <input
@@ -442,6 +431,8 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                         min="0"
                         placeholder="price"
                         className={`${ROW_INPUT_CLASS} w-28 shrink-0 text-right`}
+                        aria-invalid={errors.past_purchases?.[index]?.amount ? true : undefined}
+                        aria-describedby={rowError ? `purchase-${index}-error` : undefined}
                         {...register(`past_purchases.${index}.amount`)}
                       />
                       <span className="text-small text-ink">DT</span>
@@ -450,7 +441,11 @@ export function PreferencesStep({ onComplete, onBack, onSkip }: StepProps) {
                         onClick={() => purchases.remove(index)}
                       />
                     </div>
-                    {rowError ? <p className="px-2 pb-2 text-small text-signal-over">{rowError}</p> : null}
+                    {rowError ? (
+                      <p id={`purchase-${index}-error`} className="px-2 pb-2 text-small text-signal-over">
+                        {rowError}
+                      </p>
+                    ) : null}
                   </li>
                 );
               })}
