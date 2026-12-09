@@ -481,6 +481,11 @@ def _fresh_offer_count(db: Session, shop_id: int) -> int:
     )
 
 
+def saved_offer_count(db: Session, shop_id: int) -> int:
+    """Offers of the shop that are not marked unavailable."""
+    return _saved_offer_count(db, shop_id)
+
+
 def _saved_offer_count(db: Session, shop_id: int) -> int:
     return (
         db.scalar(
