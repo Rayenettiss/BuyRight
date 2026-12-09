@@ -99,6 +99,12 @@ class SearchFiltersRead(BaseModel):
     mode: SearchMode
     max_price_used: Decimal | None  # the cap really applied
     max_price_source: MaxPriceSource
+    # The other constraints applied (to run the same search again with another amount).
+    category_id: int | None = None
+    min_price: Decimal | None = None
+    include_brands: list[str] = []
+    exclude_brands: list[str] = []
+    must_have: list[str] = []
 
 
 class LiveScanStatus(StrEnum):

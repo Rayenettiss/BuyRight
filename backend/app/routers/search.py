@@ -70,6 +70,11 @@ def _page(
             mode=outcome.mode,
             max_price_used=outcome.cap.amount,
             max_price_source=outcome.cap.source,
+            category_id=outcome.category_id,
+            min_price=outcome.min_price,
+            include_brands=outcome.include_brands,
+            exclude_brands=outcome.exclude_brands,
+            must_have=outcome.must_have,
         ),
         live=live,
         explain=SearchExplainRead(

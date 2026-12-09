@@ -93,6 +93,12 @@ class SearchOutcome:
     mode: SearchMode = SearchMode.EXISTING
     cap: PriceCap = PriceCap(None, MaxPriceSource.NONE)
     explain: SearchExplain = field(default_factory=lambda: SearchExplain())
+    # The constraints applied, so a screen can run "the same search" with another amount.
+    category_id: int | None = None
+    min_price: Decimal | None = None
+    include_brands: list[str] = field(default_factory=list)
+    exclude_brands: list[str] = field(default_factory=list)
+    must_have: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -474,6 +480,11 @@ def run_search(
         mode=search_mode,
         cap=cap,
         explain=explain,
+        category_id=category_id,
+        min_price=low,
+        include_brands=[b for b in include_brands or [] if b.strip()],
+        exclude_brands=[b for b in exclude_brands or [] if b.strip()],
+        must_have=spec_terms,
     )
 
 

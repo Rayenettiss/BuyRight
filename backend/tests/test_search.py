@@ -674,3 +674,16 @@ def test_explain_is_in_the_post_and_get_responses_without_a_new_row(client, db, 
     again = client.get(f"{URL}/{first['search_id']}", headers=me[1]).json()
     assert again["explain"]["above_cap_count"] == 2
     assert db.scalar(select(func.count()).select_from(SearchHistory)) == rows
+
+
+def test_filters_return_the_constraints_so_the_same_search_can_run_again(client, db, me, catalog):
+    _explain_catalog(db, catalog)
+    first = _post(
+        client, me[1], q="laptop", category_id=catalog["laptops"].id, include_brands=["Acme"],
+        must_have=["rtx"], max_price=3500,
+    ).json()
+    for body in (first, client.get(f"{URL}/{first['search_id']}", headers=me[1]).json()):
+        filters = body["filters"]
+        assert filters["category_id"] == catalog["laptops"].id
+        assert filters["include_brands"] == ["Acme"]
+        assert filters["must_have"] == ["rtx"]
