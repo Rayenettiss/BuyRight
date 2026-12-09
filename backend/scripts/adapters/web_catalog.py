@@ -205,6 +205,10 @@ CATEGORY_PATTERNS = (
     (r"imprimante|\bprinters?\b", "Printers"),
     (r"televiseur|television|\btvs?\b|qled|oled|mini led|smart tv", "TVs"),
     (r"console|playstation|xbox|nintendo switch|gaming consoles?", "Gaming Consoles"),
+    # Components stay last (a laptop mentioning a CPU is a laptop); kept here so
+    # scan_runner.interest_keywords() can still extract their search words.
+    (r"processeur|\bprocessors?\b|\bcpu\b|intel\s+core|amd\s+ryzen", "Processors"),
+    (r"carte graphique|graphics cards?|geforce|radeon|\bgpu\b", "Graphics Cards"),
 )
 
 # Whole-computer form factors. A laptop/desktop mentioning CPU/GPU specs is still a computer.
@@ -305,8 +309,6 @@ def _specifications(text, product):
         amount = storage.group(1).replace(",", ".")
         raw_unit = storage.group(2)
         unit = raw_unit.upper()
-        if unit not in {"GB", "GO", "TB", "TO"}:
-            unit = unit
         medium = (storage.group(3) or "").strip()
         medium = re.sub(r"\s+", " ", medium).upper().replace("M. 2", "M.2")
         specs["storage"] = f"{amount} {unit}{(' ' + medium) if medium else ''}".strip()

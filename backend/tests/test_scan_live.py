@@ -600,21 +600,24 @@ def test_ws_fixture_refuses_non_test_database(monkeypatch):
     from app.core.config import settings
     from tests.conftest import _ws_test_database_url
 
-    # Dev DB configured -> fixture rewrites to buyright_test only (never connects to buyright).
-    monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://u:p@localhost:5433/buyright")
-    url = _ws_test_database_url()
-    assert url.endswith("/buyright_test")
-    assert "/buyright?" not in url and not url.endswith("/buyright")
+    monkeypatch.delenv("WS_TEST_DATABASE_URL", raising=False)
 
-    # Explicit buyright_test is allowed.
-    monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://u:p@localhost:5433/buyright_test")
-    assert _ws_test_database_url().endswith("/buyright_test")
+    # Dev DB configured -> a *_test database next to it, on any host/port.
+    for port in (5432, 5433):
+        monkeypatch.setattr(
+            settings, "database_url", f"postgresql+psycopg://u:p@localhost:{port}/buyright"
+        )
+        url = _ws_test_database_url()
+        assert url.endswith(f":{port}/buyright_test")
 
-    # Wrong host/port/name refused.
-    monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://u:p@localhost:5432/buyright_test")
-    with pytest.raises(RuntimeError):
-        _ws_test_database_url()
-    monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://u:p@localhost:5433/other_db")
+    # A configured *_test name is kept as it is.
+    monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://u:p@localhost:5432/x_test")
+    assert _ws_test_database_url().endswith("/x_test")
+
+    # An explicit override must end in _test.
+    monkeypatch.setenv("WS_TEST_DATABASE_URL", "postgresql+psycopg://u:p@db:5432/other_test")
+    assert _ws_test_database_url().endswith("/other_test")
+    monkeypatch.setenv("WS_TEST_DATABASE_URL", "postgresql+psycopg://u:p@db:5432/buyright")
     with pytest.raises(RuntimeError):
         _ws_test_database_url()
 
@@ -626,7 +629,7 @@ def test_ws_cleanup_preserves_preexisting_products_and_offers(ws_sessionmaker, l
     import app.routers.jobs as jobs_router
     import app.services.scan_runner as scan_runner
     from app.models.catalog import ProductChunk
-    from tests.conftest import WS_TEST_DB_NAME, _snapshot_ids, _ws_cleanup
+    from tests.conftest import _snapshot_ids, _ws_cleanup, ws_test_database_name
 
     monkeypatch.setattr(jobs_router, "SessionLocal", ws_sessionmaker)
     monkeypatch.setattr(scan_runner, "SessionLocal", ws_sessionmaker)
@@ -636,7 +639,7 @@ def test_ws_cleanup_preserves_preexisting_products_and_offers(ws_sessionmaker, l
     # Preexisting data (must survive cleanup).
     with ws_sessionmaker() as setup:
         dbname = setup.execute(__import__("sqlalchemy").text("select current_database()")).scalar_one()
-        assert dbname == WS_TEST_DB_NAME
+        assert dbname == ws_test_database_name()
         category = setup.scalar(select(Category).where(Category.name == "Laptops"))
         made_category = False
         if category is None:

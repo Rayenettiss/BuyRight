@@ -9,14 +9,16 @@ rather than ``failed``.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.config import settings
 from app.core.errors import AppError
 from app.models.catalog import Shop
 from app.models.jobs import (
+    JobKind,
     JobStatus,
     ScrapeJob,
     ShopTask,
@@ -74,6 +76,9 @@ def _job_read(job: ScrapeJob) -> ScrapeJobRead:
     return ScrapeJobRead(
         id=job.id,
         status=job.status,
+        kind=job.kind,
+        query=job.query,
+        search_id=job.search_id,
         total_products=job.total_products,
         progress_pct=_progress_pct(job),
         started_at=job.started_at,
@@ -102,6 +107,7 @@ def create_first_scrape(
     existing = db.scalar(
         select(ScrapeJob).where(
             ScrapeJob.user_id == user.id,
+            ScrapeJob.kind == JobKind.SCAN,  # a live search does not block a scan
             ScrapeJob.status.in_([JobStatus.PENDING, JobStatus.RUNNING]),
         )
     )
@@ -186,6 +192,46 @@ def create_first_scrape(
     )
 
 
+def running_search_job(db: Session, user: User) -> ScrapeJob | None:
+    """The user's live search that still runs. One that started long ago (a crashed
+    process) is ignored, so it can never block new searches."""
+    since = datetime.now(UTC) - timedelta(minutes=settings.search_live_stale_minutes)
+    return db.scalar(
+        select(ScrapeJob)
+        .where(
+            ScrapeJob.user_id == user.id,
+            ScrapeJob.kind == JobKind.SEARCH,
+            ScrapeJob.status.in_([JobStatus.PENDING, JobStatus.RUNNING]),
+            ScrapeJob.created_at >= since,
+        )
+        .options(selectinload(ScrapeJob.shop_tasks))
+        .order_by(ScrapeJob.id.desc())
+        .limit(1)
+    )
+
+
+def create_search_scan(
+    db: Session, user: User, *, search_id: int, query: str, shop_ids: list[int]
+) -> int:
+    """A live search job: one task per shop, to read each shop for the words of
+    *query*. Needs no setup (search works without it). Returns the job id; the
+    caller schedules ``run_scan_job``."""
+    job = ScrapeJob(
+        user_id=user.id,
+        kind=JobKind.SEARCH,
+        query=query[:500],
+        search_id=search_id,
+        status=JobStatus.RUNNING,
+        started_at=datetime.now(UTC),
+    )
+    db.add(job)
+    db.flush()
+    for shop_id in dict.fromkeys(shop_ids):
+        db.add(ShopTask(job_id=job.id, shop_id=shop_id, status=ShopTaskStatus.PENDING))
+    db.commit()
+    return job.id
+
+
 def get_job(db: Session, user: User, job_id: int) -> ScrapeJobRead:
     """Return the full job status including per-shop task progress."""
     job = db.scalar(
@@ -219,11 +265,12 @@ def job_snapshot(db: Session, user: User, job_id: int) -> dict:
 
 
 def list_jobs(db: Session, user: User) -> list[ScrapeJobRead]:
-    """Return all jobs for a user, most recent first."""
+    """Return all scan jobs for a user, most recent first (live search jobs are
+    followed through their own id, never listed)."""
     jobs = list(
         db.scalars(
             select(ScrapeJob)
-            .where(ScrapeJob.user_id == user.id)
+            .where(ScrapeJob.user_id == user.id, ScrapeJob.kind == JobKind.SCAN)
             .options(selectinload(ScrapeJob.shop_tasks).selectinload(ShopTask.shop))
             .order_by(ScrapeJob.id.desc())
         )
@@ -302,9 +349,7 @@ def _maybe_finalize_job(db: Session, job_id: int) -> None:
     completed = [t for t in tasks if t.status == ShopTaskStatus.COMPLETED]
     failed = [t for t in tasks if t.status == ShopTaskStatus.FAILED]
 
-    # Count products from completed tasks and from failed tasks that kept saved
-    # catalog products as a fallback (so totals remain transparent).
-    job.total_products = sum(t.products_found for t in tasks)
+    job.total_products = sum(t.products_found for t in completed)
     job.finished_at = datetime.now(UTC)
 
     if failed and not completed:

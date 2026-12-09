@@ -90,7 +90,7 @@ export function ResultsClient() {
 
   const visibleProducts = productsQuery.data?.items ?? [];
 
-  const counts = countsQuery.data ?? getPageCounts(productsQuery.data?.items ?? []);
+  const counts = countsQuery.data ?? countVerdicts(productsQuery.data?.items ?? []);
   const resultCount = productsQuery.data?.total ?? 0;
   const pageCount = Math.ceil(resultCount / PAGE_SIZE);
   const totalProducts = totalCount(counts);

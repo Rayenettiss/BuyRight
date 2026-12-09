@@ -75,3 +75,41 @@ export async function getProductDetail(productId: number): Promise<ProductDetail
     throw networkError();
   }
 }
+
+export type OfferCheck = components["schemas"]["OfferCheckRead"];
+
+/** Checks the shop page of an offer before "Go to shop" (gone, ok or unchecked). */
+export async function checkOffer(offerId: number): Promise<OfferCheck> {
+  try {
+    const { data, error, response } = await api.POST("/api/v1/offers/{offer_id}/check", {
+      params: { path: { offer_id: offerId } },
+    });
+
+    if (error) throw toApiError(error, response.status);
+    if (!data) throw networkError();
+    return data;
+  } catch (error) {
+    if (isApiError(error)) throw error;
+    throw networkError();
+  }
+}
+
+export type ProductAdvice = components["schemas"]["ProductAdvice"];
+export type AdviceFact = components["schemas"]["AdviceFactRead"];
+export type AdviceAlternative = components["schemas"]["AlternativeRead"];
+
+/** Advice for one product: facts computed by rules, alternatives, and the paragraph. */
+export async function getProductAdvice(productId: number): Promise<ProductAdvice> {
+  try {
+    const { data, error, response } = await api.GET("/api/v1/products/{product_id}/advice", {
+      params: { path: { product_id: productId } },
+    });
+
+    if (error) throw toApiError(error, response.status);
+    if (!data) throw networkError();
+    return data;
+  } catch (error) {
+    if (isApiError(error)) throw error;
+    throw networkError();
+  }
+}

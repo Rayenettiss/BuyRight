@@ -66,8 +66,18 @@ class Settings(BaseSettings):
     scan_max_products: int = 40
     # Seconds spent reading one shop during a scan; what was read is kept.
     scan_shop_seconds: float = DEFAULT_SCAN_SHOP_SECONDS
+    #: Shops of one scan read at the same time (each keeps its own pace).
+    scan_parallel_shops: int = 4
     # Product pages read within this many hours are not fetched again.
     scan_fresh_hours: float = 12
+    # Live search (search page, mode "new"): the chosen shops are read for the words
+    # of the query. Bounded so a search never hangs.
+    search_live_max_shops: int = 3
+    search_live_max_products: int = 15  # product pages per shop
+    search_live_shop_seconds: float = 45  # time budget per shop
+    # A search job still "running" after this many minutes is a crashed one: it no
+    # longer blocks a new live search.
+    search_live_stale_minutes: float = 10
 
 
 settings = Settings()

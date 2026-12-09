@@ -13,7 +13,7 @@ jobs:
         working-directory: backend
     env:
       JWT_SECRET: ci-only-secret
-      DATABASE_URL: postgresql+psycopg://buyright:buyright@localhost:5433/buyright
+      DATABASE_URL: postgresql+psycopg://buyright:buyright@localhost:5432/buyright
     services:
       postgres:
         image: postgres:16
@@ -22,7 +22,7 @@ jobs:
           POSTGRES_PASSWORD: buyright
           POSTGRES_DB: buyright
         ports:
-          - 5433:5432
+          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U buyright"
           --health-interval 5s
@@ -41,15 +41,15 @@ jobs:
         env:
           PGPASSWORD: buyright
         run: |
-          exists=$(psql -h localhost -p 5433 -U buyright -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='buyright_test'")
+          exists=$(psql -h localhost -p 5432 -U buyright -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='buyright_test'")
           if [ "$exists" != "1" ]; then
-            psql -h localhost -p 5433 -U buyright -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE buyright_test"
+            psql -h localhost -p 5432 -U buyright -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE buyright_test"
           fi
       - run: pytest
       - name: Alembic migrations (single head, upgrade/downgrade round trip)
         env:
           PGPASSWORD: buyright
-          DATABASE_URL: postgresql+psycopg://buyright:buyright@localhost:5433/migrations_check
+          DATABASE_URL: postgresql+psycopg://buyright:buyright@localhost:5432/migrations_check
         run: |
           heads=$(alembic heads | grep -c "(head)")
           if [ "$heads" -ne 1 ]; then
@@ -57,7 +57,7 @@ jobs:
             alembic heads
             exit 1
           fi
-          psql -h localhost -p 5433 -U buyright -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE migrations_check"
+          psql -h localhost -p 5432 -U buyright -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE migrations_check"
           alembic upgrade head
           alembic downgrade base
           alembic upgrade head

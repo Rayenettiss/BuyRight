@@ -32,7 +32,7 @@ from app.core.db import SessionLocal
 from app.core.embedding import get_embedder
 from app.core.qdrant import get_qdrant
 from app.models.catalog import Product, ProductOffer, Shop
-from app.models.jobs import JobStatus, ScrapeJob, ShopTask, ShopTaskStatus
+from app.models.jobs import JobKind, JobStatus, ScrapeJob, ShopTask, ShopTaskStatus
 from app.models.profile import Category
 from app.services.indexer import index_products
 from app.services.jobs import (
@@ -154,6 +154,26 @@ def scan_options(db: Session, user_id: int, shop_id: int) -> ScanOptions:
         max_products=max_products,
         time_budget=time_budget,
         prefer_keywords=keywords,
+        skip_urls=frozenset(fresh),
+    )
+
+
+def search_scan_options(db: Session, job: ScrapeJob, shop_id: int) -> ScanOptions:
+    """Options of a live search: the words of the query rank the shop's product
+    URLs, and the read is small (a few pages, a short time budget)."""
+    from app.services.search import MIN_WORD_LENGTH, tokens_of
+
+    fresh_since = datetime.now(UTC) - timedelta(hours=settings.scan_fresh_hours)
+    fresh = db.scalars(
+        select(ProductOffer.product_url).where(
+            ProductOffer.shop_id == shop_id,
+            ProductOffer.last_checked_at >= fresh_since,
+        )
+    ).all()
+    return ScanOptions(
+        max_products=settings.search_live_max_products,
+        time_budget=settings.search_live_shop_seconds,
+        prefer_keywords=tuple(w for w in tokens_of(job.query) if len(w) >= MIN_WORD_LENGTH),
         skip_urls=frozenset(fresh),
     )
 
@@ -449,12 +469,21 @@ def _run_task(
     shop = task.shop
     start_shop_task(db, task.id)
     db.commit()
-    hub.task_started(task.job_id, task.id, _safe_scan_shop_seconds())
+    is_search = task.job.kind is JobKind.SEARCH
+    hub.task_started(
+        task.job_id,
+        task.id,
+        settings.search_live_shop_seconds if is_search else _safe_scan_shop_seconds(),
+    )
 
     reason = "live scan is switched off"
     if settings.scan_mode == "live":
         try:
-            options = scan_options(db, task.job.user_id, shop.id)
+            options = (
+                search_scan_options(db, task.job, shop.id)
+                if is_search
+                else scan_options(db, task.job.user_id, shop.id)
+            )
             live = _LiveSaver(db, shop, task, indexer)
             with adapter_factory(shop.slug, replace(options, on_progress=live)) as adapter:
                 products, offers = adapter.products(), adapter.offers()
@@ -483,20 +512,10 @@ def _run_task(
 
     saved_count = _saved_offer_count(db, shop.id)
     if saved_count > 0:
-        # Catalog mode intentionally uses saved products (not a live-scan failure).
-        # A live failure that falls back to saved products must not be reported as a
-        # full live success; keep products_found for transparency and totals.
+        task = complete_shop_task(db, task.id, products_found=saved_count)
         if settings.scan_mode == "live":
-            task = db.get(ShopTask, task.id)
-            task.products_found = saved_count  # keep transparency/total before finalize
-            db.flush()
-            task = fail_shop_task(
-                db,
-                task.id,
-                error_message=f"Live scan unavailable ({reason}). Showing the products already saved.",
-            )
+            task.error_message = f"Live scan unavailable ({reason}). Showing the products already saved."
         else:
-            task = complete_shop_task(db, task.id, products_found=saved_count)
             task.error_message = f"Live scan disabled ({reason}). Showing the products already saved."
     else:
         fail_shop_task(db, task.id, error_message=f"Could not read this shop ({reason}).")
@@ -540,6 +559,24 @@ def _run_in_thread(
         log.exception("Scan task %s crashed outside its run", task_id)
     finally:
         db.close()
+
+
+def _refresh_search(
+    db: Session,
+    job: ScrapeJob,
+    embedder_factory: Callable[[], object] | None,
+    qdrant_factory: Callable[[], object] | None,
+) -> None:
+    """Re-ranks the saved search with what the live read found. Never raises."""
+    from app.services import search as search_service
+
+    try:
+        qdrant = (qdrant_factory or get_qdrant)()
+        embedder = (embedder_factory or get_embedder)()
+    except Exception as exc:
+        log.warning("Search refresh without semantic matching: %s", _short(exc))
+        qdrant = embedder = None
+    search_service.refresh_saved_search(db, job.search_id, qdrant=qdrant, embedder=embedder)
 
 
 def run_scan_job(
@@ -604,6 +641,8 @@ def run_scan_job(
             for task in pending:
                 _run_one(db, job.id, task, adapter_factory, indexer)
         db.refresh(job)
+        if job.kind is JobKind.SEARCH and job.search_id:
+            _refresh_search(db, job, embedder_factory, qdrant_factory)
         if job.status in (JobStatus.COMPLETED, JobStatus.PARTIAL, JobStatus.FAILED):
             hub.finish_job(job.id, str(job.status), job.total_products)
         else:

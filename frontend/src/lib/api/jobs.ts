@@ -73,7 +73,6 @@ export async function getJob(jobId: number): Promise<ScrapeJob> {
   });
 }
 
-
 export async function listJobs(): Promise<ScrapeJob[]> {
   return request<ScrapeJob[]>("/api/v1/jobs", {
     method: "GET",

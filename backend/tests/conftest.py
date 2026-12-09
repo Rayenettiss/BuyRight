@@ -1,3 +1,4 @@
+import os
 from collections.abc import Generator
 
 import pytest
@@ -104,29 +105,46 @@ def sent_emails(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
     return sent
 
 
+@pytest.fixture
+def whole_catalog_scope(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every user's list covers every category and every active shop.
+
+    For tests about something other than the user's scope (scores, budget,
+    live scans): their users never picked categories or shops, and the
+    personal list would otherwise be empty. The scope itself is tested in
+    test_products.py.
+    """
+    monkeypatch.setattr(
+        products_service,
+        "selected_shop_ids",
+        lambda db, user: set(db.scalars(select(Shop.id).where(Shop.is_active.is_(True)))),
+    )
+    monkeypatch.setattr(
+        products_service,
+        "selected_category_ids",
+        lambda db, user: set(db.scalars(select(Category.id))),
+    )
+
+
 # ---------------------------------------------------------------------------
 # WebSocket tests: real committed data on dedicated buyright_test DB only.
 # Ordinary tests must keep using the transactional `db` fixture above.
 # ---------------------------------------------------------------------------
 
-WS_TEST_DB_NAME = "buyright_test"
-WS_TEST_DB_HOST = "localhost"
-WS_TEST_DB_PORT = 5433
-
-
 def _ws_test_database_url() -> str:
-    """Build a URL targeting buyright_test using local credentials, with hard guards."""
-    url = make_url(settings.database_url)
-    if (url.host or "") != WS_TEST_DB_HOST or int(url.port or 0) != WS_TEST_DB_PORT:
-        raise RuntimeError("WS test DB guard: unexpected host/port; refusing to run")
-    if (url.database or "") != "buyright":
-        # Allow explicit buyright_test URL only; never allow other dev DB names.
-        if (url.database or "") != WS_TEST_DB_NAME:
-            raise RuntimeError("WS test DB guard: unexpected configured database name")
-    test_url = url.set(database=WS_TEST_DB_NAME)
-    if test_url.database != WS_TEST_DB_NAME:
-        raise RuntimeError("WS test DB guard: refused to target non-test database")
-    return test_url.render_as_string(hide_password=False)
+    """A dedicated *_test database next to the configured one (never the dev DB)."""
+    override = os.environ.get("WS_TEST_DATABASE_URL")
+    url = make_url(override or settings.database_url)
+    name = url.database or ""
+    if not override and not name.endswith("_test"):
+        url = url.set(database=f"{name}_test")
+    if not (url.database or "").endswith("_test"):
+        raise RuntimeError("WS test DB guard: the WebSocket test database name must end with _test")
+    return url.render_as_string(hide_password=False)
+
+
+def ws_test_database_name() -> str:
+    return make_url(_ws_test_database_url()).database or ""
 
 
 @pytest.fixture(scope="session")
@@ -136,9 +154,10 @@ def ws_engine():
     try:
         with ws_engine.connect() as conn:
             current = conn.execute(text("select current_database()")).scalar_one()
-            if current != WS_TEST_DB_NAME:
+            if current != make_url(test_url).database:
                 raise RuntimeError("WS test DB guard: connected to unexpected database")
-        # Schema only on dedicated test DB.
+        # Schema only on the dedicated test DB: rebuilt so it always matches the models.
+        Base.metadata.drop_all(ws_engine)
         Base.metadata.create_all(ws_engine)
         yield ws_engine
     finally:
@@ -291,7 +310,7 @@ def ws_db(ws_sessionmaker, ws_engine):
     try:
         # Guard again on the actual connection.
         current = session.execute(text("select current_database()")).scalar_one()
-        if current != WS_TEST_DB_NAME:
+        if current != ws_test_database_name():
             raise RuntimeError("WS test DB guard: session connected to unexpected database")
         session.info["snapshot_before"] = _snapshot_ids(session)
         yield session

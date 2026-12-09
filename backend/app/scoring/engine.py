@@ -2,8 +2,8 @@
 Scoring engine: pure functions, no database, no Qdrant, no side effects.
 
 Business rules implemented
-Rule     Description
------    -------------------------------------------------------------
+--------------------------
+=======  =============================================================
 Rule 15  score = mean of four equal criteria, each 0-100:
          ``need_match``, ``payment_fit``, ``value_for_price``,
          ``budget_fit``.
@@ -11,8 +11,7 @@ Rule 20  No budget → ``payment_fit`` and ``budget_fit`` are ``None`` and
          the score is the mean of the two other criteria.
 Rule 6   Negative available → ``payment_fit`` 0 (verdict over budget) and
          ``budget_fit`` 0.
-Rule     Description
------    -------------------------------------------------------------
+=======  =============================================================
 
 Rounding is **half up** everywhere (``Decimal`` ``ROUND_HALF_UP``): 62.5 → 63,
 unlike Python's ``round`` which rounds half to even. Every criterion is

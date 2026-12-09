@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from app.models.jobs import JobStatus, ShopTaskStatus
+from app.models.jobs import JobKind, JobStatus, ShopTaskStatus
 
 
 class FirstScrapeRequest(BaseModel):
@@ -30,6 +30,10 @@ class ScrapeJobRead(BaseModel):
 
     id: int
     status: JobStatus
+    # "search" jobs belong to a live search (search_id, query); "scan" is the rest.
+    kind: JobKind = JobKind.SCAN
+    query: str | None = None
+    search_id: int | None = None
     total_products: int
     progress_pct: int
     started_at: datetime | None

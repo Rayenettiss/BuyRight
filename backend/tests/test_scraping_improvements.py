@@ -232,6 +232,12 @@ def test_interest_keywords_use_the_shops_words():
     assert "for" not in words
 
 
+def test_interest_keywords_cover_processors_and_graphics_cards():
+    words = interest_keywords(["Processors", "Graphics Cards"], [])
+
+    assert "processeur" in words and "carte graphique" in words
+
+
 def test_scan_skips_fresh_pages_and_still_counts_them(db, monkeypatch):
     from sqlalchemy import select
 
