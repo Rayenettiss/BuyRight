@@ -113,7 +113,7 @@ export function NotificationBell() {
         {unread > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute right-0.5 top-0.5 flex min-w-5 items-center justify-center rounded-pill bg-primary px-1 text-[11px] font-semibold leading-5 text-on-primary"
+            className="absolute right-0.5 top-0.5 flex min-w-5 items-center justify-center rounded-pill bg-primary px-1 text-xs font-semibold leading-5 text-on-primary"
           >
             {unread > 99 ? "99+" : unread}
           </span>
@@ -127,7 +127,7 @@ export function NotificationBell() {
           role="dialog"
           aria-labelledby={titleId}
           tabIndex={-1}
-          className="absolute right-0 top-full z-20 mt-2 w-96 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface shadow-raised focus:outline-none"
+          className="fixed inset-x-4 top-[4.75rem] z-20 rounded-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 sm:max-w-[calc(100vw-2rem)] border border-line bg-surface shadow-raised focus:outline-none"
         >
           <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
             <p id={titleId} className="text-small font-semibold text-ink">
@@ -137,7 +137,7 @@ export function NotificationBell() {
               type="button"
               onClick={() => readAll.mutate()}
               disabled={unread === 0 || readAll.isPending}
-              className="text-small font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
+              className="inline-flex min-h-10 items-center text-small font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
             >
               Mark all as read
             </button>
@@ -159,7 +159,7 @@ export function NotificationBell() {
                 <button
                   type="button"
                   onClick={() => listQuery.refetch()}
-                  className="font-semibold text-primary hover:underline"
+                  className="inline-flex min-h-10 items-center font-semibold text-primary hover:underline"
                 >
                   Try again
                 </button>
@@ -197,7 +197,7 @@ export function NotificationBell() {
           </div>
 
           <div className="border-t border-line px-4 py-3 text-small font-semibold">
-            <Link href="/settings?tab=notifications" onClick={close} className="text-ink-secondary hover:underline">
+            <Link href="/settings?tab=notifications" onClick={close} className="inline-flex min-h-10 items-center text-ink-secondary hover:underline">
               Notification settings
             </Link>
           </div>

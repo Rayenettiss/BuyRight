@@ -45,7 +45,7 @@ export function PasswordField({
           onClick={() => setVisible((current) => !current)}
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 flex w-(--auth-eye-w) items-center justify-center rounded-sm text-eye focus-visible:outline-2 focus-visible:outline-focus"
+          className="absolute inset-y-0 right-0 flex w-(--auth-eye-w) min-w-10 items-center justify-center rounded-sm text-eye focus-visible:outline-2 focus-visible:outline-focus"
         >
           <Icon className={compact ? "size-(--auth-eye-icon-sm)" : "size-(--auth-eye-icon)"} />
         </button>

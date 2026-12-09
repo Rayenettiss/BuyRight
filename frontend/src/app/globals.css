@@ -266,7 +266,7 @@
   --auth-logo: max(1.75rem, calc(32 * var(--u)));
   --auth-logo-gap: max(0.5rem, calc(10 * var(--u)));
   --auth-toggle-w: max(9.5rem, calc(200 * var(--u)));
-  --auth-toggle-h: max(2.25rem, calc(42 * var(--u)));
+  --auth-toggle-h: max(3rem, calc(42 * var(--u)));
   --auth-toggle-pad: max(0.1875rem, calc(4 * var(--u)));
 
   --auth-gap: max(0.625rem, calc(14 * var(--u)));
@@ -323,7 +323,7 @@
     --auth-logo: max(2.25rem, calc(56 * var(--u)));
     --auth-logo-gap: max(0.5rem, calc(30 * var(--u)));
     --auth-toggle-w: max(10.25rem, calc(245 * var(--u)));
-    --auth-toggle-h: max(2.5rem, calc(60 * var(--u)));
+    --auth-toggle-h: max(3rem, calc(60 * var(--u)));
     --auth-toggle-pad: max(0.1875rem, calc(5 * var(--u)));
 
     --auth-gap: max(0.5rem, calc(25 * var(--u)));

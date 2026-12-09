@@ -271,7 +271,7 @@ export function BudgetStep({ onComplete, onBack, onSkip, editing = false }: Step
               role="switch"
               aria-checked={limitOn}
               onClick={toggleLimit}
-              className="flex items-center gap-3 self-start text-body font-semibold text-ink"
+              className="flex min-h-10 items-center gap-3 self-start text-body font-semibold text-ink"
             >
               <span
                 aria-hidden="true"

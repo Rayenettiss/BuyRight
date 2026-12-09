@@ -91,7 +91,7 @@ export function AppSidebar({ profile, open, onClose }: AppSidebarProps) {
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="rounded-md p-1.5 text-muted hover:bg-page md:hidden"
+            className="flex size-10 items-center justify-center rounded-md text-muted hover:bg-page md:hidden"
           >
             <XIcon className="size-5" />
           </button>
@@ -142,7 +142,7 @@ export function AppSidebar({ profile, open, onClose }: AppSidebarProps) {
             disabled={signingOut}
             aria-label="Sign out"
             title="Sign out"
-            className="rounded-md p-2 text-muted transition-colors hover:bg-page hover:text-ink disabled:opacity-60"
+            className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-page hover:text-ink disabled:opacity-60"
           >
             <LogOutIcon className="size-5" />
           </button>

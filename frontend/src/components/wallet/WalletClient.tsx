@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { PageContainer, PageHeader } from "@/components/app/PageContainer";
+import { InlineError } from "@/components/home/Notice";
 import { Button } from "@/components/ui/Button";
 import { isApiError } from "@/lib/api/errors";
 import { getFinancialSummary } from "@/lib/api/onboarding";
@@ -213,6 +214,10 @@ export function WalletClient() {
         description="Manage top-ups, expenses, and instalments. Every operation updates your available amount and monthly limit at once."
       />
 
+      {summaryQuery.isError ? (
+        <InlineError message="We couldn\u2019t load your wallet summary." onRetry={() => void summaryQuery.refetch()} />
+      ) : null}
+
       {/* Summary cards */}
       <section aria-label="Wallet summary" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-line bg-surface p-5 shadow-card">
@@ -297,7 +302,7 @@ export function WalletClient() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Operation form */}
-        <section className="rounded-lg border border-line bg-surface p-5 shadow-card md:p-6 lg:col-span-5">
+        <section id="new-operation" className="scroll-mt-24 rounded-lg border border-line bg-surface p-5 shadow-card md:p-6 lg:col-span-5">
           <h2 className="font-display text-heading-3 text-ink">New operation</h2>
           <div className="mt-4 grid grid-cols-3 gap-2 rounded-md bg-page p-1" role="tablist">
             {TABS.map((tab) => {
@@ -312,7 +317,7 @@ export function WalletClient() {
                     setActiveTab(tab.key);
                     setFeedback(null);
                   }}
-                  className={`rounded-sm px-3 py-2 text-small font-semibold transition-colors ${
+                  className={`min-h-10 rounded-sm px-3 py-2 text-small font-semibold transition-colors ${
                     active ? "bg-surface text-ink shadow-card" : "text-ink-secondary hover:text-ink"
                   }`}
                 >
@@ -543,12 +548,25 @@ export function WalletClient() {
                 <div key={n} className="h-14 animate-pulse rounded-md bg-page" />
               ))}
             </div>
+          ) : transactionsQuery.isError ? (
+            <div className="mt-4">
+              <InlineError
+                message="We couldn\u2019t load your operations."
+                onRetry={() => void transactionsQuery.refetch()}
+              />
+            </div>
           ) : transactions.length === 0 ? (
             <div className="mt-6 rounded-md border border-dashed border-line bg-page p-6 text-center">
               <p className="text-body font-medium text-ink">No wallet operations yet</p>
               <p className="mt-1 text-small text-muted">
-                Record a top-up, expense, or instalment on the left to see it here.
+                Record a top-up, expense, or instalment to see it here.
               </p>
+              <a
+                href="#new-operation"
+                className="mt-3 inline-flex min-h-10 items-center text-small font-semibold text-primary hover:underline"
+              >
+                Add an operation
+              </a>
             </div>
           ) : (
             <ul className="mt-4 divide-y divide-line">
@@ -616,7 +634,7 @@ function TransactionRow({
           disabled={deleting}
           onClick={onDelete}
           aria-label={`Undo ${tx.label}`}
-          className="rounded-sm border border-line px-2.5 py-1 text-small font-medium text-ink-secondary transition-colors hover:bg-page hover:text-signal-over disabled:opacity-50"
+          className="min-h-10 rounded-sm border border-line px-3 py-1 text-small font-medium text-ink-secondary transition-colors hover:bg-page hover:text-signal-over disabled:opacity-50"
         >
           {deleting ? "..." : "Undo"}
         </button>

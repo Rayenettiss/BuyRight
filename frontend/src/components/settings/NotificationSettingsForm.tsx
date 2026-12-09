@@ -104,16 +104,18 @@ function SettingsForm({
                   aria-describedby={`notify-${option.name}-help`}
                   onClick={() => field.onChange(!field.value)}
                   onBlur={field.onBlur}
-                  className={`relative h-7 w-12 shrink-0 rounded-pill transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
-                    field.value ? "bg-primary" : "bg-line"
-                  }`}
+                  className="flex h-10 w-14 shrink-0 items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   <span
                     aria-hidden="true"
-                    className={`absolute left-0.5 top-0.5 size-6 rounded-pill bg-surface shadow-card transition-transform ${
-                      field.value ? "translate-x-5" : "translate-x-0"
-                    }`}
-                  />
+                    className={`relative h-7 w-12 rounded-pill transition-colors ${field.value ? "bg-primary" : "bg-line"}`}
+                  >
+                    <span
+                      className={`absolute left-0.5 top-0.5 size-6 rounded-pill bg-surface shadow-card transition-transform ${
+                        field.value ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </span>
                 </button>
               )}
             />

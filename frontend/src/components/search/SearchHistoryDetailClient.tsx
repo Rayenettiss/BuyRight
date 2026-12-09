@@ -174,6 +174,9 @@ export function SearchHistoryDetailClient({ searchId }: { searchId: number }) {
           <p className="mx-auto mt-2 max-w-lg text-body text-muted">
             {canRerun ? "Search again: your shops may have new products since." : "Try a new search."}
           </p>
+          <Link href="/search" className={`${SECONDARY_LINK} mt-6`}>
+            New search
+          </Link>
         </section>
       ) : (
         <section aria-label="Products found" className="flex flex-col gap-3">
@@ -193,7 +196,7 @@ export function SearchHistoryDetailClient({ searchId }: { searchId: number }) {
           type="button"
           onClick={() => deleteMutation.mutate()}
           disabled={deleteMutation.isPending}
-          className="text-small font-semibold text-signal-over hover:underline disabled:opacity-60"
+          className="inline-flex min-h-10 items-center text-small font-semibold text-signal-over hover:underline disabled:opacity-60"
         >
           {deleteMutation.isPending ? "Deleting…" : "Delete this search"}
         </button>

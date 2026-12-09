@@ -162,7 +162,7 @@ export function OnboardingWizard() {
   if (isPending || sendHome) {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-page p-6">
-        <p className="text-body text-muted">Loading your setup…</p>
+        <p role="status" className="text-body text-muted">Loading your setup…</p>
       </main>
     );
   }

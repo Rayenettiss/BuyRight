@@ -105,14 +105,14 @@ export function SearchHistoryClient() {
                   type="button"
                   onClick={() => clearMutation.mutate()}
                   disabled={clearMutation.isPending}
-                  className="text-small font-semibold text-signal-over hover:underline disabled:opacity-60"
+                  className="inline-flex min-h-10 items-center text-small font-semibold text-signal-over hover:underline disabled:opacity-60"
                 >
                   {clearMutation.isPending ? "Clearing…" : "Yes, clear all"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
-                  className="text-small font-semibold text-ink-secondary hover:underline"
+                  className="inline-flex min-h-10 items-center text-small font-semibold text-ink-secondary hover:underline"
                 >
                   Cancel
                 </button>
@@ -121,7 +121,7 @@ export function SearchHistoryClient() {
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
-                className="text-small font-semibold text-primary hover:underline"
+                className="inline-flex min-h-10 items-center text-small font-semibold text-primary hover:underline"
               >
                 Clear history
               </button>
@@ -147,7 +147,7 @@ export function SearchHistoryClient() {
                   disabled={deleteMutation.isPending && deleteMutation.variables === item.id}
                   aria-label={`Delete the search "${item.label}"`}
                   title="Delete this search"
-                  className="shrink-0 rounded-md p-2 text-muted transition-colors hover:bg-page hover:text-signal-over disabled:opacity-50"
+                  className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-page hover:text-signal-over disabled:opacity-50"
                 >
                   <XIcon className="size-4" />
                 </button>

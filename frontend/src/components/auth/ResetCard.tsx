@@ -39,7 +39,7 @@ export function ReturnLink({ href = "/login", label = "Return to login page" }: 
   return (
     <Link
       href={href}
-      className="mt-(--auth-gap) flex items-center justify-center gap-(--auth-check-gap) text-auth-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className="mt-(--auth-gap) flex min-h-10 items-center justify-center gap-(--auth-check-gap) text-auth-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       <ArrowLeftIcon className="size-(--auth-icon-sm)" />
       {label}
