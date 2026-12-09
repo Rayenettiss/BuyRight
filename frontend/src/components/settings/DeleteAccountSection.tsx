@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
@@ -17,13 +16,13 @@ import {
   type DeleteAccountValues,
 } from "@/lib/auth/schemas";
 import { useAuth } from "@/lib/auth/useAuth";
+import { leaveTo } from "@/lib/navigation";
 
 const DANGER_BUTTON =
   "inline-flex h-12 items-center justify-center rounded-md border border-signal-over px-6 text-body font-semibold text-signal-over transition-colors hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Settings > Account: delete the account after typing the password (or DELETE for Google-only accounts). */
 export function DeleteAccountSection() {
-  const router = useRouter();
   const { endSession } = useAuth();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -51,8 +50,8 @@ export function DeleteAccountSection() {
       deleteAccount(hasPassword ? { password: values.secret } : { confirmation: values.secret }),
     onSuccess: () => {
       dialogRef.current?.close();
+      leaveTo("/login?deleted=1");
       endSession();
-      router.replace("/login?deleted=1");
     },
     onError: (caught) => {
       const error: ApiError = isApiError(caught) ? caught : networkError();
