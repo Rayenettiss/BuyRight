@@ -27,6 +27,13 @@ class WalletOperationType(enum.StrEnum):
     INSTALMENT = "instalment"
 
 
+class ShopReader(enum.StrEnum):
+    """How a shop is read: its registered adapter, or the generic reader from base_url."""
+
+    BUILTIN = "builtin"
+    WEB_CATALOG = "web_catalog"
+
+
 def text_enum(enum_cls: type[enum.Enum], name: str) -> Enum:
     """Stored as text with a check, instead of a native Postgres enum."""
     return Enum(

@@ -18,6 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, TimestampMixin
+from app.models.enums import ShopReader, text_enum
 
 if TYPE_CHECKING:
     from app.models.profile import Category
@@ -53,6 +54,17 @@ class Shop(TimestampMixin, Base):
     base_url: Mapped[str] = mapped_column(String(500))
     domain: Mapped[str] = mapped_column(String(255), unique=True)
     is_active: Mapped[bool] = mapped_column(default=True, server_default="true")
+    # BUILTIN: the adapter registered for the slug (if any). WEB_CATALOG: the generic
+    # reader built from base_url, always behind the SSRF guard (shops added by link).
+    reader: Mapped[ShopReader] = mapped_column(
+        text_enum(ShopReader, "shop_reader"),
+        default=ShopReader.BUILTIN,
+        server_default=ShopReader.BUILTIN.name,
+    )
+    # Who added the shop by link. The shop stays when the user is deleted.
+    added_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
 
     offers: Mapped[list[ProductOffer]] = relationship(
         back_populates="shop", cascade="all, delete-orphan", passive_deletes=True
