@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, InvalidRequestError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import DEFAULT_SCAN_SHOP_SECONDS, settings
@@ -575,7 +575,13 @@ def _run_one(
         log.exception("Scan task %s crashed", task.id)
         fail_shop_task(db, task.id, error_message="Something went wrong while reading this shop.")
         db.commit()
-    db.refresh(task)
+    try:
+        db.refresh(task)
+    except InvalidRequestError:
+        # The user deleted their account while the scan ran: the rows are gone.
+        log.warning("Scan task %s vanished (account deleted?), stopping", task.id)
+        db.rollback()
+        return
     hub.task_finished(job_id, task.id, str(task.status), task.products_found)
     job = db.get(ScrapeJob, job_id)
     if job is not None:
@@ -682,7 +688,13 @@ def run_scan_job(
         else:
             for task in pending:
                 _run_one(db, job.id, task, adapter_factory, indexer)
-        db.refresh(job)
+        try:
+            db.refresh(job)
+        except InvalidRequestError:
+            log.warning("Scan job %s vanished (account deleted?), stopping", job.id)
+            db.rollback()
+            hub.forget_job(job_id)
+            return
         if job.kind is JobKind.SEARCH and job.search_id:
             _refresh_search(db, job, embedder_factory, qdrant_factory)
         if job.status in (JobStatus.COMPLETED, JobStatus.PARTIAL, JobStatus.FAILED):
