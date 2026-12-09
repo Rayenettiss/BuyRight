@@ -8,6 +8,8 @@ Rules (fonctionnalités et règles de gestion, user journey §5):
 - Saved products feed the user's preferences: saving a product adds its
   category to the user's categories (removing it does not take the category
   away, since the user may have picked it themselves).
+- Saved products also raise the score of similar products (M7-07, see
+  app/scoring/engine.py).
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Recommendation score for the personal product list (M5-03, rule 15).
 
-This layer reads the user's preferences, asks Qdrant how close the user's
+This layer reads the user's preferences and wishlist (M7-07), asks Qdrant how close the user's
 labels are to each product, and feeds the pure engine in ``app.scoring``.
 Every query is scoped to the given user (rule 19): one user's preferences
 never change another user's scores.
@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.models.catalog import Product, ProductOffer
 from app.models.profile import PastPurchase, WantedProduct, user_categories
 from app.models.user import User
+from app.models.wishlist import WishlistItem
 from app.scoring.engine import score_products
 from app.scoring.types import (
     ProductScoreInput,
@@ -26,6 +27,7 @@ from app.scoring.types import (
     Similarities,
     UserPreferenceInput,
     WantedInput,
+    WishlistInput,
 )
 from app.services.embedder import Embedder
 from app.services.similarity import label_similarities
@@ -45,7 +47,7 @@ class Rated(Protocol):
 def load_preferences(
     db: Session, user: User
 ) -> tuple[UserPreferenceInput, list[WantedProduct], list[PastPurchase]]:
-    """The user's selected categories, wanted products and past purchases."""
+    """The user's selected categories, wishlist, wanted products and past purchases."""
     category_ids = frozenset(
         db.scalars(
             select(user_categories.c.category_id).where(user_categories.c.user_id == user.id)
@@ -63,6 +65,17 @@ def load_preferences(
             select(PastPurchase).where(PastPurchase.user_id == user.id).order_by(PastPurchase.id)
         )
     )
+    wishlist_rows = db.execute(
+        select(
+            WishlistItem.product_id,
+            Product.category_id,
+            Product.brand,
+            WishlistItem.saved_price,
+        )
+        .join(Product, Product.id == WishlistItem.product_id)
+        .where(WishlistItem.user_id == user.id)
+        .order_by(WishlistItem.id)
+    ).all()
     prefs = UserPreferenceInput(
         category_ids=category_ids,
         wanted=tuple(
@@ -74,6 +87,15 @@ def load_preferences(
                 price_max=row.price_max,
             )
             for row in wanted_rows
+        ),
+        wishlist=tuple(
+            WishlistInput(
+                product_id=row.product_id,
+                category_id=row.category_id,
+                brand=row.brand,
+                saved_price=row.saved_price,
+            )
+            for row in wishlist_rows
         ),
     )
     return prefs, wanted_rows, purchase_rows
@@ -127,6 +149,7 @@ def score_rated(
             category_name=item.product.category.name,
             price=item.best_offer.price,
             verdict=item.result,
+            brand=item.product.brand,
         )
         for item in rated
         if item.best_offer is not None

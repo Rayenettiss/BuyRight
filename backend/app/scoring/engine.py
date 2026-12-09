@@ -11,6 +11,9 @@ Rule 20  No budget → ``payment_fit`` and ``budget_fit`` are ``None`` and
          the score is the mean of the two other criteria.
 Rule 6   Negative available → ``payment_fit`` 0 (verdict over budget) and
          ``budget_fit`` 0.
+Rule M7-07  Wishlist items raise ``need_match`` of similar products (same
+         category, brand, price band) by a capped bonus; it never lowers a
+         score and never changes a verdict.
 =======  =============================================================
 
 Rounding is **half up** everywhere (``Decimal`` ``ROUND_HALF_UP``): 62.5 → 63,
@@ -24,8 +27,8 @@ score never changes it.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.core.money import format_dt
@@ -40,6 +43,7 @@ from .types import (
     Similarities,
     UserPreferenceInput,
     WantedInput,
+    WishlistInput,
 )
 
 HUNDRED = Decimal(100)
@@ -69,6 +73,16 @@ PAYMENT_FIT_OVERSHOOT = 25
 PAYMENT_FIT_OVER_BUDGET = 0
 
 MAX_REASONS = 3
+
+# M7-07 wishlist affinity (0-100) of a product to the products the user saved.
+WISHLIST_CATEGORY = 50  # same category (required for any affinity)
+WISHLIST_BRAND = 30  # + same brand
+WISHLIST_PRICE_BAND = 20  # + price within PRICE_BAND of the saved product's
+PRICE_BAND = Decimal("0.25")
+#: Most that the wishlist adds to ``need_match`` (at affinity 100).
+WISHLIST_BONUS_MAX = Decimal(20)
+#: Affinity from which "similar_to_wishlist" is shown (category + brand or band).
+WISHLIST_REASON_THRESHOLD = 70
 
 
 # ── Public API ───────────────────────────────────────────────────────
@@ -102,11 +116,19 @@ def score_products(
     value_by_product = _value_for_price(inputs)
     cheapest_prices = _cheapest_prices(inputs)
     sem = _normalised_similarities(inputs, prefs, sims)
+    prices = {i.product_id: i.price for i in inputs}
 
     results: dict[int, ScoreResult] = {}
     for item in inputs:
         pid = item.product_id
         need = _need_match(item, prefs, sims, sem)
+        affinity = wishlist_affinity(item, prefs.wishlist, prices)
+        if affinity:
+            need = replace(
+                need,
+                value=min(HUNDRED, need.value + WISHLIST_BONUS_MAX * affinity / HUNDRED),
+                wishlist_affinity=affinity,
+            )
         payment = payment_fit(
             item.verdict.verdict,
             item.verdict.stretch_via,
@@ -127,6 +149,36 @@ def score_products(
             reasons=_reasons(item, ctx, need, cheapest_prices),
         )
     return results
+
+
+def wishlist_affinity(
+    item: ProductScoreInput,
+    wishlist: Sequence[WishlistInput],
+    prices: Mapping[int, Decimal],
+) -> int:
+    """How close a product is to what the user saved, 0-100 (M7-07).
+
+    Best over the wishlist items other than the product itself. Different
+    category: 0. Same category: 50, +30 for the same brand (case-insensitive),
+    +20 when the price is within 25 % of the saved product's. That product's
+    reference price is its current best price (``prices``, the scored set),
+    else the price it had when saved. Attribute based on purpose: it works
+    without vectors.
+    """
+    brand = (item.brand or "").strip().casefold()
+    best = 0
+    for saved in wishlist:
+        if saved.product_id == item.product_id or saved.category_id != item.category_id:
+            continue
+        affinity = WISHLIST_CATEGORY
+        saved_brand = (saved.brand or "").strip().casefold()
+        if brand and brand == saved_brand:
+            affinity += WISHLIST_BRAND
+        ref = prices.get(saved.product_id, saved.saved_price)
+        if ref is not None and ref * (1 - PRICE_BAND) <= item.price <= ref * (1 + PRICE_BAND):
+            affinity += WISHLIST_PRICE_BAND
+        best = max(best, affinity)
+    return best
 
 
 def payment_fit(
@@ -234,6 +286,7 @@ class _Need:
     wanted_similarity: Decimal | None  # normalised, best over wanted products
     wanted_label: str | None  # best-matching wanted product, if it matched
     in_range_label: str | None  # wanted product whose price range contains the price
+    wishlist_affinity: int = 0  # 0-100, similarity to the saved products (M7-07)
 
 
 def _normalised_similarities(
@@ -409,6 +462,10 @@ def _reasons(
     ):
         found.append(
             Reason(ReasonCode.MATCHES_WANTED, f'Close to your wanted product "{need.wanted_label}"')
+        )
+    if need.wishlist_affinity >= WISHLIST_REASON_THRESHOLD:
+        found.append(
+            Reason(ReasonCode.SIMILAR_TO_WISHLIST, "Similar to a product in your wishlist")
         )
     if need.in_range_label is not None:
         found.append(

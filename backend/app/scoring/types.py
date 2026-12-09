@@ -29,6 +29,16 @@ class WantedInput:
 
 
 @dataclass(frozen=True)
+class WishlistInput:
+    """A product the user saved (M7-07)."""
+
+    product_id: int
+    category_id: int
+    brand: str | None
+    saved_price: Decimal | None  # price when saved, None if unknown
+
+
+@dataclass(frozen=True)
 class UserPreferenceInput:
     """What the user told us they like, read-only input of the engine.
 
@@ -38,6 +48,7 @@ class UserPreferenceInput:
 
     category_ids: frozenset[int] = frozenset()
     wanted: tuple[WantedInput, ...] = ()
+    wishlist: tuple[WishlistInput, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -67,6 +78,7 @@ class ProductScoreInput:
     category_name: str
     price: Decimal  # price of the best offer across all active shops
     verdict: VerdictResult  # verdict computed on that same offer
+    brand: str | None = None
 
 
 # ── Engine outputs ───────────────────────────────────────────────────
@@ -80,6 +92,7 @@ class ReasonCode(StrEnum):
     IN_PRICE_RANGE = "in_price_range"
     MATCHES_CATEGORY = "matches_category"
     CHEAPEST_IN_CATEGORY = "cheapest_in_category"
+    SIMILAR_TO_WISHLIST = "similar_to_wishlist"
 
 
 @dataclass(frozen=True)
