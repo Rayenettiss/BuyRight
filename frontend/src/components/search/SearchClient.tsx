@@ -280,6 +280,7 @@ function SearchResults({ state, shopNames }: { state: SearchParamsState; shopNam
         <SearchExplainNotice
           explain={data.explain}
           total={data.total}
+          showMissing={data.total > 0 || filter !== "all"}
           cap={data.filters.max_price_used}
           onShowAboveCap={(amount) => {
             const next = searchWithAmount(data, amount);
