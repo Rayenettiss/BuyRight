@@ -296,7 +296,7 @@ export function RemoveRowButton({ onClick, label }: { onClick: () => void; label
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex size-9 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-selected hover:text-ink"
+      className="flex size-10 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-selected hover:text-ink"
     >
       <XIcon className="size-5" />
     </button>

@@ -258,7 +258,7 @@ export function WishlistClient() {
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setFilter(value)}
-                  className={`min-h-9 rounded-pill border px-4 text-small font-semibold transition-colors ${
+                  className={`min-h-10 rounded-pill border px-4 text-small font-semibold transition-colors ${
                     selected ? "border-ink bg-selected text-ink" : "border-line bg-surface text-ink-secondary hover:bg-page"
                   }`}
                 >
