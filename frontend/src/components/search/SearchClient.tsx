@@ -11,6 +11,7 @@ import { VERDICT_LABELS } from "@/components/products/VerdictBadge";
 import { LiveSearchStatus, isLiveActive } from "@/components/search/LiveSearchStatus";
 import { RecentSearches } from "@/components/search/RecentSearches";
 import { SearchForm } from "@/components/search/SearchForm";
+import { UnderstoodChips } from "@/components/search/UnderstoodChips";
 import { Button } from "@/components/ui/Button";
 import { isApiError } from "@/lib/api/errors";
 import { getSearchPage, runSearch, searchQueryKeys, type SearchPageParams } from "@/lib/api/search";
@@ -208,7 +209,13 @@ function SearchResults({ state, shopNames }: { state: SearchParamsState; shopNam
   const arrivals = useMemo(() => new Map(stream.products.map((p) => [p.product_id, p.receivedAt])), [stream.products]);
 
   const pageCount = data ? Math.ceil(data.total / PAGE_SIZE) : 0;
-  const shownQuery = data?.query ?? state.q;
+  const shownQuery = state.label ?? data?.query ?? state.q;
+  const understood =
+    Boolean(state.label) &&
+    (state.categoryId !== undefined ||
+      state.minPrice !== undefined ||
+      state.maxPrice !== undefined ||
+      state.includeBrands.length + state.excludeBrands.length + state.mustHave.length > 0);
   const isNewMode = (data?.filters.mode ?? state.mode) === "new";
 
   function changeFilter(next: Filter) {
@@ -246,7 +253,12 @@ function SearchResults({ state, shopNames }: { state: SearchParamsState; shopNam
           {shownQuery ? <>Results for &ldquo;{shownQuery}&rdquo;</> : "Results"}
         </h2>
         {capLine ? <p className="text-small font-semibold text-ink-secondary">{capLine}</p> : null}
-        {data.parsed.understood.length > 0 ? (
+        {understood ? (
+          <UnderstoodChips
+            state={state}
+            onChange={(next) => router.push(`/search?${toSearchParams({ ...next, id: null }).toString()}`)}
+          />
+        ) : data.parsed.understood.length > 0 ? (
           <ul aria-label="What we understood" className="flex flex-wrap gap-2">
             {data.parsed.understood.map((item) => (
               <li key={item} className="rounded-pill bg-selected px-3 py-1 text-small font-semibold text-ink-secondary">
@@ -257,7 +269,7 @@ function SearchResults({ state, shopNames }: { state: SearchParamsState; shopNam
         ) : null}
       </div>
 
-      <LiveSearchStatus live={data.live} stream={stream} query={shownQuery ?? ""} shopNames={shopNames} active={followed !== null} />
+      <LiveSearchStatus live={data.live} stream={stream} query={data.query ?? state.q} shopNames={shopNames} active={followed !== null} />
       {stream.error && followed !== null ? (
         <p className="text-small text-muted">Live updates paused, results refresh when you reload.</p>
       ) : null}

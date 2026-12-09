@@ -387,6 +387,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search/understand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Understand Search
+         * @description Reads a free-text request into constraints (the user can edit them before
+         *     searching). Gemini only structures the text; it is checked against the text and
+         *     the price parser answers when it fails. Not recorded in the history.
+         */
+        post: operations["understand_search_api_v1_search_understand_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search/{search_id}": {
         parameters: {
             query?: never;
@@ -1173,6 +1195,23 @@ export interface components {
          * @enum {string}
          */
         CheckStatus: "ok" | "gone" | "unchecked";
+        /** ConstraintChip */
+        ConstraintChip: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "category" | "max_price" | "min_price" | "include_brand" | "exclude_brand" | "must_have";
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * ConstraintSource
+         * @enum {string}
+         */
+        ConstraintSource: "ai" | "parser";
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
             /** Password */
@@ -2176,6 +2215,14 @@ export interface components {
             mode?: components["schemas"]["SearchMode"] | null;
             /** Live */
             live?: boolean | null;
+            /** Include Brands */
+            include_brands?: string[] | null;
+            /** Exclude Brands */
+            exclude_brands?: string[] | null;
+            /** Must Have */
+            must_have?: string[] | null;
+            /** Label */
+            label?: string | null;
         };
         /**
          * SearchResultItem
@@ -2419,6 +2466,31 @@ export interface components {
             label: string;
             /** Occurred On */
             occurred_on?: string | null;
+        };
+        /** UnderstandRead */
+        UnderstandRead: {
+            /** Text */
+            text: string | null;
+            /** Category Id */
+            category_id: number | null;
+            /** Min Price */
+            min_price: string | null;
+            /** Max Price */
+            max_price: string | null;
+            /** Include Brands */
+            include_brands: string[];
+            /** Exclude Brands */
+            exclude_brands: string[];
+            /** Must Have */
+            must_have: string[];
+            source: components["schemas"]["ConstraintSource"];
+            /** Chips */
+            chips: components["schemas"]["ConstraintChip"][];
+        };
+        /** UnderstandRequest */
+        UnderstandRequest: {
+            /** Text */
+            text: string;
         };
         /** UnreadCount */
         UnreadCount: {
@@ -3342,6 +3414,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    understand_search_api_v1_search_understand_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnderstandRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnderstandRead"];
                 };
             };
             /** @description Validation Error */
