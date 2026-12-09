@@ -109,6 +109,35 @@ def tokens_of(text: str | None) -> list[str]:
     return [w for w in dict.fromkeys(words) if w not in STOPWORDS and w not in CURRENCY_TOKENS]
 
 
+_SPEC_UNITS = {"go": "gb", "to": "tb", "mo": "mb"}
+
+
+def norm_spec(text: str) -> str:
+    """Spec text in one spelling: folded, a number joined to its unit, French units
+    in English ("16 Go" -> "16gb", "512go" -> "512gb")."""
+    folded = fold(text)
+    folded = re.sub(r"(\d)\s*(go|to|mo)(?![^\W\d_])", lambda m: m.group(1) + _SPEC_UNITS[m.group(2)], folded)
+    folded = re.sub(r"(\d)\s+(gb|tb|mb|hz|mah|kg|w|g)(?![^\W\d_])", r"\1\2", folded)
+    return " ".join(re.findall(r"[^\W_]+(?:[.,]\d+)?[^\W_]*", folded))
+
+
+def _spec_text(product) -> str:
+    """The name plus the keys and values of the specifications."""
+    parts = [product.name]
+    for key, value in (product.specifications or {}).items():
+        parts.append(str(key))
+        parts.append(" ".join(map(str, value)) if isinstance(value, list | tuple) else str(value))
+    return norm_spec(" ".join(parts))
+
+
+def has_must_have(product, terms: list[str]) -> bool:
+    """True when every word of every term appears in the product's name or specs."""
+    if not terms:
+        return True
+    haystack = set(_spec_text(product).split())
+    return all(set(norm_spec(term).split()) <= haystack for term in terms if norm_spec(term))
+
+
 def _haystack(item: RatedProduct) -> str:
     product = item.product
     return fold(" ".join(filter(None, [product.name, product.brand, product.category.name])))
@@ -285,6 +314,9 @@ def run_search(
     mode: SearchMode | None = None,
     price_cap: PriceCap | None = None,
     only_product_ids: set[int] | None = None,
+    include_brands: list[str] | None = None,
+    exclude_brands: list[str] | None = None,
+    must_have: list[str] | None = None,
 ) -> SearchOutcome:
     """Runs a search without recording it.
 
@@ -323,6 +355,10 @@ def run_search(
     if search_mode is SearchMode.NEW and only_product_ids is None:
         fresh_since = datetime.now(UTC) - timedelta(hours=settings.scan_fresh_hours)
 
+    keep_brands = {fold(b) for b in include_brands or [] if b.strip()}
+    drop_brands = {fold(b) for b in exclude_brands or [] if b.strip()}
+    spec_terms = [t for t in must_have or [] if t.strip()]
+
     ctx = build_financial_context(user, today)
     rated_all, scores = load_scored_set(db, user, ctx, qdrant, embedder)
 
@@ -331,6 +367,13 @@ def run_search(
         if category_id is not None and item.product.category_id != category_id:
             continue
         if only_product_ids is not None and item.product.id not in only_product_ids:
+            continue
+        brand = fold(item.product.brand or "")
+        if keep_brands and brand not in keep_brands:
+            continue
+        if brand in drop_brands:
+            continue
+        if not has_must_have(item.product, spec_terms):
             continue
         in_scope = set(shops)
         if fresh_since is not None:
@@ -433,9 +476,17 @@ def scannable_shops(db: Session, shop_ids: list[int]) -> tuple[list[int], list[i
 
 
 def _filters_dict(
-    outcome: SearchOutcome, min_price: Decimal | None, max_price: Decimal | None
+    outcome: SearchOutcome,
+    min_price: Decimal | None,
+    max_price: Decimal | None,
+    include_brands: list[str] | None = None,
+    exclude_brands: list[str] | None = None,
+    must_have: list[str] | None = None,
 ) -> dict:
     return {
+        "include_brands": list(include_brands or []),
+        "exclude_brands": list(exclude_brands or []),
+        "must_have": list(must_have or []),
         "min_price": str(min_price) if min_price is not None else None,
         "max_price": str(max_price) if max_price is not None else None,
         "shop_ids": outcome.shop_ids,
@@ -451,6 +502,9 @@ def _read_filters(search: SearchHistory) -> dict:
     """What a saved search needs to run again (old rows have no filters)."""
     raw = search.filters or {}
     out: dict = {}
+    for key in ("include_brands", "exclude_brands", "must_have"):
+        if raw.get(key):
+            out[key] = [str(x) for x in raw[key]]
     if raw.get("shop_ids"):
         out["shop_ids"] = [int(x) for x in raw["shop_ids"]]
     if raw.get("match"):
@@ -477,14 +531,23 @@ def search_and_record(
     """Runs a search, saves it in the history (rule 32) with its filters and full
     count, and in mode NEW creates the live search job (the caller schedules
     ``run_scan_job`` when ``live.status`` is STARTED)."""
+    label = kwargs.pop("label", None)
     outcome = run_search(db, user, **kwargs)
     search_id = search_history.create_search(
         db,
         user,
         type=SearchType.TEXT,
         query=kwargs.get("q"),
+        label=label,
         category_id=kwargs.get("category_id"),
-        filters=_filters_dict(outcome, kwargs.get("min_price"), kwargs.get("max_price")),
+        filters=_filters_dict(
+            outcome,
+            kwargs.get("min_price"),
+            kwargs.get("max_price"),
+            kwargs.get("include_brands"),
+            kwargs.get("exclude_brands"),
+            kwargs.get("must_have"),
+        ),
     )
     search_history.save_search_results(
         db, search_id, outcome.ranked_ids, total=outcome.total
