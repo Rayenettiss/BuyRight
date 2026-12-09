@@ -19,6 +19,7 @@ from app.routers import (
     financial,
     health,
     jobs,
+    notifications,
     oauth,
     offers,
     onboarding,
@@ -74,6 +75,7 @@ app.include_router(offers.router)
 app.include_router(search.router)
 app.include_router(search_history.router)
 app.include_router(wishlist.router)
+app.include_router(notifications.router)
 app.include_router(preferences.router)
 app.include_router(onboarding.router)
 app.include_router(setup.router, prefix="/api/v1")
