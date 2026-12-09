@@ -12,7 +12,7 @@ import { VerdictBadge } from "@/components/products/VerdictBadge";
 import { Button } from "@/components/ui/Button";
 import { isApiError } from "@/lib/api/errors";
 import { deleteSearch, getSearchHistoryDetail, searchQueryKeys } from "@/lib/api/search";
-import { formatResultCount, formatSearchDate } from "@/lib/search/format";
+import { formatResultCount, formatSearchDate, searchAgainHref } from "@/lib/search/format";
 import { toVerdictStatus } from "@/types/products";
 import type { SearchResultItem } from "@/types/search";
 
@@ -144,7 +144,7 @@ export function SearchHistoryDetailClient({ searchId }: { searchId: number }) {
   }
 
   const search = detailQuery.data;
-  const canRerun = search.type === "text" && Boolean(search.query);
+  const canRerun = searchAgainHref(search) !== null;
 
   return (
     <PageContainer>
@@ -158,7 +158,7 @@ export function SearchHistoryDetailClient({ searchId }: { searchId: number }) {
             </Link>
             {canRerun ? (
               <Link
-                href={`/search?q=${encodeURIComponent(search.query ?? "")}&id=${search.id}`}
+                href={searchAgainHref(search) ?? "/search"}
                 className={PRIMARY_LINK}
               >
                 Search again
