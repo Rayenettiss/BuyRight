@@ -6,13 +6,6 @@ import type { LiveScanRead } from "@/types/search";
 
 const ENDED = new Set(["completed", "partial", "failed"]);
 
-/** A shop's error without the "showing saved products" tail, kept short. */
-function shortError(message: string | null): string {
-  const text = (message ?? "").replace(/\s*Showing the products already saved\.?$/i, "").trim();
-  if (!text) return "could not be read";
-  return text.length > 140 ? `${text.slice(0, 137)}...` : text;
-}
-
 export function isLiveActive(live: LiveScanRead | null | undefined): boolean {
   if (!live || live.job_id == null) return false;
   if (live.status === "started" || live.status === "running" || live.status === "busy") {
@@ -76,7 +69,12 @@ export function LiveSearchStatus({
   const jobStatus = stream.job?.status ?? live.job_status ?? (live.status === "finished" ? "completed" : null);
   const ended = jobStatus !== null && ENDED.has(jobStatus);
   const tasks = stream.tasks;
-  const failedTasks = tasks.filter((task) => task.status === "failed" || (task.error_message && !/disabled/i.test(task.error_message)));
+  // A shop that really failed (no saved products to fall back on); saved-products shops are not errors.
+  const failedTasks = tasks.filter((task) => task.status === "failed");
+  // Only what the live read found now: products of a shop that fell back to saved ones are not "read".
+  const readCount = tasks.some((task) => task.source !== undefined)
+    ? tasks.filter((task) => task.source !== "saved").reduce((sum, task) => sum + task.products_found, 0)
+    : (stream.job?.total_products ?? 0);
   const shopCount = tasks.length > 0 ? tasks.length : live.shop_ids.length;
 
   if (live.job_id == null) {
@@ -116,20 +114,21 @@ export function LiveSearchStatus({
       ) : ended ? (
         <>
           <p className="text-body font-semibold text-ink">
-            {jobStatus === "failed"
-              ? "The live scan could not read the shops. Showing the products already found."
+            {jobStatus === "failed" || (stream.job && readCount === 0 && tasks.length > 0)
+              ? "No shop could be read live this time. Showing the products already found."
               : stream.job
-                ? `Live scan finished: ${stream.job.total_products} ${stream.job.total_products === 1 ? "product" : "products"} read.`
+                ? `Live scan finished: ${readCount} ${readCount === 1 ? "product" : "products"} read.`
                 : "Live scan finished."}
           </p>
+          {tasks.some((task) => task.status === "completed" && task.source === "saved") ? (
+            <p className="text-small text-muted">
+              Not read live this time: {tasks.filter((task) => task.source === "saved").map((task) => task.shop_name?.trim() || "a shop").join(", ")}. Their saved products are shown.
+            </p>
+          ) : null}
           {failedTasks.length > 0 ? (
-            <ul className="flex flex-col gap-1 rounded-md bg-selected px-4 py-3 text-small text-ink-secondary">
-              {failedTasks.map((task) => (
-                <li key={task.id}>
-                  <span className="font-semibold">{task.shop_name?.trim() || "Shop"}</span>: {shortError(task.error_message)}
-                </li>
-              ))}
-            </ul>
+            <p className="text-small text-muted">
+              {failedTasks.map((task) => task.shop_name?.trim() || "A shop").join(", ")} could not be read this time.
+            </p>
           ) : null}
         </>
       ) : (

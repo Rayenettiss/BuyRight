@@ -59,6 +59,7 @@ type ServerMessage =
       pages_planned: number;
       pages_done: number;
       products_found: number;
+      source?: "live" | "saved";
     }
   | ({ type: "product" } & Omit<LiveProduct, "receivedAt">)
   | { type: "job"; status: JobStatus; progress_pct: number }
@@ -126,6 +127,7 @@ function reduce(state: State, action: Action): State {
               pages_planned: message.pages_planned,
               pages_done: message.pages_done,
               products_found: message.products_found,
+              source: message.source ?? task.source,
             }
           : task,
       );
