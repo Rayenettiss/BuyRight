@@ -892,7 +892,7 @@ export interface paths {
         put?: never;
         /**
          * Simulate Job
-         * @description Trigger background step-by-step simulation for a job.
+         * @description Re-run a job using the live scan runner (hub-compatible, no legacy scraper).
          */
         post: operations["simulate_job_api_v1_jobs__job_id__simulate_post"];
         delete?: never;
@@ -933,86 +933,6 @@ export interface paths {
          * @description List all scrape jobs for the current user (newest first).
          */
         get: operations["list_jobs_api_v1_jobs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs/first-scrape": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create First Scrape
-         * @description Start a first-scrape job: one task per selected shop.
-         */
-        post: operations["create_first_scrape_jobs_first_scrape_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs/{job_id}/simulate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Simulate Job
-         * @description Trigger background step-by-step simulation for a job.
-         */
-        post: operations["simulate_job_jobs__job_id__simulate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Job
-         * @description Return job status and per-shop progress.
-         */
-        get: operations["get_job_jobs__job_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Jobs
-         * @description List all scrape jobs for the current user (newest first).
-         */
-        get: operations["list_jobs_jobs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1386,6 +1306,11 @@ export interface components {
             months_remaining: number;
         };
         /**
+         * JobKind
+         * @enum {string}
+         */
+        JobKind: "scan" | "search";
+        /**
          * JobStatus
          * @enum {string}
          */
@@ -1403,6 +1328,30 @@ export interface components {
             /** Amount */
             amount: number | string;
         };
+        /** LiveScanRead */
+        LiveScanRead: {
+            status: components["schemas"]["LiveScanStatus"];
+            /** Job Id */
+            job_id?: number | null;
+            job_status?: components["schemas"]["JobStatus"] | null;
+            /**
+             * Shop Ids
+             * @default []
+             */
+            shop_ids: number[];
+            /**
+             * Skipped Shop Ids
+             * @default []
+             */
+            skipped_shop_ids: number[];
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * LiveScanStatus
+         * @enum {string}
+         */
+        LiveScanStatus: "started" | "running" | "finished" | "busy" | "unavailable" | "off";
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -1413,6 +1362,16 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * MatchMode
+         * @enum {string}
+         */
+        MatchMode: "exact" | "similar";
+        /**
+         * MaxPriceSource
+         * @enum {string}
+         */
+        MaxPriceSource: "user" | "spendable_now" | "none";
         /** MessageResponse */
         MessageResponse: {
             /** Message */
@@ -1864,6 +1823,12 @@ export interface components {
             /** Id */
             id: number;
             status: components["schemas"]["JobStatus"];
+            /** @default scan */
+            kind: components["schemas"]["JobKind"];
+            /** Query */
+            query?: string | null;
+            /** Search Id */
+            search_id?: number | null;
             /** Total Products */
             total_products: number;
             /** Progress Pct */
@@ -1874,6 +1839,18 @@ export interface components {
             finished_at: string | null;
             /** Shop Tasks */
             shop_tasks: components["schemas"]["ShopTaskRead"][];
+        };
+        /** SearchFiltersRead */
+        SearchFiltersRead: {
+            /** Shop Ids */
+            shop_ids: number[];
+            match: components["schemas"]["MatchMode"];
+            /** Min Similarity */
+            min_similarity: number;
+            mode: components["schemas"]["SearchMode"];
+            /** Max Price Used */
+            max_price_used: string | null;
+            max_price_source: components["schemas"]["MaxPriceSource"];
         };
         /** SearchHistoryDetail */
         SearchHistoryDetail: {
@@ -1931,6 +1908,11 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /**
+         * SearchMode
+         * @enum {string}
+         */
+        SearchMode: "existing" | "new";
         /** SearchPage */
         SearchPage: {
             /** Search Id */
@@ -1948,6 +1930,8 @@ export interface components {
             page_size: number;
             /** Has Budget */
             has_budget: boolean;
+            filters: components["schemas"]["SearchFiltersRead"];
+            live?: components["schemas"]["LiveScanRead"] | null;
         };
         /** SearchRequest */
         SearchRequest: {
@@ -1961,8 +1945,7 @@ export interface components {
             max_price?: number | string | null;
             /** Verdict */
             verdict?: components["schemas"]["Verdict"][] | null;
-            /** @default verdict */
-            sort: components["schemas"]["ProductSort"];
+            sort?: components["schemas"]["ProductSort"] | null;
             /**
              * Page
              * @default 1
@@ -1973,6 +1956,15 @@ export interface components {
              * @default 20
              */
             page_size: number;
+            /** Shop Ids */
+            shop_ids?: number[] | null;
+            /** @default similar */
+            match: components["schemas"]["MatchMode"];
+            /** Min Similarity */
+            min_similarity?: number | null;
+            mode?: components["schemas"]["SearchMode"] | null;
+            /** Live */
+            live?: boolean | null;
         };
         /**
          * SearchResultItem
@@ -3116,7 +3108,8 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
-                sort?: components["schemas"]["ProductSort"];
+                /** @description Default: verdict; relevance for a search of freshly read products */
+                sort?: components["schemas"]["ProductSort"] | null;
                 /** @description Repeat to allow several: ?verdict=in_budget&verdict=stretch */
                 verdict?: components["schemas"]["Verdict"][] | null;
             };
@@ -4167,121 +4160,6 @@ export interface operations {
         };
     };
     list_jobs_api_v1_jobs_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScrapeJobRead"][];
-                };
-            };
-        };
-    };
-    create_first_scrape_jobs_first_scrape_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["FirstScrapeRequest"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScrapeJobCreated"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    simulate_job_jobs__job_id__simulate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScrapeJobRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_job_jobs__job_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScrapeJobRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_jobs_jobs_get: {
         parameters: {
             query?: never;
             header?: never;
