@@ -61,6 +61,7 @@ class TaskState:
     planned: int = 0
     done: int = 0
     products_found: int = 0
+    source: str = "live"
     time_budget: float | None = None
     started: float | None = None
     last_sent: float = 0.0
@@ -80,6 +81,7 @@ class TaskState:
             "pages_planned": self.planned,
             "pages_done": self.done,
             "products_found": self.products_found,
+            "source": self.source,
         }
 
 
@@ -207,12 +209,15 @@ class ScanEventHub:
                 task.products_found = products_found
         self._emit_task(job_id, task_id, force=False)
 
-    def task_finished(self, job_id: int, task_id: int, status: str, products_found: int) -> None:
+    def task_finished(
+        self, job_id: int, task_id: int, status: str, products_found: int, source: str = "live"
+    ) -> None:
         with self._lock:
             task = self._task(job_id, task_id)
             if task is None:
                 return
             task.status, task.products_found = str(status), products_found
+            task.source = source
         self._emit_task(job_id, task_id, force=True)
 
     def publish_job(self, job_id: int, status: str) -> None:

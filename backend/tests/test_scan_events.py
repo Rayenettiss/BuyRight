@@ -120,3 +120,13 @@ def test_task_events_are_throttled_but_status_changes_always_go_out():
         assert events[-1]["status"] == "completed" and events[-1]["progress_pct"] == 100
 
     asyncio.run(main())
+
+
+def test_a_finished_task_event_carries_where_its_products_come_from():
+    hub = ScanEventHub()
+    hub.begin_job(5, [(1, 1, "A", "pending"), (2, 2, "B", "pending")])
+    hub.task_finished(5, 1, "completed", 28, source="saved")
+    hub.task_finished(5, 2, "completed", 3)
+    tasks = hub._jobs[5].tasks
+    assert tasks[1].event()["source"] == "saved"
+    assert tasks[2].event()["source"] == "live"

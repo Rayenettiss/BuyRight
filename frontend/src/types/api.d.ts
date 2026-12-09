@@ -2444,6 +2444,12 @@ export interface components {
              * @default 0
              */
             progress_pct: number;
+            /**
+             * Source
+             * @default live
+             * @enum {string}
+             */
+            source: "live" | "saved";
         };
         /**
          * ShopTaskStatus
