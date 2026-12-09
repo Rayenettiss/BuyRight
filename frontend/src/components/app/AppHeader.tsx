@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
 
+import { NotificationBell } from "@/components/app/NotificationBell";
 import { ArrowRightIcon, CameraIcon, ChevronDownIcon, MenuIcon, SearchIcon, WalletIcon } from "@/components/ui/icons";
 
 import { spendView, TONE_TEXT, type SpendSummary, type SpendTone } from "@/lib/budget/spend";
@@ -79,7 +80,8 @@ export function AppHeader({ onOpenMenu, hasVerdicts, summary, loading, budgetHre
         </button>
       </form>
 
-      <div className="ml-auto shrink-0">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <NotificationBell />
         {loading ? (
           <span aria-hidden="true" className="block h-12 w-36 animate-pulse rounded-pill bg-selected" />
         ) : hasVerdicts && summary ? (
