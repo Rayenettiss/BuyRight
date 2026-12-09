@@ -13,6 +13,7 @@ import {
   listShops,
   type ShopItem,
 } from "@/lib/api/jobs";
+import { InlineError } from "@/components/home/Notice";
 import { LiveFinds } from "@/components/scan/LiveFinds";
 import { LiveIndicator, OverallProgress, ShopProgressList } from "@/components/scan/ScanProgress";
 import { useJobStream } from "@/lib/scan/useJobStream";
@@ -30,14 +31,26 @@ export function ScanScreen() {
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
   // The server refuses a first scan until the profile and shopping screens are saved.
   const [setupMissing, setSetupMissing] = useState(false);
+  // The shops or the scan progress could not be read; "Try again" bumps loadAttempt.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   // Load available shops for editing
   useEffect(() => {
-    listShops().then((shops) => {
-      setAvailableShops(shops);
-      setSelectedShopIds(shops.filter((s) => s.is_active).map((s) => s.id));
-    });
-  }, []);
+    let cancelled = false;
+    listShops()
+      .then((shops) => {
+        if (cancelled) return;
+        setAvailableShops(shops);
+        setSelectedShopIds(shops.filter((s) => s.is_active).map((s) => s.id));
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError("We couldn\u2019t load your shops.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadAttempt]);
 
   // Poll current job from backend
   const pollJob = useCallback(async (jobId: number) => {
@@ -48,8 +61,8 @@ export function ScanScreen() {
         return false;
       }
       return true;
-    } catch (err: unknown) {
-      console.error("Error polling scan job:", err);
+    } catch {
+      setLoadError("We couldn\u2019t read the progress of your scan.");
       return false;
     }
   }, []);
@@ -120,12 +133,12 @@ export function ScanScreen() {
           await startOrResumeScan();
         }
       } catch {
-        // Fallback for unauthenticated preview mode
+        setLoadError("We couldn\u2019t load your scan.");
       }
     };
 
     resume();
-  }, [startOrResumeScan]);
+  }, [startOrResumeScan, loadAttempt]);
 
   // Follow the running scan live; the hook falls back to polling by itself.
   const stream = useJobStream(job && (job.status === "running" || job.status === "pending") ? job.id : null);
@@ -195,6 +208,17 @@ export function ScanScreen() {
             : "This takes about a minute. We\u2019re finding products that fit your budget."
         }
       />
+      {loadError ? (
+        <div className="w-full max-w-2xl">
+          <InlineError
+            message={loadError}
+            onRetry={() => {
+              setLoadError(null);
+              setLoadAttempt((n) => n + 1);
+            }}
+          />
+        </div>
+      ) : null}
       <div className="w-full max-w-2xl rounded-lg border border-line bg-surface p-6 shadow-card md:p-8">
         {/* Partial or Error Notice */}
         {isPartial && (

@@ -109,11 +109,7 @@ export interface ShopItem {
 }
 
 export async function listShops(): Promise<ShopItem[]> {
-  try {
-    return await request<ShopItem[]>("/api/v1/catalog/shops", {
-      method: "GET",
-    });
-  } catch {
-    return [];
-  }
+  return request<ShopItem[]>("/api/v1/catalog/shops", {
+    method: "GET",
+  });
 }
