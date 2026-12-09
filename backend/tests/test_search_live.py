@@ -133,6 +133,33 @@ def test_partial_words_rank_below_full_matches_and_follow_the_threshold(monkeypa
     assert set(stricter) == {1}
 
 
+@pytest.mark.parametrize(
+    "match,name,query,kept,score",
+    [
+        # generic words leave the ratio: laptop + rtx = 2 of 3 words, not 2 of 4
+        (MatchMode.SIMILAR, "Laptop RTX Pro", "programming laptop rtx 4060", True, 2 / 3 * 0.99),
+        (MatchMode.SIMILAR, "Laptop RTX 4060", "programming laptop rtx 4060", True, 1.0),
+        (MatchMode.EXACT, "Laptop RTX 4060", "best programming laptop rtx 4060", True, 1.0),
+        (MatchMode.EXACT, "Laptop RTX Pro", "programming laptop rtx 4060", False, None),
+        (MatchMode.SIMILAR, "Laptop Aurora", "programming laptop rtx 4060", False, None),  # 1/3
+        # a query made only of generic words still matches by its own words
+        (MatchMode.EXACT, "Best Programming Book", "best programming", True, 1.0),
+        (MatchMode.EXACT, "Aurora Laptop", "best programming", False, None),
+        (MatchMode.SIMILAR, "Best Aurora Laptop", "best programming", False, None),  # 1/2 words: 0.495 < 0.5
+    ],
+)
+def test_generic_words_do_not_weigh_in_the_match(monkeypatch, match, name, query, kept, score):
+    monkeypatch.setattr(search_service, "semantic_similarities", lambda *a: None)
+
+    found = search_service.match_text(
+        [_item(name)], query, None, None, None, match, 0.5, partial_words=True
+    )
+
+    assert (1 in found) is kept
+    if kept:
+        assert found[1] == pytest.approx(score)
+
+
 # ---------- POST /search: filters ----------
 
 

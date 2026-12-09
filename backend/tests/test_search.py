@@ -616,7 +616,7 @@ def test_explain_names_the_query_word_no_result_holds_and_counts_the_ones_above_
     db, me, catalog
 ):
     _explain_catalog(db, catalog)
-    outcome = _fresh_explain(db, me, q="programming laptop rtx 4060", max_price=Decimal("3500"), min_similarity=0.3)
+    outcome = _fresh_explain(db, me, q="programming laptop rtx 4060", max_price=Decimal("3500"), min_similarity=0.5)
     explain = outcome.explain
     # "programming" is a generic word: not reported. "4060" is in no result under the cap.
     assert explain.missing_words == ["4060"]

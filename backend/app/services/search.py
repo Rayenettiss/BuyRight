@@ -246,6 +246,11 @@ def match_text(
     tokens = tokens_of(text)
     if not tokens:
         return {item.product.id: 0.0 for item in candidates}
+    # Generic words ("programming", "best", "for"...) say nothing about a product:
+    # they must not weigh in the all-words check or the partial ratio. When every
+    # word is generic, keep them all (never return everything).
+    generic = _generic_words()
+    tokens = [token for token in tokens if token not in generic] or tokens
 
     if min_similarity is None:
         min_similarity = SEARCH_MIN_SIMILARITY
