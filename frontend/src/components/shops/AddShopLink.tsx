@@ -97,7 +97,7 @@ export function AddShopLink({ onAdded, label = "Shop not in the list?", classNam
             }
           }}
           placeholder="https://www.myshop.tn"
-          className="h-11 min-w-0 flex-1 rounded-sm border border-line bg-card px-3 text-small text-ink placeholder:text-muted hover:border-primary focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-invalid:border-signal-over read-only:opacity-60"
+          className="h-11 w-full min-w-0 rounded-sm border border-line bg-card px-3 sm:flex-1 text-small text-ink placeholder:text-muted hover:border-primary focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-invalid:border-signal-over read-only:opacity-60"
         />
         <button
           type="button"

@@ -79,6 +79,11 @@ export function PreferencesStep({ onComplete, onBack, onSkip, editing = false }:
     defaultValues: { categories: [], new_categories: [], wanted_products: [], past_purchases: [], shop_ids: [] },
   });
 
+  // shop_ids is set with setValue and read with useWatch, never through an input.
+  // Registering it (on every render: reset() forgets registrations) lets resetField
+  // move its saved baseline when a shop is added by link.
+  register("shop_ids");
+
   const products = useFieldArray({ control, name: "wanted_products" });
   const purchases = useFieldArray({ control, name: "past_purchases" });
 
