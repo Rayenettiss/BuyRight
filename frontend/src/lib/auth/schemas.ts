@@ -50,3 +50,16 @@ export const resetPasswordSchema = z
 
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+
+/** Delete account: password accounts re-enter it, Google-only accounts type DELETE. */
+export const deleteAccountPasswordSchema = z.object({
+  secret: z.string().min(1, "Enter your password.").max(128, "Use 128 characters or fewer."),
+});
+export const deleteAccountConfirmationSchema = z.object({
+  secret: z
+    .string()
+    .trim()
+    .min(1, "Type DELETE to confirm.")
+    .refine((value) => value === "DELETE", "Type DELETE in capital letters."),
+});
+export type DeleteAccountValues = z.infer<typeof deleteAccountPasswordSchema>;

@@ -7,18 +7,21 @@ import { PageContainer, PageHeader } from "@/components/app/PageContainer";
 import { BudgetStep } from "@/components/onboarding/steps/BudgetStep";
 import { FinancesStep } from "@/components/onboarding/steps/FinancesStep";
 import { PreferencesStep } from "@/components/onboarding/steps/PreferencesStep";
+import { DeleteAccountSection } from "./DeleteAccountSection";
 
-type Section = "finances" | "budget" | "preferences";
+type Section = "finances" | "budget" | "preferences" | "account";
 
 const SECTIONS: { key: Section; label: string; href: string }[] = [
   { key: "finances", label: "Incomes & expenses", href: "/settings" },
   { key: "budget", label: "Budget & limit", href: "/settings?tab=budget" },
   { key: "preferences", label: "Shopping preferences", href: "/settings?tab=preferences" },
+  { key: "account", label: "Account", href: "/settings?tab=account" },
 ];
 
 function sectionFromTab(tab: string | null): Section {
   if (tab === "budget") return "budget";
   if (tab === "preferences") return "preferences";
+  if (tab === "account") return "account";
   return "finances";
 }
 
@@ -68,7 +71,7 @@ export function SettingsClient() {
     <PageContainer>
       <PageHeader
         title="Settings"
-        description="Your money and your shopping: change your incomes, budget, monthly limit, interests and shops at any time."
+        description="Your money, your shopping and your account: change your incomes, budget, monthly limit, interests and shops at any time."
       />
 
       <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-2 border-b border-line">
@@ -118,6 +121,8 @@ export function SettingsClient() {
             editing
             onComplete={() => setSaved({ section, message: "Saved. Your verdicts and advice now use these figures." })}
           />
+        ) : section === "account" ? (
+          <DeleteAccountSection />
         ) : (
           <PreferencesStep
             editing
