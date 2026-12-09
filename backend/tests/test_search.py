@@ -569,3 +569,108 @@ def test_another_users_search_is_not_found(client, db, me, catalog):
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "SEARCH_NOT_FOUND"
     assert client.get(f"{URL}/999999999", headers=headers).status_code == 404
+
+
+# ---------- Explain: why the list is short (rules only) ----------
+
+
+def _explain_catalog(db, catalog):
+    """Two Laptops with "rtx 2050" under 3500 and one "rtx 4060" above it."""
+    shop = catalog["shops"]["A"]
+
+    def add(key, name, price, category):
+        item = Product(
+            catalog_key=f"m604x-{key}", name=name, brand="Acme", category_id=category.id,
+            description=name, image_url=f"https://img.test/{key}.jpg",
+        )
+        db.add(item)
+        db.flush()
+        db.add(
+            ProductOffer(
+                product_id=item.id, shop_id=shop.id, external_id=f"m604x-{key}", price=Decimal(price),
+                product_url=f"https://a.m604.test/{key}", availability="in_stock",
+            )
+        )
+
+    add("l2050", "Laptop Acme RTX 2050", "2400", catalog["laptops"])
+    add("l3050", "Laptop Acme RTX 3050", "3100", catalog["laptops"])
+    add("l4060a", "Laptop Acme RTX 4060", "4200", catalog["laptops"])
+    add("l4060b", "Laptop Acme RTX 4060 Pro", "5000", catalog["laptops"])
+    add("p4060", "Phone Acme 4060", "900", catalog["phones"])
+    db.flush()
+
+
+def _fresh_explain(db, me, **kwargs):
+    """Runs a search of freshly read products (mode "new", no live read started)."""
+    from datetime import UTC, datetime
+
+    from app.schemas.search import SearchMode
+
+    for offer in db.scalars(select(ProductOffer)):
+        offer.last_checked_at = datetime.now(UTC)
+    db.flush()
+    return search_service.run_search(db, me[0], mode=SearchMode.NEW, **kwargs)
+
+
+def test_explain_names_the_query_word_no_result_holds_and_counts_the_ones_above_the_cap(
+    db, me, catalog
+):
+    _explain_catalog(db, catalog)
+    outcome = _fresh_explain(db, me, q="programming laptop rtx 4060", max_price=Decimal("3500"), min_similarity=0.3)
+    explain = outcome.explain
+    # "programming" is a generic word: not reported. "4060" is in no result under the cap.
+    assert explain.missing_words == ["4060"]
+    assert explain.above_cap_count == 2
+    assert explain.above_cap_min_price == Decimal("4200")
+    assert explain.above_cap_max_price == Decimal("5000")
+    assert explain.read_count is not None and explain.read_count >= 5
+    names = [item.product.name for item in outcome.items]
+    assert names and all("4060" not in name for name in names)
+
+
+def test_explain_has_no_missing_word_when_every_word_is_found(db, me, catalog):
+    _explain_catalog(db, catalog)
+    explain = _fresh_explain(db, me, q="laptop rtx", max_price=Decimal("3500")).explain
+    assert explain.missing_words == []
+    # Without missing words, every matching product above the cap is counted.
+    assert explain.above_cap_count == 2
+
+
+def test_explain_without_a_cap_has_nothing_above_it(db, me, catalog):
+    _explain_catalog(db, catalog)
+    explain = _fresh_explain(db, me, q="laptop rtx 4060", price_cap=search_service.PriceCap(None, "none")).explain
+    assert explain.missing_words == []
+    assert explain.above_cap_count == 0
+    assert explain.above_cap_max_price is None
+
+
+def test_explain_checks_the_category_filter_too(db, me, catalog):
+    _explain_catalog(db, catalog)
+    # The phone holding "4060" is outside the Laptops category: not a result, not counted.
+    outcome = _fresh_explain(
+        db, me, q="rtx 4060", category_id=catalog["laptops"].id, max_price=Decimal("3500"),
+        min_similarity=0.3,
+    )
+    assert outcome.explain.missing_words == ["4060"]
+    assert outcome.explain.above_cap_count == 2
+    assert all("Phone" not in item.product.name for item in outcome.items)
+
+
+def test_explain_looks_in_the_specifications(db, me, catalog):
+    _explain_catalog(db, catalog)
+    item = db.scalar(select(Product).where(Product.catalog_key == "m604x-l2050"))
+    item.specifications = {"GPU": "RTX 4060"}
+    db.flush()
+    explain = _fresh_explain(db, me, q="laptop 4060", max_price=Decimal("3500"), min_similarity=0.3).explain
+    assert explain.missing_words == []
+
+
+def test_explain_is_in_the_post_and_get_responses_without_a_new_row(client, db, me, catalog):
+    _explain_catalog(db, catalog)
+    first = _post(client, me[1], q="laptop rtx", max_price=3500).json()
+    assert first["explain"]["missing_words"] == []
+    assert first["explain"]["above_cap_count"] == 2
+    rows = db.scalar(select(func.count()).select_from(SearchHistory))
+    again = client.get(f"{URL}/{first['search_id']}", headers=me[1]).json()
+    assert again["explain"]["above_cap_count"] == 2
+    assert db.scalar(select(func.count()).select_from(SearchHistory)) == rows

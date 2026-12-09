@@ -18,6 +18,7 @@ from app.schemas.search import (
     LiveScanRead,
     LiveScanStatus,
     ParsedQueryRead,
+    SearchExplainRead,
     SearchFiltersRead,
     SearchMode,
     SearchPage,
@@ -71,6 +72,13 @@ def _page(
             max_price_source=outcome.cap.source,
         ),
         live=live,
+        explain=SearchExplainRead(
+            read_count=outcome.explain.read_count,
+            missing_words=outcome.explain.missing_words,
+            above_cap_count=outcome.explain.above_cap_count,
+            above_cap_min_price=outcome.explain.above_cap_min_price,
+            above_cap_max_price=outcome.explain.above_cap_max_price,
+        ),
     )
 
 

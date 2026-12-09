@@ -60,6 +60,8 @@ from app.verdict.types import Verdict
 
 logger = logging.getLogger("app.search")
 
+MIN_WORD_LENGTH = 3  # shorter words are not used as URL keywords by the live read
+
 #: A product found only by meaning must be at least this close (cosine) to the text.
 SEARCH_MIN_SIMILARITY = 0.5
 
@@ -90,6 +92,18 @@ class SearchOutcome:
     min_similarity: float = SEARCH_MIN_SIMILARITY
     mode: SearchMode = SearchMode.EXISTING
     cap: PriceCap = PriceCap(None, MaxPriceSource.NONE)
+    explain: SearchExplain = field(default_factory=lambda: SearchExplain())
+
+
+@dataclass
+class SearchExplain:
+    """Why the list is short or not what was asked (rules only, no AI)."""
+
+    read_count: int | None = None  # fresh products considered (mode NEW)
+    missing_words: list[str] = field(default_factory=list)  # in no result
+    above_cap_count: int = 0  # matching products above the price cap
+    above_cap_min_price: Decimal | None = None
+    above_cap_max_price: Decimal | None = None
 
 
 # ── Text matching ────────────────────────────────────────────────────
@@ -136,6 +150,24 @@ def has_must_have(product, terms: list[str]) -> bool:
         return True
     haystack = set(_spec_text(product).split())
     return all(set(norm_spec(term).split()) <= haystack for term in terms if norm_spec(term))
+
+
+#: Query words too generic to tell products apart (same list as the live reader).
+def _generic_words() -> frozenset[str]:
+    from scripts.adapters.web_catalog import GENERIC_QUERY_WORDS
+
+    return GENERIC_QUERY_WORDS
+
+
+def _full_haystack(item: RatedProduct) -> str:
+    """Name, brand, category and specifications, folded."""
+    return f"{_haystack(item)} {_spec_text(item.product)}"
+
+
+def explain_words(text: str | None) -> list[str]:
+    """The query words (3+ letters, not generic) the results are checked for."""
+    generic = _generic_words()
+    return [w for w in tokens_of(text) if len(w) >= MIN_WORD_LENGTH and w not in generic]
 
 
 def _haystack(item: RatedProduct) -> str:
@@ -363,6 +395,8 @@ def run_search(
     rated_all, scores = load_scored_set(db, user, ctx, qdrant, embedder)
 
     candidates: list[RatedProduct] = []
+    over_cap: set[int] = set()
+    read_count = 0
     for item in rated_all:
         if category_id is not None and item.product.category_id != category_id:
             continue
@@ -390,8 +424,11 @@ def run_search(
         if scoped.best_offer is None:
             continue
         price = scoped.best_offer.price
-        if (low is not None and price < low) or (high is not None and price > high):
+        read_count += 1
+        if low is not None and price < low:
             continue
+        if high is not None and price > high:
+            over_cap.add(item.product.id)  # matched with the others, shown only in the notice
         candidates.append(with_score(scoped, scores))
 
     relevance = match_text(
@@ -404,7 +441,14 @@ def run_search(
         min_similarity,
         partial_words=search_mode is SearchMode.NEW,
     )
-    matched = [item for item in candidates if item.product.id in relevance]
+    matched_all = [item for item in candidates if item.product.id in relevance]
+    matched = [item for item in matched_all if item.product.id not in over_cap]
+    explain = _explain(
+        parsed.text,
+        matched,
+        [item for item in matched_all if item.product.id in over_cap],
+        read_count if search_mode is SearchMode.NEW else None,
+    )
     if verdicts:
         wanted = set(verdicts)
         matched = [item for item in matched if item.result.verdict in wanted]
@@ -429,12 +473,35 @@ def run_search(
         min_similarity=min_similarity,
         mode=search_mode,
         cap=cap,
+        explain=explain,
+    )
+
+
+def _explain(
+    text: str | None,
+    matched: list[RatedProduct],
+    above_cap: list[RatedProduct],
+    read_count: int | None,
+) -> SearchExplain:
+    """Query words no result holds, and the products above the price cap that match.
+
+    With missing words, only the above-cap products holding every missing word are
+    counted: they are the ones the user was looking for."""
+    words = explain_words(text)
+    missing = [w for w in words if not any(w in _full_haystack(i) for i in matched)] if words else []
+    if missing:
+        above_cap = [i for i in above_cap if all(w in _full_haystack(i) for w in missing)]
+    prices = [i.best_offer.price for i in above_cap if i.best_offer is not None]
+    return SearchExplain(
+        read_count=read_count,
+        missing_words=missing,
+        above_cap_count=len(prices),
+        above_cap_min_price=min(prices) if prices else None,
+        above_cap_max_price=max(prices) if prices else None,
     )
 
 
 # ── Live search ──────────────────────────────────────────────────────
-
-MIN_WORD_LENGTH = 3  # shorter words are not used as URL keywords by the live read
 
 
 def search_words(text: str | None) -> list[str]:
@@ -495,7 +562,29 @@ def _filters_dict(
         "mode": str(outcome.mode),
         "max_price_used": str(outcome.cap.amount) if outcome.cap.amount is not None else None,
         "max_price_source": str(outcome.cap.source),
+        "explain": _explain_snapshot(outcome.explain),
     }
+
+
+def _explain_snapshot(explain: SearchExplain) -> dict:
+    """What a frozen rerun cannot recompute (products above the cap are not saved)."""
+    return {
+        "read_count": explain.read_count,
+        "above_cap_count": explain.above_cap_count,
+        "above_cap_min_price": str(explain.above_cap_min_price) if explain.above_cap_min_price is not None else None,
+        "above_cap_max_price": str(explain.above_cap_max_price) if explain.above_cap_max_price is not None else None,
+    }
+
+
+def _apply_snapshot(explain: SearchExplain, raw: dict | None) -> None:
+    """Puts the counts saved with the search into *explain* (missing words stay live)."""
+    if not raw:
+        return
+    explain.read_count = raw.get("read_count")
+    explain.above_cap_count = int(raw.get("above_cap_count") or 0)
+    low, high = raw.get("above_cap_min_price"), raw.get("above_cap_max_price")
+    explain.above_cap_min_price = Decimal(low) if low is not None else None
+    explain.above_cap_max_price = Decimal(high) if high is not None else None
 
 
 def _read_filters(search: SearchHistory) -> dict:
@@ -652,6 +741,8 @@ def rerun_search(
     outcome = run_search(
         db, user, q=search.query, category_id=search.category_id, **{**stored, **kwargs}
     )
+    if stored.get("mode") is SearchMode.NEW:
+        _apply_snapshot(outcome.explain, (search.filters or {}).get("explain"))
     return search, outcome
 
 
@@ -682,6 +773,8 @@ def refresh_saved_search(
             **stored,
         )
         search_history.save_search_results(db, search_id, outcome.ranked_ids, total=outcome.total)
+        search.filters = {**(search.filters or {}), "explain": _explain_snapshot(outcome.explain)}
+        db.commit()
     except Exception:
         db.rollback()
         logger.warning("Could not refresh the results of search %s", search_id, exc_info=True)
