@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { MatchMode, SearchMode, SearchRequest } from "@/types/search";
+import type { MatchMode, SearchMode, SearchPage, SearchRequest } from "@/types/search";
 
 export const PAGE_SIZE = 20;
 export const MIN_SIMILARITY = 0.3;
@@ -164,4 +164,29 @@ export function toRequest(form: FormLike): SearchRequest {
 /** A stable text for a request: the key of the one POST of a submit. */
 export function requestKey(request: SearchRequest): string {
   return JSON.stringify(request);
+}
+
+/**
+ * The same search with another amount ("Show them"): the constraints the
+ * server says it applied, so a search opened from the history (a link with
+ * only words and an id) keeps its category, brands and shops.
+ */
+export function searchWithAmount(page: Pick<SearchPage, "query" | "filters">, amount: number): SearchParamsState {
+  const { filters } = page;
+  return {
+    q: cleanQuery(page.query ?? ""),
+    maxPrice: amount,
+    minPrice: filters.min_price != null ? Number(filters.min_price) : undefined,
+    categoryId: filters.category_id ?? undefined,
+    shopIds: filters.shop_ids.length > 0 ? filters.shop_ids : null,
+    match: filters.match,
+    minSimilarity: filters.min_similarity,
+    mode: filters.mode,
+    includeBrands: filters.include_brands ?? [],
+    excludeBrands: filters.exclude_brands ?? [],
+    mustHave: filters.must_have ?? [],
+    ai: false,
+    id: null,
+    hasFilters: true,
+  };
 }

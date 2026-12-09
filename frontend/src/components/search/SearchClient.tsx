@@ -10,6 +10,7 @@ import { ProductCard } from "@/components/products/ProductCard";
 import { VERDICT_LABELS } from "@/components/products/VerdictBadge";
 import { LiveSearchStatus, isLiveActive } from "@/components/search/LiveSearchStatus";
 import { RecentSearches } from "@/components/search/RecentSearches";
+import { SearchExplainNotice } from "@/components/search/SearchExplainNotice";
 import { SearchForm } from "@/components/search/SearchForm";
 import { UnderstoodChips } from "@/components/search/UnderstoodChips";
 import { Button } from "@/components/ui/Button";
@@ -22,6 +23,7 @@ import {
   PAGE_SIZE,
   fromSearchParams,
   requestKey,
+  searchWithAmount,
   toRequest,
   toSearchParams,
   type SearchParamsState,
@@ -272,6 +274,19 @@ function SearchResults({ state, shopNames }: { state: SearchParamsState; shopNam
       <LiveSearchStatus live={data.live} stream={stream} query={data.query ?? state.q} shopNames={shopNames} active={followed !== null} />
       {stream.error && followed !== null ? (
         <p className="text-small text-muted">Live updates paused, results refresh when you reload.</p>
+      ) : null}
+
+      {!scanning ? (
+        <SearchExplainNotice
+          explain={data.explain}
+          total={data.total}
+          cap={data.filters.max_price_used}
+          onShowAboveCap={(amount) => {
+            const next = searchWithAmount(data, amount);
+            queryClient.removeQueries({ queryKey: searchQueryKeys.run(requestKey(toRequest(next))) });
+            router.push(`/search?${toSearchParams(next).toString()}`);
+          }}
+        />
       ) : null}
 
       {data.has_budget ? (
