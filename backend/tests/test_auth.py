@@ -65,7 +65,7 @@ def test_register_returns_user_and_tokens(client, db):
     assert body["user"]["role"] == "user"
     assert body["user"]["setup_completed"] is False
     assert "password_hash" not in body["user"]
-    assert "password" not in response.text
+    assert "\"password\"" not in response.text  # has_password is only a boolean
 
     stored = db.scalar(select(User).where(User.email == "ada@example.com"))
     assert stored is not None

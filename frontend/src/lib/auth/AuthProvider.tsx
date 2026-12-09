@@ -120,6 +120,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [resetAccountState]);
 
+  // After the account is deleted: no /auth/logout (the user no longer exists, a 401
+  // would go through the refresh middleware).
+  const endSession = useCallback(() => {
+    clearTokens();
+    resetAccountState();
+  }, [resetAccountState]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -127,8 +134,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       login,
       register,
       logout,
+      endSession,
     }),
-    [status, login, register, logout],
+    [status, login, register, logout, endSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

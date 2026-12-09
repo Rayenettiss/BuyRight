@@ -132,6 +132,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/delete-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Account
+         * @description Deletes the account and everything it owns. POST, not DELETE: it has a body.
+         */
+        post: operations["delete_account_api_v1_auth_delete_account_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/forgot-password": {
         parameters: {
             query?: never;
@@ -1056,6 +1076,13 @@ export interface components {
          * @enum {string}
          */
         CheckStatus: "ok" | "gone" | "unchecked";
+        /** DeleteAccountRequest */
+        DeleteAccountRequest: {
+            /** Password */
+            password?: string | null;
+            /** Confirmation */
+            confirmation?: string | null;
+        };
         /** ExpenseIn */
         ExpenseIn: {
             /**
@@ -2222,6 +2249,11 @@ export interface components {
             full_name?: string | null;
             /** Status */
             status?: string | null;
+            /**
+             * Has Password
+             * @default true
+             */
+            has_password: boolean;
         };
         /**
          * UserRole
@@ -2709,6 +2741,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserRead"];
+                };
+            };
+        };
+    };
+    delete_account_api_v1_auth_delete_account_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

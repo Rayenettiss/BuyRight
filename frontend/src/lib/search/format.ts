@@ -19,3 +19,13 @@ export function formatResultCount(count: number): string {
   if (count === 0) return "No products found";
   return `${count} ${count === 1 ? "product" : "products"} found`;
 }
+
+/**
+ * Where "Search again" goes: /search with the saved words and the search id, so the
+ * results are read again from that saved search (fresh prices and verdicts, no new
+ * history row). Photo searches have no words to rerun: null.
+ */
+export function searchAgainHref(item: { id: number; type: string; query: string | null }): string | null {
+  if (item.type !== "text" || !item.query) return null;
+  return `/search?q=${encodeURIComponent(item.query)}&id=${item.id}`;
+}

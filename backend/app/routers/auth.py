@@ -8,6 +8,7 @@ from app.core.rate_limit import allow, rate_limit
 from app.models.user import User
 from app.schemas.auth import (
     AuthResponse,
+    DeleteAccountRequest,
     ForgotPasswordRequest,
     LoginRequest,
     MessageResponse,
@@ -17,6 +18,7 @@ from app.schemas.auth import (
     TokenPair,
     UserRead,
 )
+from app.services import account as account_service
 from app.services import auth as auth_service
 from app.services import email as email_service
 
@@ -37,6 +39,8 @@ _FORGOT_PER_IP = rate_limit("forgot-ip", 5, _FORGOT_WINDOW)
 _FORGOT_PER_EMAIL_LIMIT = 3
 # Reset password: 10 per 15 min per IP stops guessing of tokens
 _RESET_PER_IP = rate_limit("reset-ip", 10, _FORGOT_WINDOW)
+# Delete account: 5/min per IP (the password is checked, so this also limits guessing)
+_DELETE_ACCOUNT_PER_IP = rate_limit("delete-account", 5, 60)
 
 FORGOT_PASSWORD_MESSAGE = (
     "If an account exists for this email, a reset link has been sent."
@@ -76,6 +80,21 @@ def logout(_: User = Depends(get_current_user)) -> Response:
 @router.get("/me", response_model=UserRead)
 def me(user: User = Depends(get_current_user)) -> UserRead:
     return UserRead.model_validate(user)
+
+
+@router.post(
+    "/delete-account",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(_DELETE_ACCOUNT_PER_IP)],
+)
+def delete_account(
+    body: DeleteAccountRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Deletes the account and everything it owns. POST, not DELETE: it has a body."""
+    account_service.delete_account(db, user, body)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

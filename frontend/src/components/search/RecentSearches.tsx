@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ArrowRightIcon, CameraIcon, SearchIcon } from "@/components/ui/icons";
+import { ArrowRightIcon, CameraIcon, RefreshIcon, SearchIcon } from "@/components/ui/icons";
 import { clearSearchHistory, getSearchHistory, searchQueryKeys } from "@/lib/api/search";
-import { formatResultCount, formatSearchDate } from "@/lib/search/format";
+import { formatResultCount, formatSearchDate, searchAgainHref } from "@/lib/search/format";
 import type { SearchHistoryItem } from "@/types/search";
 
 const RECENT_COUNT = 5;
@@ -20,6 +20,22 @@ function SearchTypeIcon({ type }: { type: SearchHistoryItem["type"] }) {
     <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-page text-ink-secondary">
       <Icon className="size-5" />
     </span>
+  );
+}
+
+/** Icon link that runs a saved text search again (fresh prices and verdicts, no new history row). */
+export function SearchAgainLink({ item }: { item: SearchHistoryItem }) {
+  const href = searchAgainHref(item);
+  if (!href) return null;
+  return (
+    <Link
+      href={href}
+      aria-label={`Search again for "${item.label}"`}
+      title="Search again"
+      className="shrink-0 rounded-md p-2 text-muted transition-colors hover:bg-page hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+    >
+      <RefreshIcon className="size-4" />
+    </Link>
   );
 }
 
@@ -108,8 +124,11 @@ export function RecentSearches({ compact = false }: { compact?: boolean }) {
       {items.length > 0 ? (
         <ul className="mt-3 divide-y divide-line">
           {items.map((item) => (
-            <li key={item.id}>
-              <HistoryRow item={item} compact={compact} />
+            <li key={item.id} className="flex items-center gap-1">
+              <div className="min-w-0 flex-1">
+                <HistoryRow item={item} compact={compact} />
+              </div>
+              <SearchAgainLink item={item} />
             </li>
           ))}
         </ul>

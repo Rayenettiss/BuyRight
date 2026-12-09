@@ -5,7 +5,7 @@ import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { PageContainer, PageHeader, PRIMARY_LINK, SECONDARY_LINK } from "@/components/app/PageContainer";
-import { HistoryRow } from "@/components/search/RecentSearches";
+import { HistoryRow, SearchAgainLink } from "@/components/search/RecentSearches";
 import { Button } from "@/components/ui/Button";
 import { XIcon } from "@/components/ui/icons";
 import {
@@ -140,6 +140,7 @@ export function SearchHistoryClient() {
                 <div className="min-w-0 flex-1">
                   <HistoryRow item={item} />
                 </div>
+                <SearchAgainLink item={item} />
                 <button
                   type="button"
                   onClick={() => deleteMutation.mutate(item.id)}
