@@ -40,6 +40,7 @@ from app.services.jobs import (
     complete_shop_task,
     fail_shop_task,
     finalize_job,
+    is_saved_fallback,
     start_shop_task,
 )
 from app.services.scan_events import hub
@@ -587,7 +588,13 @@ def _run_one(
         log.warning("Scan task %s vanished (account deleted?), stopping", task.id)
         db.rollback()
         return
-    hub.task_finished(job_id, task.id, str(task.status), task.products_found)
+    hub.task_finished(
+        job_id,
+        task.id,
+        str(task.status),
+        task.products_found,
+        source="saved" if is_saved_fallback(task) else "live",
+    )
     job = db.get(ScrapeJob, job_id)
     if job is not None:
         db.refresh(job)

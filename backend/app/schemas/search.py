@@ -99,6 +99,12 @@ class SearchFiltersRead(BaseModel):
     mode: SearchMode
     max_price_used: Decimal | None  # the cap really applied
     max_price_source: MaxPriceSource
+    # The other constraints applied (to run the same search again with another amount).
+    category_id: int | None = None
+    min_price: Decimal | None = None
+    include_brands: list[str] = []
+    exclude_brands: list[str] = []
+    must_have: list[str] = []
 
 
 class LiveScanStatus(StrEnum):
@@ -119,6 +125,21 @@ class LiveScanRead(BaseModel):
     reason: str | None = None  # short English sentence for the UI
 
 
+class SearchExplainRead(BaseModel):
+    """Why the list is short or not what was asked. Computed by rules, no AI."""
+
+    # Fresh products considered (mode "new"); null in other modes.
+    read_count: int | None = None
+    # Query words (3+ letters, not generic) that no result holds in its name, brand,
+    # category or specifications.
+    missing_words: list[str] = []
+    # Products that match the text but cost more than the price cap. With missing
+    # words, only the ones holding all of them.
+    above_cap_count: int = 0
+    above_cap_min_price: Decimal | None = None
+    above_cap_max_price: Decimal | None = None
+
+
 class SearchPage(BaseModel):
     search_id: int
     query: str | None
@@ -131,3 +152,4 @@ class SearchPage(BaseModel):
     has_budget: bool
     filters: SearchFiltersRead
     live: LiveScanRead | None = None
+    explain: SearchExplainRead = SearchExplainRead()

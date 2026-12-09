@@ -101,6 +101,9 @@ def test_a_live_read_saves_products_and_completes_the_shop(db, live, category):
     task = _tasks(db, job)["scan-live-ok"]
     assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 3
     assert task.error_message is None
+    from app.services.jobs import _shop_task_read
+
+    assert _shop_task_read(task).source == "live"
     assert db.get(ScrapeJob, job.id).status == JobStatus.COMPLETED
     assert db.get(ScrapeJob, job.id).total_products == 3
     assert db.scalars(select(ProductOffer).where(ProductOffer.shop_id == shop.id)).all().__len__() == 3
@@ -129,6 +132,10 @@ def test_when_the_live_read_fails_the_saved_products_are_used_and_the_task_says_
     assert "Live scan unavailable" in task.error_message and "403" in task.error_message
     assert "products already saved" in task.error_message
     assert db.get(ScrapeJob, job.id).status == JobStatus.COMPLETED
+    # The API says so with a flag, so no screen has to read the message.
+    from app.services.jobs import _shop_task_read
+
+    assert _shop_task_read(task).source == "saved"
 
 
 def test_a_shop_with_no_live_read_and_no_saved_products_fails(db, live, category):

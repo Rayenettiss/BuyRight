@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -23,6 +24,9 @@ class ShopTaskRead(BaseModel):
     finished_at: datetime | None
     # 0 before the shop starts, 100 once it ended; live numbers while it runs.
     progress_pct: int = 0
+    # "saved": the live read failed or is off and the shop's saved products are used
+    # (its products_found are not products read now).
+    source: Literal["live", "saved"] = "live"
 
 
 class ScrapeJobRead(BaseModel):

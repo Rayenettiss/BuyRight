@@ -5,12 +5,6 @@ function clamp(pct: number): number {
   return Number.isFinite(pct) ? Math.min(Math.max(Math.round(pct), 0), 100) : 0;
 }
 
-function shortReason(message: string | null): string {
-  if (!message) return "Could not be reached";
-  const text = message.trim();
-  return text.length > 60 ? `${text.slice(0, 57)}...` : text;
-}
-
 /** "Live" while the socket is open, "Updating..." while polling, nothing otherwise. */
 export function LiveIndicator({ connection }: { connection: StreamConnection }) {
   if (connection !== "live" && connection !== "polling") return null;
@@ -74,13 +68,14 @@ export function OverallProgress({ pct, caption }: { pct: number; caption?: strin
 }
 
 function ShopRow({ task }: { task: ShopTask }) {
-  const done = task.status === "completed";
+  const saved = task.status === "completed" && task.source === "saved";
+  const done = task.status === "completed" && !saved;
   const failed = task.status === "failed";
   const running = task.status === "running";
   const waiting = task.status === "pending";
-  const pct = done ? 100 : clamp(task.progress_pct);
+  const pct = done || saved ? 100 : clamp(task.progress_pct);
 
-  const status = done ? "Done" : running ? "Scanning" : failed ? "Failed" : "Waiting";
+  const status = saved ? "Saved products" : done ? "Done" : running ? "Scanning" : failed ? "Failed" : "Waiting";
   const tone = done || running ? "text-primary" : failed ? "text-ink-secondary" : "text-muted";
   const count = `${task.products_found} ${task.products_found === 1 ? "product" : "products"}`;
   const pages =
@@ -98,7 +93,7 @@ function ShopRow({ task }: { task: ShopTask }) {
           ) : (
             <span
               aria-hidden="true"
-              className={`size-2 shrink-0 rounded-pill ${done ? "bg-primary" : failed ? "bg-muted" : "bg-line"}`}
+              className={`size-2 shrink-0 rounded-pill ${done ? "bg-primary" : saved || failed ? "bg-muted" : "bg-line"}`}
             />
           )}
           <span className="truncate text-body font-semibold text-ink">{task.shop_name?.trim() || "Shop"}</span>
@@ -106,18 +101,16 @@ function ShopRow({ task }: { task: ShopTask }) {
         <span className={`shrink-0 text-small font-semibold ${tone}`}>{status}</span>
       </div>
       <div className="mt-3">
-        <ProgressBar pct={pct} size="sm" tone={failed ? "muted" : "primary"} label={`${task.shop_name} progress`} />
+        <ProgressBar pct={pct} size="sm" tone={failed || saved ? "muted" : "primary"} label={`${task.shop_name} progress`} />
       </div>
       <div className="mt-2 flex min-h-5 items-center justify-between gap-3 text-small text-muted">
         <span className="min-w-0 truncate">
           {waiting
             ? "Waiting to start"
-            : failed
-              ? `${count} · ${shortReason(task.error_message)}`
-              : done && task.error_message
-                ? task.error_message.toLowerCase().includes("disabled")
-                  ? `${count} · Catalogue mode; saved products kept`
-                  : `${count} · Live read unavailable, saved products kept`
+            : saved
+              ? "Not read live this time; its saved products are shown."
+              : failed
+                ? "Could not be read this time."
                 : `${count} · ${pct} %`}
         </span>
         {pages ? <span className="shrink-0 text-label">{pages}</span> : null}

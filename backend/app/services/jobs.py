@@ -44,8 +44,21 @@ def _task_pct(task: ShopTask, live: dict | None) -> int:
     return task_progress_pct(str(task.status), 0, 0, 0.0, None)
 
 
+#: error_message starts of a shop task that fell back to the products already saved.
+FALLBACK_PREFIXES = ("Live scan unavailable", "Live scan disabled")
+
+
+def is_saved_fallback(task: ShopTask) -> bool:
+    """True when the shop could not be read live and its saved products are shown
+    (the task ends COMPLETED with a "Live scan unavailable/disabled" note)."""
+    return task.status is ShopTaskStatus.COMPLETED and bool(
+        task.error_message and task.error_message.startswith(FALLBACK_PREFIXES)
+    )
+
+
 def _shop_task_read(task: ShopTask, live: dict | None = None) -> ShopTaskRead:
     return ShopTaskRead(
+        source="saved" if is_saved_fallback(task) else "live",
         progress_pct=_task_pct(task, live),
         id=task.id,
         shop_id=task.shop_id,

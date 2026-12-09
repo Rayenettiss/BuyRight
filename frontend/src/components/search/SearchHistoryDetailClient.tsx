@@ -4,15 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { PageContainer, PageHeader, PRIMARY_LINK, SECONDARY_LINK } from "@/components/app/PageContainer";
 import { formatPrice } from "@/components/products/ProductCard";
+import { ProductCard } from "@/components/products/ProductCard";
 import { VerdictBadge } from "@/components/products/VerdictBadge";
+import { SearchExplainNotice } from "@/components/search/SearchExplainNotice";
 import { Button } from "@/components/ui/Button";
 import { isApiError } from "@/lib/api/errors";
-import { deleteSearch, getSearchHistoryDetail, searchQueryKeys } from "@/lib/api/search";
+import { deleteSearch, getSearchHistoryDetail, getSearchPage, searchQueryKeys } from "@/lib/api/search";
 import { formatResultCount, formatSearchDate, searchAgainHref } from "@/lib/search/format";
+import { PAGE_SIZE, searchWithAmount, toSearchParams } from "@/lib/search/params";
 import { toVerdictStatus } from "@/types/products";
 import type { SearchResultItem } from "@/types/search";
 
@@ -84,6 +87,72 @@ function ResultRow({ item, showVerdict }: { item: SearchResultItem; showVerdict:
         {showVerdict && item.available ? <VerdictBadge verdict={toVerdictStatus(item.verdict)} /> : null}
       </div>
     </li>
+  );
+}
+
+/**
+ * Every product of a saved text search, paged, with today's prices and verdicts and the
+ * same "why these results" notice as the search page. Read with GET /search/{id}:
+ * it runs the stored search again and adds no history row.
+ */
+function AllResults({ searchId }: { searchId: number }) {
+  const router = useRouter();
+  const [page, setPage] = useState(1);
+  const query = useQuery({
+    queryKey: searchQueryKeys.page(searchId, { page, page_size: PAGE_SIZE }),
+    queryFn: () => getSearchPage(searchId, { page, page_size: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  });
+  const data = query.data;
+
+  if (!data) {
+    return query.isError ? (
+      <p role="alert" className="text-small text-muted">
+        The products could not be loaded.{" "}
+        <button type="button" onClick={() => void query.refetch()} className="font-semibold text-primary hover:underline">
+          Try again
+        </button>
+      </p>
+    ) : (
+      <div aria-busy="true" aria-label="Loading the products" className="grid gap-5 sm:grid-cols-2">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="h-64 animate-pulse rounded-lg bg-card" />
+        ))}
+      </div>
+    );
+  }
+
+  const pageCount = Math.ceil(data.total / PAGE_SIZE);
+  return (
+    <section aria-label="Products found" className="flex min-w-0 flex-col gap-4">
+      <SearchExplainNotice
+        explain={data.explain}
+        total={data.total}
+        cap={data.filters.max_price_used}
+        onShowAboveCap={(amount) => router.push(`/search?${toSearchParams(searchWithAmount(data, amount)).toString()}`)}
+      />
+      <p className="text-small text-muted">
+        {data.total} {data.total === 1 ? "product" : "products"} · prices and verdicts are today&rsquo;s.
+      </p>
+      <div className="grid gap-5 sm:grid-cols-2">
+        {data.items.map((product) => (
+          <ProductCard key={product.id} product={product} showVerdict={data.has_budget} />
+        ))}
+      </div>
+      {pageCount > 1 ? (
+        <nav aria-label="Result pages" className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+          <Button className="w-full sm:w-36" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>
+            Previous
+          </Button>
+          <p className="text-small text-muted">
+            Page {page} of {pageCount}
+          </p>
+          <Button className="w-full sm:w-36" disabled={page >= pageCount} onClick={() => setPage((current) => current + 1)}>
+            Next
+          </Button>
+        </nav>
+      ) : null}
+    </section>
   );
 }
 
@@ -168,7 +237,9 @@ export function SearchHistoryDetailClient({ searchId }: { searchId: number }) {
         }
       />
 
-      {search.results.length === 0 ? (
+      {canRerun ? (
+        <AllResults searchId={searchId} />
+      ) : search.results.length === 0 ? (
         <section className="rounded-lg border border-line bg-surface px-6 py-12 text-center">
           <h2 className="font-display text-heading-3 text-ink">No products were found</h2>
           <p className="mx-auto mt-2 max-w-lg text-body text-muted">

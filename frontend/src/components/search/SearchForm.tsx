@@ -250,7 +250,7 @@ export function SearchForm({ initial }: { initial: SearchParamsState }) {
           <ChevronDownIcon className={`size-5 transition-transform ${filtersOpen ? "rotate-180" : ""}`} />
         </button>
 
-        <div id={filtersId} className={`${filtersOpen ? "flex" : "hidden"} flex-col gap-5 sm:flex`}>
+        <div id={filtersId} className={`${filtersOpen ? "flex" : "hidden"} flex-col gap-5 sm:flex [&>*]:shrink-0`}>
           {/* 1. New products or products already found */}
           <fieldset className="min-w-0">
             <legend className="text-small font-semibold text-ink">What to search</legend>
@@ -326,10 +326,10 @@ export function SearchForm({ initial }: { initial: SearchParamsState }) {
           </div>
 
           {/* 4. Shops */}
-          <fieldset className="min-w-0" aria-describedby={`${shopsLegendId}-error`}>
-            <legend id={shopsLegendId} className="text-small font-semibold text-ink">
+          <div role="group" aria-labelledby={shopsLegendId} aria-describedby={`${shopsLegendId}-error`} className="min-w-0">
+            <p id={shopsLegendId} className="text-small font-semibold text-ink">
               Shops
-            </legend>
+            </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {shops.length === 0 ? (
                 <p className="text-small text-muted">{shopsQuery.isPending ? "Loading shops…" : "No shop is available right now."}</p>
@@ -363,11 +363,11 @@ export function SearchForm({ initial }: { initial: SearchParamsState }) {
                 Up to 3 shops are read live for each search. The others are listed after the search, and their saved products are still shown.
               </p>
             ) : null}
-            <details className="mt-3 rounded-md border border-line px-4 py-3">
+            <details className="mt-3 block rounded-md border border-line px-4 py-3">
               <summary className="cursor-pointer text-small font-semibold text-primary">Add a shop by link</summary>
               <AddShopLink className="mt-3" label="Shop website" onAdded={handleShopAdded} />
             </details>
-          </fieldset>
+          </div>
 
           {/* Match */}
           <div className="grid gap-4 sm:grid-cols-2">

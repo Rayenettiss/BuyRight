@@ -2090,6 +2090,28 @@ export interface components {
             /** Shop Tasks */
             shop_tasks: components["schemas"]["ShopTaskRead"][];
         };
+        /**
+         * SearchExplainRead
+         * @description Why the list is short or not what was asked. Computed by rules, no AI.
+         */
+        SearchExplainRead: {
+            /** Read Count */
+            read_count?: number | null;
+            /**
+             * Missing Words
+             * @default []
+             */
+            missing_words: string[];
+            /**
+             * Above Cap Count
+             * @default 0
+             */
+            above_cap_count: number;
+            /** Above Cap Min Price */
+            above_cap_min_price?: string | null;
+            /** Above Cap Max Price */
+            above_cap_max_price?: string | null;
+        };
         /** SearchFiltersRead */
         SearchFiltersRead: {
             /** Shop Ids */
@@ -2101,6 +2123,25 @@ export interface components {
             /** Max Price Used */
             max_price_used: string | null;
             max_price_source: components["schemas"]["MaxPriceSource"];
+            /** Category Id */
+            category_id?: number | null;
+            /** Min Price */
+            min_price?: string | null;
+            /**
+             * Include Brands
+             * @default []
+             */
+            include_brands: string[];
+            /**
+             * Exclude Brands
+             * @default []
+             */
+            exclude_brands: string[];
+            /**
+             * Must Have
+             * @default []
+             */
+            must_have: string[];
         };
         /** SearchHistoryDetail */
         SearchHistoryDetail: {
@@ -2182,6 +2223,13 @@ export interface components {
             has_budget: boolean;
             filters: components["schemas"]["SearchFiltersRead"];
             live?: components["schemas"]["LiveScanRead"] | null;
+            /**
+             * @default {
+             *       "missing_words": [],
+             *       "above_cap_count": 0
+             *     }
+             */
+            explain: components["schemas"]["SearchExplainRead"];
         };
         /** SearchRequest */
         SearchRequest: {
@@ -2396,6 +2444,12 @@ export interface components {
              * @default 0
              */
             progress_pct: number;
+            /**
+             * Source
+             * @default live
+             * @enum {string}
+             */
+            source: "live" | "saved";
         };
         /**
          * ShopTaskStatus

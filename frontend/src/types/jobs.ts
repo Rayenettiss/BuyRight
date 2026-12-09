@@ -8,6 +8,8 @@ export interface ShopTask {
   status: ShopTaskStatus;
   products_found: number;
   error_message: string | null;
+  /** "saved": not read live (failed or off); its saved products are used. */
+  source?: "live" | "saved";
   started_at: string | null;
   finished_at: string | null;
   /** Real progress of this shop, 0 to 100. */

@@ -18,3 +18,6 @@ export type SearchHistoryItem = components["schemas"]["SearchHistoryItem"];
 export type SearchHistoryPage = components["schemas"]["SearchHistoryPage"];
 export type SearchHistoryDetail = components["schemas"]["SearchHistoryDetail"];
 export type SearchResultItem = components["schemas"]["SearchResultItem"];
+
+/** Why a search has few results or not what was asked (rules, no AI). */
+export type SearchExplain = components["schemas"]["SearchExplainRead"];
