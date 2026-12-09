@@ -89,6 +89,30 @@ class InstalmentOptionRead(BaseModel):
     total: Decimal
 
 
+class AffordabilityRead(BaseModel):
+    # now | payday | saving | limit_reset | limit_too_low | cannot_save | no_payday
+    code: str
+    date: date_type | None = None
+    months: int | None = None  # paydays to wait (0: now)
+    text: str
+
+
+class InstalmentSimulationRead(BaseModel):
+    months: int
+    monthly_amount: Decimal
+    total: Decimal
+    first_payment_on: date_type
+    last_payment_on: date_type
+    within_max_instalment: bool
+    within_available: bool
+    within_monthly_limit: bool
+    within_remainder: bool
+    fits: bool
+    # max_instalment_not_set | max_instalment | available | monthly_limit | remainder
+    blocked_by: str | None = None
+    text: str
+
+
 class ProductDetail(BaseModel):
     id: int
     catalog_key: str
@@ -112,6 +136,9 @@ class ProductDetail(BaseModel):
     # Still older than 24 hours after this request: the shop could not be asked.
     price_stale: bool = False
     has_budget: bool
+    # None: no budget (rule 20) or no available offer. Detail only, not on list cards.
+    affordable_from: AffordabilityRead | None = None
+    instalment_simulation: list[InstalmentSimulationRead] = []
 
 # ── Advice (GET /products/{id}/advice) ───────────────────────────────
 

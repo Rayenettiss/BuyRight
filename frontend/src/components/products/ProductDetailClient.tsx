@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PageContainer } from "@/components/app/PageContainer";
 import { AdvicePanel } from "@/components/products/AdvicePanel";
 import { GoToShopButton } from "@/components/products/GoToShopButton";
+import { InstalmentSimulation } from "@/components/products/InstalmentSimulation";
 import { VerdictBadge } from "@/components/products/VerdictBadge";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { getProductDetail } from "@/lib/api/products";
@@ -152,6 +153,18 @@ function Specifications({ specifications }: { specifications: ProductDetail["spe
   );
 }
 
+function affordableFromLabel(affordable: NonNullable<ProductDetail["affordable_from"]>): string {
+  if (affordable.code === "now") return "Today";
+  if (!affordable.date) return "Not yet";
+  const [year, month, day] = affordable.date.split("-").map(Number);
+  // A local date: new Date("YYYY-MM-DD") is UTC and can show the day before.
+  return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 function VerdictSection({ product }: { product: ProductDetail }) {
   const verdict = toVerdictStatus(product.verdict);
 
@@ -186,6 +199,15 @@ function VerdictSection({ product }: { product: ProductDetail }) {
               {product.cash_allowed ? "Possible" : "Not possible"}
             </dd>
           </div>
+          {product.affordable_from ? (
+            <div className="rounded-md border border-line px-4 py-3 sm:col-span-2">
+              <dt className="text-label text-muted">Affordable from</dt>
+              <dd className="mt-1 text-body font-semibold text-ink">
+                {affordableFromLabel(product.affordable_from)}
+              </dd>
+              <p className="mt-1 text-small text-muted">{product.affordable_from.text}</p>
+            </div>
+          ) : null}
           {product.months_to_save !== null ? (
             <div className="rounded-md border border-line px-4 py-3">
               <dt className="text-label text-muted">Estimated time to save</dt>
@@ -314,6 +336,9 @@ function ProductDetailView({ product }: { product: ProductDetail }) {
         <ProductImage product={product} />
         <div className="flex flex-col gap-5">
           <VerdictSection product={product} />
+          {product.instalment_simulation.length > 0 ? (
+            <InstalmentSimulation plans={product.instalment_simulation} />
+          ) : null}
           <ScoreSection product={product} />
         </div>
       </div>

@@ -3,6 +3,8 @@ logged-in user's verdict, filterable by category, shop and verdict, sortable
 by verdict (rule 14), price or score. Each product also carries its
 recommendation score, breakdown and reasons (rule 15)."""
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Path, Query
 from qdrant_client import QdrantClient
 from sqlalchemy.orm import Session
@@ -16,9 +18,11 @@ from app.routers.offers import get_offer_checker
 from app.schemas.catalog import OfferRead, ShopRead
 from app.schemas.products import (
     AdviceFactRead,
+    AffordabilityRead,
     AlternativeRead,
     BlockerRead,
     InstalmentOptionRead,
+    InstalmentSimulationRead,
     ProductAdvice,
     ProductDetail,
     ProductListItem,
@@ -29,7 +33,7 @@ from app.schemas.products import (
     SpecDifferenceRead,
 )
 from app.services import advice as advice_service
-from app.services import offer_check
+from app.services import affordability, offer_check
 from app.services import products as service
 from app.services.embedder import Embedder
 from app.services.explainer import GeminiExplainer, explain, get_explainer
@@ -154,6 +158,9 @@ def get_product(
     item, has_budget = found
     product, result = item.product, item.result
     instalment = result.feasible_instalment
+    affordable, simulation = (
+        affordability.for_user(user, item, date.today()) if has_budget else (None, [])
+    )
     return ProductDetail(
         id=product.id,
         catalog_key=product.catalog_key,
@@ -184,6 +191,19 @@ def get_product(
         last_seen_at=service.last_seen_at(product),
         price_stale=item.best_offer is not None and offer_check.is_stale(item.best_offer),
         has_budget=has_budget,
+        affordable_from=(
+            AffordabilityRead(
+                code=str(affordable.code),
+                date=affordable.on,
+                months=affordable.months,
+                text=affordable.text,
+            )
+            if affordable
+            else None
+        ),
+        instalment_simulation=[
+            InstalmentSimulationRead(**vars(s)) for s in simulation
+        ],
     )
 
 @router.get("/{product_id}/advice", response_model=ProductAdvice)
