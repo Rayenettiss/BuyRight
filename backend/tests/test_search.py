@@ -665,6 +665,59 @@ def test_explain_looks_in_the_specifications(db, me, catalog):
     assert explain.missing_words == []
 
 
+def _breakdown_sum(explain):
+    return (
+        (explain.other_category_count or 0)
+        + explain.excluded_by_filters_count
+        + explain.above_cap_count
+        + explain.not_close_enough_count
+        + explain.hidden_by_verdict_count
+        + (explain.shown_count or 0)
+    )
+
+
+def test_breakdown_adds_up_with_category_cap_and_low_relevance(db, me, catalog):
+    _explain_catalog(db, catalog)
+    outcome = _fresh_explain(
+        db, me, q="laptop rtx", category_id=catalog["laptops"].id, max_price=Decimal("3500"),
+        min_similarity=0.5,
+    )
+    explain = outcome.explain
+    assert explain.other_category_count >= 1  # the phone and the catalog's other categories
+    assert explain.above_cap_count == 2 and explain.above_cap_total >= 2
+    assert explain.shown_count == outcome.total == 2
+    assert explain.excluded_by_filters_count == 0
+    assert _breakdown_sum(explain) == explain.read_count
+
+
+def test_breakdown_counts_unrelated_products_as_not_close_enough(db, me, catalog):
+    _explain_catalog(db, catalog)
+    outcome = _fresh_explain(db, me, q="laptop rtx", max_price=Decimal("3500"), min_similarity=0.5)
+    explain = outcome.explain
+    assert explain.other_category_count == 0
+    assert explain.not_close_enough_count >= 1  # the phone: not a laptop
+    assert explain.shown_count == outcome.total
+    assert _breakdown_sum(explain) == explain.read_count
+
+
+def test_breakdown_counts_brand_and_minimum_price_filters_once(db, me, catalog):
+    _explain_catalog(db, catalog)
+    outcome = _fresh_explain(
+        db, me, q="laptop rtx", max_price=Decimal("3500"), min_price=Decimal("3000"),
+        exclude_brands=["Acme"], min_similarity=0.5,
+    )
+    explain = outcome.explain
+    assert explain.excluded_by_filters_count >= 4  # every Acme product
+    assert explain.shown_count == 0
+    assert _breakdown_sum(explain) == explain.read_count
+
+
+def test_breakdown_is_empty_outside_mode_new(db, me, catalog):
+    _explain_catalog(db, catalog)
+    explain = search_service.run_search(db, me[0], q="laptop rtx").explain
+    assert explain.read_count is None and explain.shown_count is None
+
+
 def test_explain_is_in_the_post_and_get_responses_without_a_new_row(client, db, me, catalog):
     _explain_catalog(db, catalog)
     first = _post(client, me[1], q="laptop rtx", max_price=3500).json()

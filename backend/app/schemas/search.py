@@ -138,6 +138,16 @@ class SearchExplainRead(BaseModel):
     above_cap_count: int = 0
     above_cap_min_price: Decimal | None = None
     above_cap_max_price: Decimal | None = None
+    # Where the fresh products read went (mode "new", else null/0): each product is
+    # counted once, in the first reason that drops it. other_category_count +
+    # excluded_by_filters_count + above_cap_count + not_close_enough_count +
+    # hidden_by_verdict_count + shown_count = read_count.
+    other_category_count: int | None = None
+    excluded_by_filters_count: int = 0
+    above_cap_total: int = 0
+    not_close_enough_count: int = 0
+    hidden_by_verdict_count: int = 0
+    shown_count: int | None = None
 
 
 class SearchPage(BaseModel):

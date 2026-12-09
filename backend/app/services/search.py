@@ -110,6 +110,14 @@ class SearchExplain:
     above_cap_count: int = 0  # matching products above the price cap
     above_cap_min_price: Decimal | None = None
     above_cap_max_price: Decimal | None = None
+    # Where the fresh products read went (mode NEW). Each product is counted once,
+    # in the first reason that drops it; the parts add up to read_count.
+    other_category_count: int | None = None  # outside the chosen category
+    excluded_by_filters_count: int = 0  # brand, must-have or minimum price
+    above_cap_total: int = 0  # every product above the cap, matching or not
+    not_close_enough_count: int = 0  # under the cap but too far from the words
+    hidden_by_verdict_count: int = 0  # matched, hidden by a verdict filter
+    shown_count: int | None = None  # = total
 
 
 # ── Text matching ────────────────────────────────────────────────────
@@ -408,17 +416,10 @@ def run_search(
     candidates: list[RatedProduct] = []
     over_cap: set[int] = set()
     read_count = 0
+    other_category = 0
+    excluded = 0
     for item in rated_all:
-        if category_id is not None and item.product.category_id != category_id:
-            continue
         if only_product_ids is not None and item.product.id not in only_product_ids:
-            continue
-        brand = fold(item.product.brand or "")
-        if keep_brands and brand not in keep_brands:
-            continue
-        if brand in drop_brands:
-            continue
-        if not has_must_have(item.product, spec_terms):
             continue
         in_scope = set(shops)
         if fresh_since is not None:
@@ -431,12 +432,26 @@ def run_search(
             }
         if not in_scope:
             continue
+        if category_id is not None and item.product.category_id != category_id:
+            read_count += 1
+            other_category += 1
+            continue
+        brand = fold(item.product.brand or "")
+        if (
+            (keep_brands and brand not in keep_brands)
+            or brand in drop_brands
+            or not has_must_have(item.product, spec_terms)
+        ):
+            read_count += 1
+            excluded += 1
+            continue
         scoped = rate(item.product, ctx, shop_ids=in_scope)
         if scoped.best_offer is None:
             continue
         price = scoped.best_offer.price
         read_count += 1
         if low is not None and price < low:
+            excluded += 1
             continue
         if high is not None and price > high:
             over_cap.add(item.product.id)  # matched with the others, shown only in the notice
@@ -460,9 +475,21 @@ def run_search(
         [item for item in matched_all if item.product.id in over_cap],
         read_count if search_mode is SearchMode.NEW else None,
     )
+    before_verdicts = len(matched)
     if verdicts:
         wanted = set(verdicts)
         matched = [item for item in matched if item.result.verdict in wanted]
+    if search_mode is SearchMode.NEW:
+        explain.other_category_count = other_category
+        explain.excluded_by_filters_count = excluded
+        explain.above_cap_total = len(over_cap)
+        explain.hidden_by_verdict_count = before_verdicts - len(matched)
+        explain.shown_count = len(matched)
+        explain.not_close_enough_count = max(
+            0,
+            read_count - other_category - excluded - explain.above_cap_count
+            - explain.hidden_by_verdict_count - explain.shown_count,
+        )
 
     if sort is None:
         sort = ProductSort.RELEVANCE if search_mode is SearchMode.NEW else ProductSort.VERDICT
@@ -589,6 +616,12 @@ def _explain_snapshot(explain: SearchExplain) -> dict:
         "above_cap_count": explain.above_cap_count,
         "above_cap_min_price": str(explain.above_cap_min_price) if explain.above_cap_min_price is not None else None,
         "above_cap_max_price": str(explain.above_cap_max_price) if explain.above_cap_max_price is not None else None,
+        "other_category_count": explain.other_category_count,
+        "excluded_by_filters_count": explain.excluded_by_filters_count,
+        "above_cap_total": explain.above_cap_total,
+        "not_close_enough_count": explain.not_close_enough_count,
+        "hidden_by_verdict_count": explain.hidden_by_verdict_count,
+        "shown_count": explain.shown_count,
     }
 
 
@@ -601,6 +634,12 @@ def _apply_snapshot(explain: SearchExplain, raw: dict | None) -> None:
     low, high = raw.get("above_cap_min_price"), raw.get("above_cap_max_price")
     explain.above_cap_min_price = Decimal(low) if low is not None else None
     explain.above_cap_max_price = Decimal(high) if high is not None else None
+    explain.other_category_count = raw.get("other_category_count")
+    explain.excluded_by_filters_count = int(raw.get("excluded_by_filters_count") or 0)
+    explain.above_cap_total = int(raw.get("above_cap_total") or 0)
+    explain.not_close_enough_count = int(raw.get("not_close_enough_count") or 0)
+    explain.hidden_by_verdict_count = int(raw.get("hidden_by_verdict_count") or 0)
+    explain.shown_count = raw.get("shown_count")
 
 
 def _read_filters(search: SearchHistory) -> dict:
