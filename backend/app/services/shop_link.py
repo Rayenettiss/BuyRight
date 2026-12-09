@@ -264,6 +264,8 @@ def trial_read(
                 "the site asks robots to wait too long between pages for a quick check."
             ) from None
         except RobotsUnavailable as exc:
+            if isinstance(exc.__cause__, RedirectRefused):
+                raise ShopLinkRefused("the site sends us to another website or port.") from None
             if exc.refused:
                 raise ShopLinkRefused("the site refused our reader.") from None
             raise ShopLinkRefused(
@@ -403,15 +405,12 @@ def _add_shop_link(
                     f"with a name and a price (we need {MIN_PRODUCTS})."
                 )
     except IntegrityError:
-        # The same domain or slug was added at the same moment.
-        db.rollback()
+        # The same domain or slug was added at the same moment (the savepoint is
+        # already rolled back; the rest of the session is untouched).
         other = match_shop(db, link.domain)
         if other is None:
             raise ShopLinkRefused("we could not save it. Try again.") from None
         return _existing(db, user, other)
-    except ShopLinkRefused:
-        db.rollback()
-        raise
 
     _add_to_user(db, user, shop)
     return ShopLinkOutcome("added", shop, saved, ids)
