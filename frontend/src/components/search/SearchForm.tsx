@@ -383,7 +383,7 @@ export function SearchForm({ initial }: { initial: SearchParamsState }) {
                   <label key={option.value} className="relative cursor-pointer">
                     <input type="radio" value={option.value} className="peer sr-only" {...register("match")} />
                     <span
-                      className={`flex min-h-9 min-w-24 items-center justify-center rounded-sm px-4 text-small font-semibold transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-focus ${
+                      className={`flex min-h-10 min-w-24 items-center justify-center rounded-sm px-4 text-small font-semibold transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-focus ${
                         match === option.value ? "bg-surface text-ink shadow-card" : "text-ink-secondary hover:text-ink"
                       }`}
                     >
@@ -407,7 +407,7 @@ export function SearchForm({ initial }: { initial: SearchParamsState }) {
                   step={0.05}
                   value={similarity ?? 0.5}
                   onChange={(event) => setValue("minSimilarity", Number(event.target.value), { shouldDirty: true })}
-                  className="mt-2 h-6 w-full accent-primary"
+                  className="mt-2 h-10 w-full accent-primary"
                 />
                 <div className="flex justify-between text-small text-muted">
                   <span>Broad</span>

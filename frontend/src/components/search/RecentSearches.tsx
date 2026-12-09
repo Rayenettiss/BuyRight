@@ -32,7 +32,7 @@ export function SearchAgainLink({ item }: { item: SearchHistoryItem }) {
       href={href}
       aria-label={`Search again for "${item.label}"`}
       title="Search again"
-      className="shrink-0 rounded-md p-2 text-muted transition-colors hover:bg-page hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-page hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       <RefreshIcon className="size-4" />
     </Link>
@@ -86,7 +86,7 @@ export function RecentSearches({ compact = false }: { compact?: boolean }) {
             type="button"
             onClick={() => clearMutation.mutate()}
             disabled={clearMutation.isPending}
-            className="text-small font-semibold text-primary hover:underline disabled:opacity-60"
+            className="inline-flex min-h-10 items-center text-small font-semibold text-primary hover:underline disabled:opacity-60"
           >
             {clearMutation.isPending ? "Clearing…" : "Clear history"}
           </button>

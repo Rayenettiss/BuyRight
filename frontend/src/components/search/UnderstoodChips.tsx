@@ -9,7 +9,7 @@ import type { SearchParamsState } from "@/lib/search/params";
 
 const CATEGORIES_KEY = ["catalog", "categories"] as const;
 const CHIP =
-  "inline-flex min-h-9 items-center gap-1 rounded-pill border border-line bg-selected pl-3 pr-1 text-small font-semibold text-ink";
+  "inline-flex min-h-10 items-center gap-1 rounded-pill border border-line bg-selected pl-3 pr-0 text-small font-semibold text-ink";
 
 /**
  * "We understood:" the constraints read from the user's sentence, shown above the
@@ -71,7 +71,7 @@ export function UnderstoodChips({
                       }
                     }}
                     onBlur={() => setEditing(false)}
-                    className="h-7 w-24 rounded-sm border border-line bg-surface px-2 text-small text-ink focus:border-focus focus:outline-none"
+                    className="h-10 w-24 rounded-sm border border-line bg-surface px-2 text-small text-ink focus:border-focus focus:outline-none"
                   />
                 ) : isPrice ? (
                   <button type="button" title="Click to change the price" onClick={() => startEdit(chip)} className="py-1 hover:underline">
@@ -84,7 +84,7 @@ export function UnderstoodChips({
                   type="button"
                   aria-label={`Remove ${chip.label}`}
                   onClick={() => onChange(withoutChip(state, chip))}
-                  className="flex size-7 items-center justify-center rounded-pill text-ink-secondary hover:bg-page hover:text-ink"
+                  className="flex size-10 items-center justify-center rounded-pill text-ink-secondary hover:bg-page hover:text-ink"
                 >
                   <span aria-hidden="true">×</span>
                 </button>

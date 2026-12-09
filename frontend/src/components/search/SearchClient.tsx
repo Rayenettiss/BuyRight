@@ -284,7 +284,7 @@ function SearchResults({ state, shopNames }: { state: SearchParamsState; shopNam
                 type="button"
                 aria-pressed={selected}
                 onClick={() => changeFilter(value)}
-                className={`min-h-9 rounded-pill border px-4 text-small font-semibold transition-colors ${
+                className={`min-h-10 rounded-pill border px-4 text-small font-semibold transition-colors ${
                   selected ? "border-ink bg-selected text-ink" : "border-line bg-surface text-ink-secondary hover:bg-page"
                 }`}
               >
@@ -367,7 +367,7 @@ function PopularSearches() {
           <li key={label}>
             <Link
               href={searchHref(label)}
-              className="inline-flex min-h-9 items-center rounded-pill border border-line bg-surface px-5 text-small font-semibold text-ink-secondary transition-colors hover:bg-page"
+              className="inline-flex min-h-10 items-center rounded-pill border border-line bg-surface px-5 text-small font-semibold text-ink-secondary transition-colors hover:bg-page"
             >
               {label}
             </Link>
