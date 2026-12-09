@@ -32,6 +32,7 @@ from app.core.db import SessionLocal
 from app.core.embedding import get_embedder
 from app.core.qdrant import get_qdrant
 from app.models.catalog import Product, ProductOffer, Shop
+from app.models.enums import ShopReader
 from app.models.jobs import JobKind, JobStatus, ScrapeJob, ShopTask, ShopTaskStatus
 from app.models.profile import Category
 from app.services.indexer import index_products
@@ -54,6 +55,12 @@ ADAPTERS: dict[str, tuple[str, str]] = {
     "electro-tounes": ("scripts.adapters.electro_tounes", "ElectroTounesAdapter"),
 }
 
+
+def has_live_reader(slug: str, reader: ShopReader | str) -> bool:
+    """A shop can be read live when a user added it (generic reader) or it has an adapter."""
+    return reader == ShopReader.WEB_CATALOG or slug in ADAPTERS
+
+
 @dataclass(frozen=True)
 class ScanOptions:
     """What a live read of one shop should fetch."""
@@ -66,6 +73,9 @@ class ScanOptions:
     #: or None)), ("skipped", (url, reason)), ("stopped", reason). The runner uses
     #: it to save each product as soon as it is read.
     on_progress: Callable[[str, object], None] | None = None
+    #: How the shop is read (ShopReader) and where, for shops added by link.
+    reader: str = ShopReader.BUILTIN
+    base_url: str | None = None
 
 #: Index the products read so far every this many products or seconds.
 INDEX_EVERY_PRODUCTS = 8
@@ -82,9 +92,26 @@ _STOPWORDS = {"pour", "avec", "sans", "the", "and", "for", "with", "une", "des",
 
 def default_adapter_factory(slug: str, options: ScanOptions | None = None) -> AbstractContextManager:
     """The live adapter of a shop (raises LookupError when the shop has none)."""
+    options = options or ScanOptions()
+    if options.reader == ShopReader.WEB_CATALOG and options.base_url:
+        # A shop a user added: the generic reader, every request behind the SSRF
+        # guard. Checked first, so such a shop is never read unguarded.
+        from app.core.safe_http import GuardedTransport
+        from scripts.adapters.web_catalog import WebCatalogAdapter
+
+        return WebCatalogAdapter(
+            shop_slug=slug,
+            base_url=options.base_url,
+            transport=GuardedTransport(),
+            max_pages=options.max_products,
+            time_budget=options.time_budget,
+            prefer_keywords=options.prefer_keywords,
+            skip_urls=options.skip_urls,
+            on_progress=options.on_progress,
+            max_retry_after=10.0,
+        )
     if slug not in ADAPTERS:
         raise LookupError(f"No live adapter for {slug}")
-    options = options or ScanOptions()
     module_name, class_name = ADAPTERS[slug]
     adapter_class = getattr(importlib.import_module(module_name), class_name)
     return adapter_class(
@@ -256,6 +283,13 @@ def _save_collected(
             saved += 1
     db.flush()
     return saved, [p.id for p in saved_products.values()]
+
+
+def save_collected_ids(
+    db: Session, shop: Shop, products: list, offers: list
+) -> tuple[int, list[int]]:
+    """save_collected, also returning the ids of the products saved (for indexing)."""
+    return _save_collected(db, shop, products, offers)
 
 
 def save_collected(db: Session, shop: Shop, products: list, offers: list) -> int:
@@ -485,7 +519,10 @@ def _run_task(
                 else scan_options(db, task.job.user_id, shop.id)
             )
             live = _LiveSaver(db, shop, task, indexer)
-            with adapter_factory(shop.slug, replace(options, on_progress=live)) as adapter:
+            with adapter_factory(
+                shop.slug,
+                replace(options, on_progress=live, reader=shop.reader, base_url=shop.base_url),
+            ) as adapter:
                 products, offers = adapter.products(), adapter.offers()
             # Saving again what the events already saved changes nothing (upserts);
             # an adapter that sends no events is saved here.
