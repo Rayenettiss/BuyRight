@@ -21,7 +21,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
-from urllib.parse import unquote, urljoin, urlparse
+from typing import ClassVar
+from urllib.parse import quote_plus, unquote, urldefrag, urljoin, urlparse
 from urllib.robotparser import RobotFileParser
 
 import httpx
@@ -41,6 +42,17 @@ MAX_RETRY_AFTER = 60.0
 MAX_SITEMAP_BYTES = 50 * 1024 * 1024
 #: Usual sitemap locations, tried (if robots.txt allows) when robots.txt declares none.
 DEFAULT_SITEMAPS = ("/sitemap.xml", "/sitemap_index.xml", "/1_index_sitemap.xml")
+#: Product pages of a PrestaShop shop: a numeric id slug and .html.
+PRODUCT_URL_RE = re.compile(r"(?:^|/)\d+-[^/]+\.html$")
+#: Longest search text sent to a shop's own search page.
+MAX_SEARCH_QUERY_CHARS = 100
+#: Query words too generic to tell one product from another in a URL slug.
+GENERIC_QUERY_WORDS = frozenset({
+    "pour", "avec", "sans", "the", "and", "for", "with", "une", "des", "les", "plus",
+    "new", "neuf", "neuve", "used", "best", "good", "cheap", "pas", "cher", "prix",
+    "buy", "achat", "acheter", "product", "products", "produit", "produits",
+    "programming", "programmation", "work", "travail", "home", "maison",
+})
 HEADERS = {
     "User-Agent": USER_AGENT,
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -147,6 +159,36 @@ class _PageParser(HTMLParser):
         elif self._text_target and tag not in ("title", "h1") and self._text_target not in ("title", "h1"):
             self.microdata[self._text_target] = re.sub(r"\s+", " ", " ".join(self._text_parts)).strip()
             self._text_target = None
+
+
+class _LinkParser(HTMLParser):
+    """The href of every <a> of a page, in order."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.hrefs: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            href = dict(attrs).get("href")
+            if href:
+                self.hrefs.append(href.strip())
+
+
+def product_links(html: str, page_url: str) -> list[str]:
+    """Product page URLs linked from a listing or search results page, in page order."""
+    parser = _LinkParser()
+    try:
+        parser.feed(html)
+    except (ValueError, AssertionError):
+        return []
+    links: dict[str, None] = {}
+    for href in parser.hrefs:
+        url = urldefrag(urljoin(page_url, href))[0]
+        parts = urlparse(url)
+        if parts.scheme in ("http", "https") and not parts.query and PRODUCT_URL_RE.search(unquote(parts.path)):
+            links[url] = None
+    return list(links)
 
 
 def _flatten_jsonld(node):
@@ -476,6 +518,13 @@ class WebCatalogAdapter:
     max_sitemaps: int = MAX_SITEMAPS
     max_retry_after: float = MAX_RETRY_AFTER
     max_crawl_delay: float | None = None
+    #: What a live search looks for (empty: a first scan or a preload). When set
+    #: the shop's own search page is used first if the adapter has a search_path,
+    #: and the sitemap walk reads only URLs that mention a query word.
+    search_query: str = ""
+    #: The shop's search page, relative to base_url, with a {query} placeholder
+    #: (None: the shop has none known).
+    search_path: ClassVar[str | None] = None
 
     def __post_init__(self):
         # On Windows, Schannel trusts roots installed by system software such
@@ -683,20 +732,73 @@ class WebCatalogAdapter:
                 break
         return entries[:MAX_CANDIDATE_URLS]
 
+    @staticmethod
+    def _slug_text(url: str) -> str:
+        slug = unicodedata.normalize("NFKD", unquote(urlparse(url).path)).casefold()
+        return "".join(c for c in slug if not unicodedata.combining(c)).replace("-", " ").replace("_", " ")
+
     def _url_priority(self, url: str) -> int:
         """How many preferred keywords a product URL mentions (accents ignored)."""
         if not self.prefer_keywords:
             return 0
-        slug = unicodedata.normalize("NFKD", unquote(urlparse(url).path)).casefold()
-        slug = "".join(c for c in slug if not unicodedata.combining(c)).replace("-", " ").replace("_", " ")
+        slug = self._slug_text(url)
         return sum(1 for word in self.prefer_keywords if word and word in slug)
 
-    def _sitemap_urls(self):
-        """Product URLs to fetch: preferred ones first, then the most recent."""
+    def _search_keywords(self) -> tuple[str, ...]:
+        """Query words (3+ letters, not generic) a product URL must mention in a search."""
+        return tuple(
+            word for word in self.prefer_keywords if len(word) >= 3 and word not in GENERIC_QUERY_WORDS
+        )
+
+    def _sitemap_urls(self, *, only_matching: bool = False):
+        """Product URLs to fetch: preferred ones first, then the most recent.
+
+        With only_matching (a live search) a URL must mention a query word:
+        unrelated products are never read to fill the quota.
+        """
         entries = [(url, lastmod) for url, lastmod in self._sitemap_entries() if url not in self.skip_urls]
+        if only_matching:
+            words = self._search_keywords()
+            entries = [e for e in entries if any(word in self._slug_text(e[0]) for word in words)]
         entries.sort(key=lambda item: item[1], reverse=True)  # newest lastmod first (stable)
         entries.sort(key=lambda item: self._url_priority(item[0]), reverse=True)
         return [url for url, _ in entries[: self.max_pages]]
+
+    def _search_page_urls(self) -> list[str] | None:
+        """Product URLs on the shop's own search results page.
+
+        None when the shop has no known search page, robots.txt does not allow it,
+        it cannot be read or it lists no product (the caller then walks the sitemap).
+        An empty list means products were found but all were read recently.
+        """
+        query = " ".join(self.search_query.split())[:MAX_SEARCH_QUERY_CHARS]
+        if not query or not self.search_path:
+            return None
+        url = urljoin(self.base_url, self.search_path.format(query=quote_plus(query)))
+        if not self._allowed(url):
+            logger.info("%s: search page disallowed by robots.txt", self.shop_slug)
+            return None
+        try:
+            response = self._get(url)
+        except CollectionError as exc:
+            if any(f"{status} " in str(exc) for status in (403, 429)):
+                raise
+            logger.warning("Search page of %s unavailable: %s", self.shop_slug, exc)
+            return None
+        links = [u for u in product_links(response.text, str(response.url)) if self._same_site(u)]
+        if not links:
+            return None
+        links = [u for u in links if u not in self.skip_urls]
+        links.sort(key=self._url_priority, reverse=True)  # stable: the shop's order otherwise
+        return links[: self.max_pages]
+
+    def _candidate_urls(self):
+        if not self.search_query:
+            return self._sitemap_urls()
+        found = self._search_page_urls()
+        if found is not None:
+            return found
+        return self._sitemap_urls(only_matching=True)
 
     def _collect(self):
         if self._cache is not None:
@@ -704,7 +806,7 @@ class WebCatalogAdapter:
         products, offers = {}, {}
         started = time.monotonic()
         report = self.on_progress or (lambda _kind, _detail: None)
-        urls = self._sitemap_urls()
+        urls = self._candidate_urls()
         report("plan", len(urls))
         for url in urls:
             if self.time_budget is not None and time.monotonic() - started > self.time_budget:
