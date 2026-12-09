@@ -8,19 +8,22 @@ import { BudgetStep } from "@/components/onboarding/steps/BudgetStep";
 import { FinancesStep } from "@/components/onboarding/steps/FinancesStep";
 import { PreferencesStep } from "@/components/onboarding/steps/PreferencesStep";
 import { DeleteAccountSection } from "./DeleteAccountSection";
+import { NotificationSettingsForm } from "./NotificationSettingsForm";
 
-type Section = "finances" | "budget" | "preferences" | "account";
+type Section = "finances" | "budget" | "preferences" | "notifications" | "account";
 
 const SECTIONS: { key: Section; label: string; href: string }[] = [
   { key: "finances", label: "Incomes & expenses", href: "/settings" },
   { key: "budget", label: "Budget & limit", href: "/settings?tab=budget" },
   { key: "preferences", label: "Shopping preferences", href: "/settings?tab=preferences" },
+  { key: "notifications", label: "Notifications", href: "/settings?tab=notifications" },
   { key: "account", label: "Account", href: "/settings?tab=account" },
 ];
 
 function sectionFromTab(tab: string | null): Section {
   if (tab === "budget") return "budget";
   if (tab === "preferences") return "preferences";
+  if (tab === "notifications") return "notifications";
   if (tab === "account") return "account";
   return "finances";
 }
@@ -71,10 +74,10 @@ export function SettingsClient() {
     <PageContainer>
       <PageHeader
         title="Settings"
-        description="Your money, your shopping and your account: change your incomes, budget, monthly limit, interests and shops at any time."
+        description="Your money and notifications"
       />
 
-      <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-2 border-b border-line">
+      <div role="tablist" aria-label="Settings" className="flex flex-wrap gap-2 border-b border-line">
         {SECTIONS.map((item, index) => {
           const active = section === item.key;
           return (
@@ -121,6 +124,8 @@ export function SettingsClient() {
             editing
             onComplete={() => setSaved({ section, message: "Saved. Your verdicts and advice now use these figures." })}
           />
+        ) : section === "notifications" ? (
+          <NotificationSettingsForm onSaved={() => setSaved({ section, message: "Saved. Your notification choices are updated." })} />
         ) : section === "account" ? (
           <DeleteAccountSection />
         ) : (

@@ -20,6 +20,7 @@ caught up), by ``scripts/run_payday_deposits.py`` and by the manual endpoint.
 from __future__ import annotations
 
 import calendar
+import logging
 from datetime import date
 from decimal import Decimal
 
@@ -31,6 +32,7 @@ from app.models.enums import WalletOperationType
 from app.models.profile import Budget, Instalment
 from app.models.user import User
 from app.models.wallet import PaydayDeposit, WalletTransaction
+from app.services import notifications
 from app.services.financial import (
     IncomeData,
     InstalmentData,
@@ -43,6 +45,8 @@ from app.services.financial import (
     total_income,
 )
 from app.services.onboarding import budget_is_set
+
+log = logging.getLogger(__name__)
 
 ZERO = Decimal("0")
 
@@ -223,13 +227,20 @@ def apply_payday_deposit(
         db.commit()
         db.refresh(deposit)
         db.refresh(user)
-        return deposit
     except IntegrityError:
         db.rollback()
         return None
     except Exception:
         db.rollback()
         raise
+
+    # A notification failure never breaks the deposit.
+    try:
+        notifications.notify_payday(db, user, deposit)
+    except Exception:
+        db.rollback()
+        log.warning("Payday notification failed for user %s", user.id, exc_info=True)
+    return deposit
 
 
 def run_payday_deposits(

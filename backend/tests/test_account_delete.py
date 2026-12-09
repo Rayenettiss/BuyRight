@@ -12,6 +12,7 @@ from app.core.security import create_access_token, create_refresh_token, hash_pa
 from app.models.catalog import Product, ProductOffer, Shop
 from app.models.enums import ShopReader, WalletOperationType
 from app.models.jobs import ScrapeJob, ShopTask
+from app.models.notification import Notification, NotificationType
 from app.models.profile import (
     Budget,
     Category,
@@ -80,6 +81,15 @@ def _add_rows(db, user: User, tag: str, catalog: dict) -> None:
         )
     )
     db.add(WishlistItem(user_id=user.id, product_id=catalog["product"].id, saved_price=Decimal("10")))
+    db.add(
+        Notification(
+            user_id=user.id,
+            type=NotificationType.PAYDAY,
+            title="Salary added to your wallet",
+            body="550 DT was added to your wallet on 01 December.",
+            dedupe_key="payday:2026-12",
+        )
+    )
     search = SearchHistory(user_id=user.id, query=f"{tag} phone", label=f"{tag} phone")
     db.add(search)
     db.flush()

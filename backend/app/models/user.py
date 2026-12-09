@@ -59,6 +59,11 @@ class User(TimestampMixin, Base):
         ARRAY(String(20)), server_default="{}", default=list
     )
 
+    # In-app notification switches (M7-03), all on by default.
+    notify_price_drop: Mapped[bool] = mapped_column(server_default="true", default=True)
+    notify_back_in_stock: Mapped[bool] = mapped_column(server_default="true", default=True)
+    notify_payday: Mapped[bool] = mapped_column(server_default="true", default=True)
+
     # Links to the other tables
     budget: Mapped[Budget | None] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"
