@@ -127,6 +127,7 @@ def test_when_the_live_read_fails_the_saved_products_are_used_and_the_task_says_
     assert task.status == ShopTaskStatus.COMPLETED
     assert task.products_found == 2  # the unavailable offer is not counted
     assert "Live scan unavailable" in task.error_message and "403" in task.error_message
+    assert "products already saved" in task.error_message
     assert db.get(ScrapeJob, job.id).status == JobStatus.COMPLETED
 
 
@@ -164,6 +165,7 @@ def test_a_read_that_returns_nothing_falls_back_to_the_saved_products(db, live, 
 
     task = _tasks(db, job)["scan-nothing"]
     assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 1
+    assert "Live scan unavailable" in task.error_message
     assert "no products" in task.error_message
 
 
@@ -178,7 +180,10 @@ def test_catalog_mode_never_calls_the_adapter(db, category):
     run_scan_job(job.id, session=db, adapter_factory=factory)
 
     task = _tasks(db, job)["scan-catalog-mode"]
+    # Catalog mode intentionally uses saved products (live scan disabled, not a live failure).
     assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 1
+    assert "Live scan disabled" in task.error_message
+    assert "products already saved" in task.error_message
 
 
 def test_a_shop_without_an_adapter_uses_the_saved_products(db, live, category):
@@ -188,7 +193,11 @@ def test_a_shop_without_an_adapter_uses_the_saved_products(db, live, category):
 
     run_scan_job(job.id, session=db)  # the real factory: this slug has no adapter
 
-    assert _tasks(db, job)["scan-no-adapter"].status == ShopTaskStatus.COMPLETED
+    task = _tasks(db, job)["scan-no-adapter"]
+    assert task.status == ShopTaskStatus.COMPLETED and task.products_found == 1
+    assert "Live scan unavailable" in task.error_message
+    assert "products already saved" in task.error_message
+    assert db.get(ScrapeJob, job.id).status == JobStatus.COMPLETED
 
 
 def test_products_of_an_unknown_category_go_to_accessories(db, category):

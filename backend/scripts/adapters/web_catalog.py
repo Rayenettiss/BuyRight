@@ -181,17 +181,17 @@ def _parse_price(value):
 
 #: Text patterns -> catalog category. Every target exists in seed_catalog's
 #: categories, so no collected product is dropped for an unknown category.
-#: Order matters: the first match wins (dishwasher before washing machine...).
+#: Order matters for the generic fallback pass (dishwasher before washing machine...).
 CATEGORY_PATTERNS = (
     (r"toner|cartouche|consommable", "Printer Consumables"),
-    (r"processeur|\bprocessors?\b|\bcpu\b|intel\s+core|amd\s+ryzen", "Processors"),
-    (r"carte graphique|graphics cards?|geforce|radeon|\bgpu\b", "Graphics Cards"),
     (r"lave[- ]vaisselle|dishwashers?", "Dishwashers"),
     (r"lave[- ]linge|machine a laver|seche[- ]linge|washing machines?", "Washing Machines"),
     (r"refrigerateur|frigo|congelateur|refrigerators?|freezers?", "Refrigerators"),
     (r"machine a cafe|cafetiere|expresso|espresso|coffee", "Coffee Machines"),
     (r"aspirateur|vacuum", "Vacuum Cleaners"),
     (r"micro[- ]?ondes|microwave|four electrique|mixeur|blender|robot (?:patissier|de cuisine|culinaire)|friteuse|air ?fryer|bouilloire|kettle|plaque de cuisson", "Kitchen Appliances"),
+    # Laptops/Desktop PCs kept here for scan_runner.interest_keywords() extraction;
+    # _category() classifies them earlier using structured form-factor rules.
     (r"laptop|pc portable|notebook|ordinateur portable|macbook|chromebook", "Laptops"),
     (r"desktop|pc de bureau|ordinateur de bureau|all[- ]in[- ]one|unite centrale", "Desktop PCs"),
     (r"souris|\bmouse\b|clavier|\bkeyboard\b|webcam|\bperipherals\b", "Peripherals"),
@@ -205,33 +205,131 @@ CATEGORY_PATTERNS = (
     (r"imprimante|\bprinters?\b", "Printers"),
     (r"televiseur|television|\btvs?\b|qled|oled|mini led|smart tv", "TVs"),
     (r"console|playstation|xbox|nintendo switch|gaming consoles?", "Gaming Consoles"),
+    # Components stay last (a laptop mentioning a CPU is a laptop); kept here so
+    # scan_runner.interest_keywords() can still extract their search words.
+    (r"processeur|\bprocessors?\b|\bcpu\b|intel\s+core|amd\s+ryzen", "Processors"),
+    (r"carte graphique|graphics cards?|geforce|radeon|\bgpu\b", "Graphics Cards"),
 )
+
+# Whole-computer form factors. A laptop/desktop mentioning CPU/GPU specs is still a computer.
+_LAPTOP_RE = re.compile(
+    r"laptop|pc portable|notebook|ordinateur portable|macbook|chromebook|ultrabook|portable gamer",
+    re.I,
+)
+_DESKTOP_RE = re.compile(
+    r"\bdesktop\b|pc de bureau|ordinateur de bureau|all[- ]in[- ]one|unite centrale|tour pc|pc gamer|ordinateur fixe",
+    re.I,
+)
+# Standalone component signals (category words / explicit component naming).
+_PROCESSOR_COMPONENT_RE = re.compile(r"processeur|\bprocessors?\b|\bcpu\b", re.I)
+_PROCESSOR_MODEL_RE = re.compile(
+    r"\bintel\s+core\s+(?:ultra\s+)?[iI]?[3579]\b|\bamd\s+ryzen\s+[3579]\b|\bceleron\b|\bpentium\b|\bathlon\b",
+    re.I,
+)
+_GPU_COMPONENT_RE = re.compile(r"carte graphique|graphics? cards?|\bgpu\b|\bvga\b", re.I)
+_GPU_MODEL_RE = re.compile(
+    r"\bgeforce\s+(?:rtx|gtx)\b|\bradeon\s+(?:rx\s*)?\d{3,4}\b|\bintel\s+arc\b",
+    re.I,
+)
+
+
+def _norm_text(*parts: object) -> str:
+    normalized = unicodedata.normalize("NFKD", " ".join(str(part or "") for part in parts)).casefold()
+    return "".join(char for char in normalized if not unicodedata.combining(char))
 
 
 def _category(value, text, url=None):
     normalized_url = unquote(str(url or ""))
-    combined = " ".join(str(part or "") for part in (value, text, normalized_url))
-    normalized = unicodedata.normalize("NFKD", combined).casefold()
-    normalized = "".join(char for char in normalized if not unicodedata.combining(char))
+    # Structured category and title carry the strongest intent; URL is used as a hint.
+    primary = _norm_text(value, text)
+    with_url = _norm_text(value, text, normalized_url)
+    name_url = _norm_text(text, normalized_url)
+
+    # 1) Whole computer form factor wins over CPU/GPU mentions in specs.
+    if _LAPTOP_RE.search(primary) or _LAPTOP_RE.search(name_url):
+        return "Laptops"
+    if _DESKTOP_RE.search(primary) or _DESKTOP_RE.search(name_url):
+        return "Desktop PCs"
+
+    # 2) Standalone components (only when not a whole computer).
+    has_processor_word = bool(_PROCESSOR_COMPONENT_RE.search(primary))
+    has_gpu_word = bool(_GPU_COMPONENT_RE.search(primary))
+    has_processor_model = bool(_PROCESSOR_MODEL_RE.search(primary))
+    has_gpu_model = bool(_GPU_MODEL_RE.search(primary))
+    if has_gpu_word or (has_gpu_model and not has_processor_word):
+        return "Graphics Cards"
+    if has_processor_word or (has_processor_model and not has_gpu_word):
+        return "Processors"
+
+    # 3) Other categories (URL may help, e.g. /onduleur/).
     for pattern, category in CATEGORY_PATTERNS:
-        if re.search(pattern, normalized):
+        if re.search(pattern, with_url):
             return category
     return "Accessories"
 
+_SIZE = r"(?:Go|GB|To|TB)"
+_RAM_CTX = r"(?:ram|m[eé]moire(?:\s+vive)?|memory|lpddr\d{0,2}|ddr\d)"
+_STORAGE_MEDIUM = r"(?:m\.?\s*2\s+)?(?:nvme|ssd|hdd|sshd|disque\s+dur)(?:\s+(?:nvme|ssd|hdd|sshd))*"
+
+
 def _specifications(text, product):
-    source = f"{text or ''} {_text(product.get('name'))}"
+    source = _norm_text(f"{text or ''} {_text(product.get('name'))}")
+    raw_source = f"{text or ''} {_text(product.get('name'))}"
     specs = {}
-    patterns = {
-        "ram_gb": r"(?:RAM|mémoire vive|memory)\D{0,12}(\d{1,3})\s*(?:Go|GB)|\b(\d{1,3})\s*(?:Go|GB)\s*(?:RAM|DDR[345])",
-        "storage": r"(\d+(?:[,.]\d+)?\s*(?:Go|GB|To|TB)\s*(?:SSD|HDD|NVMe)?)",
-        "processor": r"\b(Intel\s+Core\s+(?:Ultra\s+)?[iI]?[3579][^,;|]{0,24}|AMD\s+Ryzen\s+[3579][^,;|]{0,20}|Apple\s+M[1-9](?:\s+(?:Pro|Max|Ultra))?)",
-        "gpu": r"\b((?:NVIDIA\s+)?GeForce\s+(?:RTX|GTX)\s*\d{3,4}(?:\s*Ti)?|Radeon\s+(?:RX\s*)?\d{3,4})",
-    }
-    for key, pattern in patterns.items():
-        match = re.search(pattern, source, re.I)
-        if match:
-            value = next((group for group in match.groups() if group), match.group(0))
-            specs[key] = int(value) if key == "ram_gb" else value.strip()
+    # RAM: explicit RAM/DDR/LPDDR context only (never treat a plain disk size as RAM).
+    ram_patterns = (
+        rf"\b(\d{{1,3}})\s*{_SIZE}\s*(?:de\s+)?{_RAM_CTX}\b",          # 16 GB RAM / 16 Go DDR4
+        rf"\b{_RAM_CTX}\D{{0,12}}?(\d{{1,3}})\s*{_SIZE}\b",             # RAM 16GB / DDR4 16 Go
+    )
+    for pattern in ram_patterns:
+        for match in re.finditer(pattern, source, re.I):
+            value = int(match.group(1))
+            # Guard: ignore sizes that are actually storage (e.g. "RAM ... 512 GB SSD" bad window).
+            tail = source[match.end(): match.end() + 20]
+            if re.match(r"\s*(?:nvme|ssd|hdd|sshd|m\.?\s*2)", tail, re.I):
+                continue
+            specs["ram_gb"] = value
+            break
+        if "ram_gb" in specs:
+            break
+
+    # Storage: require an explicit storage medium (SSD/HDD/NVMe/SSHD) or disk keyword.
+    storage = re.search(
+        rf"\b(\d+(?:[.,]\d+)?)\s*({_SIZE})\s*((?:m\.?\s*2\s+)?(?:nvme|ssd|hdd|sshd)(?:\s+(?:nvme|ssd|hdd|sshd))*)\b",
+        raw_source,
+        re.I,
+    )
+    if not storage:
+        storage = re.search(
+            rf"\b(?:stockage|disque(?:\s+dur)?|storage)\D{{0,16}}(\d+(?:[.,]\d+)?)\s*({_SIZE})(?:\s*((?:m\.?\s*2\s+)?(?:nvme|ssd|hdd|sshd)(?:\s+(?:nvme|ssd|hdd|sshd))*))?\b",
+            raw_source,
+            re.I,
+        )
+    if storage:
+        amount = storage.group(1).replace(",", ".")
+        raw_unit = storage.group(2)
+        unit = raw_unit.upper()
+        medium = (storage.group(3) or "").strip()
+        medium = re.sub(r"\s+", " ", medium).upper().replace("M. 2", "M.2")
+        specs["storage"] = f"{amount} {unit}{(' ' + medium) if medium else ''}".strip()
+
+    # Processor / GPU (kept permissive; extracted from original-cased text).
+    processor = re.search(
+        r"\b(Intel\s+Core\s+(?:Ultra\s+)?[iI]?[3579][^,;|/]{0,30}|AMD\s+Ryzen\s+[3579][^,;|/]{0,30}|Apple\s+M[1-5](?:\s+(?:Pro|Max|Ultra))?)",
+        raw_source,
+        re.I,
+    )
+    if processor:
+        specs["processor"] = re.sub(r"\s+", " ", processor.group(1)).strip(" -")
+
+    gpu = re.search(
+        r"\b((?:NVIDIA\s+)?GeForce\s+(?:RTX|GTX)\s*\d{3,4}(?:\s*(?:Ti|SUPER))?(?:\s+Max-?Q)?|Radeon\s+(?:RX\s*)?\d{3,4}[A-Z]*(?:\s*(?:XT|XTX))?)",
+        raw_source,
+        re.I,
+    )
+    if gpu:
+        specs["gpu"] = re.sub(r"\s+", " ", gpu.group(1)).strip(" -")
+
     for prop in product.get("additionalProperty", []) or []:
         if isinstance(prop, dict):
             name, value = _text(prop.get("name")), _text(prop.get("value"))
@@ -265,14 +363,17 @@ def parse_product_page(html: str, page_url: str, shop_slug: str):
         or meta.get("og:type", "").casefold() == "product"
     )
     if not product_signal:
-        product_signal = bool(
-            parser.h1
-            and (
-                meta.get("og:image")
-                or parser.microdata.get("image")
-                or urlparse(page_url).path.casefold().endswith(".html")
-            )
+        # Fallback for product pages missing structured schema: require a real product-like
+        # HTML page (numeric id slug) with a title and image, plus a commerce/price cue.
+        path = urlparse(page_url).path.casefold()
+        has_image = bool(meta.get("og:image") or parser.microdata.get("image"))
+        has_product_path = bool(re.search(r"(?:^|/)\d+-[^/]+\.html$", path))
+        has_commerce_cue = bool(
+            re.search(r"\b(?:tnd|prix|add[- ]?to[- ]?cart|ajouter(?:\s+au)?\s+panier|acheter|en stock|hors stock|rupture)\b", html, re.I)
+            or meta.get("product:price:amount")
+            or parser.microdata.get("price")
         )
+        product_signal = bool(parser.h1 and has_image and has_product_path and has_commerce_cue)
     if not product_signal:
         return None
     name = (

@@ -1,8 +1,24 @@
+import math
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_SCAN_SHOP_SECONDS = 120.0
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator("scan_shop_seconds", mode="before")
+    @classmethod
+    def positive_scan_shop_seconds(cls, value: object) -> object:
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return DEFAULT_SCAN_SHOP_SECONDS
+        if isinstance(value, bool) or not math.isfinite(seconds) or seconds <= 0:
+            return DEFAULT_SCAN_SHOP_SECONDS
+        return seconds
 
     environment: str = "development"
     cors_origins: str = "http://localhost:3000"
@@ -49,7 +65,7 @@ class Settings(BaseSettings):
     # between pages, so it reaches fewer within the time budget).
     scan_max_products: int = 40
     # Seconds spent reading one shop during a scan; what was read is kept.
-    scan_shop_seconds: float = 120
+    scan_shop_seconds: float = DEFAULT_SCAN_SHOP_SECONDS
     #: Shops of one scan read at the same time (each keeps its own pace).
     scan_parallel_shops: int = 4
     # Product pages read within this many hours are not fetched again.

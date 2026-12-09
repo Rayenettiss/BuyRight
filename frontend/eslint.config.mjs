@@ -5,10 +5,13 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
+  // Ignore generated files and secondary worktrees.
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
+    "**/.next/**",
+    ".worktrees/**",
+    "**/.worktrees/**",
+    "node_modules/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

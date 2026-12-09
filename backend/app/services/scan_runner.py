@@ -12,6 +12,7 @@ fails. The job ends completed, partial or failed (see jobs._maybe_finalize_job).
 
 import importlib
 import logging
+import math
 import queue
 import re
 import threading
@@ -26,7 +27,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.config import settings
+from app.core.config import DEFAULT_SCAN_SHOP_SECONDS, settings
 from app.core.db import SessionLocal
 from app.core.embedding import get_embedder
 from app.core.qdrant import get_qdrant
@@ -95,6 +96,17 @@ def default_adapter_factory(slug: str, options: ScanOptions | None = None) -> Ab
     )
 
 
+def _safe_scan_shop_seconds() -> float:
+    """Return the configured positive timeout, falling back to the config default."""
+    if isinstance(settings.scan_shop_seconds, bool):
+        return DEFAULT_SCAN_SHOP_SECONDS
+    try:
+        seconds = float(settings.scan_shop_seconds)
+    except (TypeError, ValueError, OverflowError):
+        return DEFAULT_SCAN_SHOP_SECONDS
+    return seconds if math.isfinite(seconds) and seconds > 0 else DEFAULT_SCAN_SHOP_SECONDS
+
+
 def interest_keywords(category_names: list[str], wanted_labels: list[str]) -> tuple[str, ...]:
     """Words a product URL of interest would contain, in the shops' French and English.
 
@@ -128,16 +140,19 @@ def scan_options(db: Session, user_id: int, shop_id: int) -> ScanOptions:
         keywords = interest_keywords(
             [c.name for c in user.categories], [w.label for w in user.wanted_products]
         )
-    fresh_since = datetime.now(UTC) - timedelta(hours=settings.scan_fresh_hours)
+    fresh_hours = max(0.0, float(settings.scan_fresh_hours))
+    fresh_since = datetime.now(UTC) - timedelta(hours=fresh_hours)
     fresh = db.scalars(
         select(ProductOffer.product_url).where(
             ProductOffer.shop_id == shop_id,
             ProductOffer.last_checked_at >= fresh_since,
         )
     ).all()
+    max_products = max(1, int(settings.scan_max_products))
+    time_budget = _safe_scan_shop_seconds()
     return ScanOptions(
-        max_products=settings.scan_max_products,
-        time_budget=settings.scan_shop_seconds,
+        max_products=max_products,
+        time_budget=time_budget,
         prefer_keywords=keywords,
         skip_urls=frozenset(fresh),
     )
@@ -458,7 +473,7 @@ def _run_task(
     hub.task_started(
         task.job_id,
         task.id,
-        settings.search_live_shop_seconds if is_search else settings.scan_shop_seconds,
+        settings.search_live_shop_seconds if is_search else _safe_scan_shop_seconds(),
     )
 
     reason = "live scan is switched off"
@@ -498,7 +513,10 @@ def _run_task(
     saved_count = _saved_offer_count(db, shop.id)
     if saved_count > 0:
         task = complete_shop_task(db, task.id, products_found=saved_count)
-        task.error_message = f"Live scan unavailable ({reason}). Showing the products already saved."
+        if settings.scan_mode == "live":
+            task.error_message = f"Live scan unavailable ({reason}). Showing the products already saved."
+        else:
+            task.error_message = f"Live scan disabled ({reason}). Showing the products already saved."
     else:
         fail_shop_task(db, task.id, error_message=f"Could not read this shop ({reason}).")
     db.commit()

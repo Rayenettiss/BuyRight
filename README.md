@@ -45,6 +45,8 @@ docker compose up -d
 docker compose ps
 ```
 
+PostgreSQL is exposed on host port `5432` by default. If another local Postgres already uses it, set `POSTGRES_PORT=5433` in the root `.env` and use the same port in `DATABASE_URL` (`backend/.env`).
+
 ### 3. Run the backend
 
 ```powershell

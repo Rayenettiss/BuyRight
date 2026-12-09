@@ -113,6 +113,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--verbose", action="store_true", help="also print skipped pages and why")
     args = parser.parse_args(argv)
 
+    if args.max_products < 1:
+        parser.error("--max-products must be at least 1")
+    if args.minutes < 0:
+        parser.error("--minutes must be 0 or greater")
+
     slugs = list(ADAPTERS) if args.shop == "all" else [args.shop]
     budget = args.minutes * 60 if args.minutes > 0 else None
     limit = f"{args.minutes:g} min" if budget else "no time limit"

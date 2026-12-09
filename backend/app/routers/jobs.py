@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Path, WebSocket
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from app.core.db import get_db
+from app.core.db import SessionLocal, get_db
 from app.core.deps import get_current_user
 from app.core.errors import AppError
 from app.core.security import decode_token
@@ -36,10 +36,9 @@ def create_first_scrape(
 ):
     """Start a first-scrape job: one task per selected shop."""
     created = jobs.create_first_scrape(db, user, body.shop_ids if body else None)
-    if body and body.simulate:
-        background_tasks.add_task(jobs.simulate_job_progress, created.id)
-    else:
-        background_tasks.add_task(run_scan_job, created.id)
+    # Always use the live scan runner (hub-compatible). The `simulate` flag is kept
+    # for API compatibility but must not select the legacy scraper pipeline.
+    background_tasks.add_task(run_scan_job, created.id)
     return created
 
 
@@ -50,9 +49,9 @@ def simulate_job(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Trigger background step-by-step simulation for a job."""
+    """Re-run a job using the live scan runner (hub-compatible, no legacy scraper)."""
     job = jobs.get_job(db, user, job_id)
-    background_tasks.add_task(jobs.simulate_job_progress, job_id)
+    background_tasks.add_task(run_scan_job, job_id)
     return job
 
 
@@ -75,32 +74,50 @@ def list_jobs(
     return jobs.list_jobs(db, user)
 
 
-def _authorize(db: Session, token: str, job_id: int) -> dict | int:
-    """The snapshot of the job, or the WebSocket close code to use."""
-    try:
-        user_id = decode_token(token, "access")
-    except AppError:
-        return WS_BAD_TOKEN
-    user = db.get(User, user_id)
-    if user is None:
-        return WS_BAD_TOKEN
-    try:
-        snapshot = jobs.job_snapshot(db, user, job_id)
-    except AppError:
-        return WS_NOT_FOUND  # unknown job, or someone else's
-    db.commit()  # read only: hands the connection back while we wait for events
-    return snapshot
+def _open_session() -> Session:
+    """Own DB session for threadpool work (never share request-scoped sessions)."""
+    return SessionLocal()
 
 
-def _poll(db: Session, user_id: int, job_id: int) -> dict | None:
-    user = db.get(User, user_id)
-    snapshot = jobs.job_snapshot(db, user, job_id) if user else None
-    db.commit()
-    return snapshot
+def _authorize(token: str, job_id: int) -> tuple[dict | int, int | None]:
+    """The snapshot of the job, or the WebSocket close code to use.
+
+    Opens its own session: this runs in a threadpool, so it must never share the
+    request-scoped session used by the endpoint.
+    """
+    db = _open_session()
+    try:
+        try:
+            user_id = decode_token(token, "access")
+        except AppError:
+            return WS_BAD_TOKEN, None
+        user = db.get(User, user_id)
+        if user is None:
+            return WS_BAD_TOKEN, None
+        try:
+            snapshot = jobs.job_snapshot(db, user, job_id)
+        except AppError:
+            return WS_NOT_FOUND, None  # unknown job, or someone else's
+        db.commit()  # read only: release any connection before waiting for events
+        return snapshot, user_id
+    finally:
+        db.close()
+
+
+def _poll(user_id: int, job_id: int) -> dict | None:
+    """Poll the job state from its own session (safe to run in a threadpool)."""
+    db = _open_session()
+    try:
+        user = db.get(User, user_id)
+        snapshot = jobs.job_snapshot(db, user, job_id) if user else None
+        db.commit()
+        return snapshot
+    finally:
+        db.close()
 
 
 @router.websocket("/{job_id}/ws")
-async def job_events(websocket: WebSocket, job_id: int, db: Session = Depends(get_db)) -> None:
+async def job_events(websocket: WebSocket, job_id: int) -> None:
     """Live progress of a job. Protocol (JSON text messages):
 
     client -> server, within 5 s of connecting: ``{"type":"auth","token":"<access token>"}``
@@ -123,12 +140,12 @@ async def job_events(websocket: WebSocket, job_id: int, db: Session = Depends(ge
     # Subscribe before reading the state, so no event falls between the two.
     sub = hub.subscribe(job_id)
     try:
-        snapshot = await run_in_threadpool(_authorize, db, token, job_id)
-        if isinstance(snapshot, int):
-            await websocket.close(snapshot)
+        result = await run_in_threadpool(_authorize, token, job_id)
+        snapshot, user_id = result
+        if isinstance(snapshot, int) or user_id is None:
+            await websocket.close(snapshot if isinstance(snapshot, int) else WS_BAD_TOKEN)
             return
         await websocket.send_json(snapshot)
-        user_id = decode_token(token, "access")
         if snapshot["status"] in _FINISHED:
             await websocket.send_json(
                 {"type": "done", "status": snapshot["status"], "total_products": snapshot["total_products"]}
@@ -142,7 +159,7 @@ async def job_events(websocket: WebSocket, job_id: int, db: Session = Depends(ge
                 if hub.progress(job_id) is not None:
                     continue  # the scan runs here: events will come
                 # The scan is not (yet) running in this process: follow the database.
-                polled = await run_in_threadpool(_poll, db, user_id, job_id)
+                polled = await run_in_threadpool(_poll, user_id, job_id)
                 if polled is None:
                     break
                 for task in polled["shop_tasks"]:

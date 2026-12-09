@@ -74,7 +74,7 @@ export function ResultsToolbar({
             <option value="default">BuyRight verdict</option>
             <option value="price-ascending">Price: low to high</option>
             <option value="price-descending">Price: high to low</option>
-            <option value="name-ascending">Name: A to Z (current page)</option>
+            <option value="name-ascending">Name: A to Z</option>
           </select>
         </label>
       </div>
