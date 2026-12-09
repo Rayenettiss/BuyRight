@@ -31,5 +31,8 @@ class WishlistItem(TimestampMixin, Base):
     # d'origine"); None if no shop had the product available at that moment.
     saved_price: Mapped[Decimal | None]
     saved_currency: Mapped[str | None] = mapped_column(String(3))
+    # What the notification check saw last time (M7-03); None until the first check.
+    last_seen_price: Mapped[Decimal | None]
+    last_seen_available: Mapped[bool | None]
 
     product: Mapped[Product] = relationship()

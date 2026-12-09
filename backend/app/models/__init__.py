@@ -1,5 +1,6 @@
 from app.models.catalog import Product, ProductChunk, ProductOffer, Shop
 from app.models.jobs import ScrapeJob, ShopTask
+from app.models.notification import Notification, NotificationType
 from app.models.profile import (
     Budget,
     Category,
@@ -21,6 +22,8 @@ __all__ = [
     "FixedExpense",
     "Income",
     "Instalment",
+    "Notification",
+    "NotificationType",
     "PastPurchase",
     "PaydayDeposit",
     "Product",
