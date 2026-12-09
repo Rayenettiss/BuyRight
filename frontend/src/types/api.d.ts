@@ -2111,6 +2111,30 @@ export interface components {
             above_cap_min_price?: string | null;
             /** Above Cap Max Price */
             above_cap_max_price?: string | null;
+            /** Other Category Count */
+            other_category_count?: number | null;
+            /**
+             * Excluded By Filters Count
+             * @default 0
+             */
+            excluded_by_filters_count: number;
+            /**
+             * Above Cap Total
+             * @default 0
+             */
+            above_cap_total: number;
+            /**
+             * Not Close Enough Count
+             * @default 0
+             */
+            not_close_enough_count: number;
+            /**
+             * Hidden By Verdict Count
+             * @default 0
+             */
+            hidden_by_verdict_count: number;
+            /** Shown Count */
+            shown_count?: number | null;
         };
         /** SearchFiltersRead */
         SearchFiltersRead: {
@@ -2226,7 +2250,11 @@ export interface components {
             /**
              * @default {
              *       "missing_words": [],
-             *       "above_cap_count": 0
+             *       "above_cap_count": 0,
+             *       "excluded_by_filters_count": 0,
+             *       "above_cap_total": 0,
+             *       "not_close_enough_count": 0,
+             *       "hidden_by_verdict_count": 0
              *     }
              */
             explain: components["schemas"]["SearchExplainRead"];

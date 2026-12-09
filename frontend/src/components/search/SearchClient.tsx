@@ -282,8 +282,17 @@ function SearchResults({ state, shopNames }: { state: SearchParamsState; shopNam
           total={data.total}
           showMissing={data.total > 0 || filter !== "all"}
           cap={data.filters.max_price_used}
+          query={data.query ?? state.q}
+          minSimilarity={data.filters.match === "similar" ? data.filters.min_similarity : null}
           onShowAboveCap={(amount) => {
             const next = searchWithAmount(data, amount);
+            queryClient.removeQueries({ queryKey: searchQueryKeys.run(requestKey(toRequest(next))) });
+            router.push(`/search?${toSearchParams(next).toString()}`);
+          }}
+          onBroaden={(similarity) => {
+            const cap = data.filters.max_price_used;
+            const next = searchWithAmount(data, cap != null ? Number(cap) : 0, similarity);
+            if (cap == null) next.maxPrice = undefined;
             queryClient.removeQueries({ queryKey: searchQueryKeys.run(requestKey(toRequest(next))) });
             router.push(`/search?${toSearchParams(next).toString()}`);
           }}
