@@ -15,8 +15,8 @@ export interface SearchPageParams {
 }
 
 export const searchQueryKeys = {
-  /** One POST per typed query: it also adds a row to the history. */
-  run: (q: string) => ["search", "run", q] as const,
+  /** One POST per submit (the key is the serialized request): it also adds a row to the history. */
+  run: (key: string) => ["search", "run", key] as const,
   /** Paging and filtering a search that already exists (no new history row). */
   page: (searchId: number, params: SearchPageParams) => ["search", "page", searchId, params] as const,
   history: ["search-history"] as const,
