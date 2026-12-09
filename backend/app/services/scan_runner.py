@@ -76,6 +76,8 @@ class ScanOptions:
     #: How the shop is read (ShopReader) and where, for shops added by link.
     reader: str = ShopReader.BUILTIN
     base_url: str | None = None
+    #: The text of a live search (empty for a first scan or a preload).
+    search_query: str = ""
 
 #: Index the products read so far every this many products or seconds.
 INDEX_EVERY_PRODUCTS = 8
@@ -108,6 +110,7 @@ def default_adapter_factory(slug: str, options: ScanOptions | None = None) -> Ab
             prefer_keywords=options.prefer_keywords,
             skip_urls=options.skip_urls,
             on_progress=options.on_progress,
+            search_query=options.search_query,
             max_retry_after=10.0,
         )
     if slug not in ADAPTERS:
@@ -120,6 +123,7 @@ def default_adapter_factory(slug: str, options: ScanOptions | None = None) -> Ab
         prefer_keywords=options.prefer_keywords,
         skip_urls=options.skip_urls,
         on_progress=options.on_progress,
+        search_query=options.search_query,
     )
 
 
@@ -202,6 +206,7 @@ def search_scan_options(db: Session, job: ScrapeJob, shop_id: int) -> ScanOption
         time_budget=settings.search_live_shop_seconds,
         prefer_keywords=tuple(w for w in tokens_of(job.query) if len(w) >= MIN_WORD_LENGTH),
         skip_urls=frozenset(fresh),
+        search_query=job.query or "",
     )
 
 
