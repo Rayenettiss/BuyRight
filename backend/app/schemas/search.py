@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -47,6 +48,41 @@ class SearchRequest(BaseModel):
     mode: SearchMode | None = None
     # Old flag: live=true means mode "new". Ignored when mode is sent.
     live: bool | None = None
+    # Understood constraints (POST /search/understand), applied by rules before the text.
+    include_brands: list[str] | None = Field(None, max_length=5)
+    exclude_brands: list[str] | None = Field(None, max_length=5)
+    must_have: list[str] | None = Field(None, max_length=6)
+    # History label: the sentence the user typed (the query holds the product words).
+    label: str | None = Field(None, max_length=200)
+
+
+class ConstraintSource(StrEnum):
+    AI = "ai"
+    PARSER = "parser"
+
+
+class UnderstandRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class ConstraintChip(BaseModel):
+    kind: Literal[
+        "category", "max_price", "min_price", "include_brand", "exclude_brand", "must_have"
+    ]
+    label: str  # "Laptops", "Up to 1500 DT", "From 300 DT", "Brand: Dell", "Not Lenovo", "16GB RAM"
+    value: str
+
+
+class UnderstandRead(BaseModel):
+    text: str | None  # the product words left to search
+    category_id: int | None
+    min_price: Decimal | None
+    max_price: Decimal | None
+    include_brands: list[str]
+    exclude_brands: list[str]
+    must_have: list[str]
+    source: ConstraintSource
+    chips: list[ConstraintChip]
 
 
 class ParsedQueryRead(BaseModel):

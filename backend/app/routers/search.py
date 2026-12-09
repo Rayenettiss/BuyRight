@@ -4,11 +4,13 @@ history (rule 32); GET /search/{id} runs a saved search again without adding one
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query
 from qdrant_client import QdrantClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
 from app.core.embedding import get_embedder, get_optional_qdrant
+from app.models.profile import Category
 from app.models.user import User
 from app.routers.products import _list_item
 from app.schemas.products import ProductSort
@@ -20,8 +22,16 @@ from app.schemas.search import (
     SearchMode,
     SearchPage,
     SearchRequest,
+    UnderstandRead,
+    UnderstandRequest,
 )
 from app.services import search as service
+from app.services.constraints import (
+    GeminiConstraintReader,
+    chips_of,
+    get_constraint_reader,
+    understand,
+)
 from app.services.embedder import Embedder
 from app.services.scan_runner import run_scan_job
 from app.verdict.types import Verdict
@@ -92,10 +102,44 @@ def search(
         match=body.match,
         min_similarity=body.min_similarity,
         mode=mode,
+        include_brands=body.include_brands,
+        exclude_brands=body.exclude_brands,
+        must_have=body.must_have,
+        label=body.label,
     )
     if live.status is LiveScanStatus.STARTED and live.job_id is not None:
         background_tasks.add_task(run_scan_job, live.job_id)
     return _page(search_id, q, outcome, body.page, body.page_size, live)
+
+
+@router.post("/understand", response_model=UnderstandRead)
+def understand_search(
+    body: UnderstandRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    reader: GeminiConstraintReader | None = Depends(get_constraint_reader),
+) -> UnderstandRead:
+    """Reads a free-text request into constraints (the user can edit them before
+    searching). Gemini only structures the text; it is checked against the text and
+    the price parser answers when it fails. Not recorded in the history."""
+    text = " ".join(body.text.split())
+    categories = {c.name: c.id for c in db.scalars(select(Category).order_by(Category.name))}
+    found, source = understand(text, reader, list(categories))
+    category_name = next(
+        (name for name in categories if name.casefold() == (found.category or "").casefold()),
+        None,
+    )
+    return UnderstandRead(
+        text=found.text,
+        category_id=categories[category_name] if category_name else None,
+        min_price=found.min_price,
+        max_price=found.max_price,
+        include_brands=found.include_brands,
+        exclude_brands=found.exclude_brands,
+        must_have=found.must_have,
+        source=source,
+        chips=chips_of(found, category_name),
+    )
 
 
 @router.get("/{search_id}", response_model=SearchPage)
