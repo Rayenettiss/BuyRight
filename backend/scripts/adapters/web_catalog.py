@@ -52,6 +52,8 @@ GENERIC_QUERY_WORDS = frozenset({
     "new", "neuf", "neuve", "used", "best", "good", "cheap", "pas", "cher", "prix",
     "buy", "achat", "acheter", "product", "products", "produit", "produits",
     "programming", "programmation", "work", "travail", "home", "maison",
+    "le", "la", "meilleur", "meilleure", "meilleurs", "meilleures", "bon", "bonne",
+    "nouveau", "nouvelle", "school", "ecole", "student", "etudiant", "etudiante",
 })
 HEADERS = {
     "User-Agent": USER_AGENT,
