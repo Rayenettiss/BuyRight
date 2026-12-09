@@ -83,6 +83,12 @@ def _page(
             above_cap_count=outcome.explain.above_cap_count,
             above_cap_min_price=outcome.explain.above_cap_min_price,
             above_cap_max_price=outcome.explain.above_cap_max_price,
+            other_category_count=outcome.explain.other_category_count,
+            excluded_by_filters_count=outcome.explain.excluded_by_filters_count,
+            above_cap_total=outcome.explain.above_cap_total,
+            not_close_enough_count=outcome.explain.not_close_enough_count,
+            hidden_by_verdict_count=outcome.explain.hidden_by_verdict_count,
+            shown_count=outcome.explain.shown_count,
         ),
     )
 

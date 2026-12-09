@@ -129,7 +129,15 @@ function AllResults({ searchId }: { searchId: number }) {
         explain={data.explain}
         total={data.total}
         cap={data.filters.max_price_used}
+        query={data.query}
+        minSimilarity={data.filters.match === "similar" ? data.filters.min_similarity : null}
         onShowAboveCap={(amount) => router.push(`/search?${toSearchParams(searchWithAmount(data, amount)).toString()}`)}
+        onBroaden={(similarity) => {
+          const cap = data.filters.max_price_used;
+          const next = searchWithAmount(data, cap != null ? Number(cap) : 0, similarity);
+          if (cap == null) next.maxPrice = undefined;
+          router.push(`/search?${toSearchParams(next).toString()}`);
+        }}
       />
       <p className="text-small text-muted">
         {data.total} {data.total === 1 ? "product" : "products"} · prices and verdicts are today&rsquo;s.

@@ -171,7 +171,11 @@ export function requestKey(request: SearchRequest): string {
  * server says it applied, so a search opened from the history (a link with
  * only words and an id) keeps its category, brands and shops.
  */
-export function searchWithAmount(page: Pick<SearchPage, "query" | "filters">, amount: number): SearchParamsState {
+export function searchWithAmount(
+  page: Pick<SearchPage, "query" | "filters">,
+  amount: number,
+  minSimilarity?: number,
+): SearchParamsState {
   const { filters } = page;
   return {
     q: cleanQuery(page.query ?? ""),
@@ -180,7 +184,7 @@ export function searchWithAmount(page: Pick<SearchPage, "query" | "filters">, am
     categoryId: filters.category_id ?? undefined,
     shopIds: filters.shop_ids.length > 0 ? filters.shop_ids : null,
     match: filters.match,
-    minSimilarity: filters.min_similarity,
+    minSimilarity: minSimilarity ?? filters.min_similarity,
     mode: filters.mode,
     includeBrands: filters.include_brands ?? [],
     excludeBrands: filters.exclude_brands ?? [],
