@@ -6,6 +6,7 @@ import type {
   SearchHistoryPage,
   SearchPage,
   SearchRequest,
+  UnderstandRead,
 } from "@/types/search";
 
 export interface SearchPageParams {
@@ -53,6 +54,11 @@ async function callNoContent(
 /** Runs a new search and saves it in the history. */
 export function runSearch(body: SearchRequest): Promise<SearchPage> {
   return call(() => api.POST("/api/v1/search", { body }));
+}
+
+/** Reads a sentence into constraints (text, category, prices, brands, specs). Saves nothing. */
+export function understandSearch(text: string): Promise<UnderstandRead> {
+  return call(() => api.POST("/api/v1/search/understand", { body: { text } }));
 }
 
 /** Another page or filter of a saved search, run again on today's catalog. */

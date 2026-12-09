@@ -8,6 +8,9 @@ export type SearchFiltersRead = components["schemas"]["SearchFiltersRead"];
 export type MatchMode = components["schemas"]["MatchMode"];
 /** "new" reads the shops now; "existing" searches the products already found. */
 export type SearchMode = components["schemas"]["SearchMode"];
+/** POST /api/v1/search/understand (M7-08). */
+export type UnderstandRead = components["schemas"]["UnderstandRead"];
+export type ConstraintChip = components["schemas"]["ConstraintChip"];
 export type ParsedQuery = components["schemas"]["ParsedQueryRead"];
 
 /** GET /api/v1/search-history and GET /api/v1/search-history/{id} (M6-05). */

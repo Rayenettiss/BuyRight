@@ -16,6 +16,15 @@ export const searchFormSchema = z.object({
   match: z.enum(["exact", "similar"]),
   minSimilarity: z.number().min(MIN_SIMILARITY).max(0.95),
   mode: z.enum(["new", "existing"]),
+  // Understood from a sentence (M7-08). Not form fields: set when the sentence is read.
+  minPrice: z.number().min(0).optional(),
+  includeBrands: z.array(z.string().max(40)).max(5).optional(),
+  excludeBrands: z.array(z.string().max(40)).max(5).optional(),
+  mustHave: z.array(z.string().max(40)).max(6).optional(),
+  /** What the user typed, when `q` holds only the product words. */
+  label: z.string().max(200).optional(),
+  /** The constraints were read by AI (a note is shown). */
+  ai: z.boolean().optional(),
 });
 
 export type SearchFormValues = z.infer<typeof searchFormSchema>;
@@ -33,13 +42,21 @@ export interface SearchParamsState {
   match: MatchMode;
   minSimilarity: number;
   mode: SearchMode;
+  minPrice?: number;
+  includeBrands: string[];
+  excludeBrands: string[];
+  mustHave: string[];
+  /** The sentence the user typed; `q` then holds the product words. */
+  label?: string;
+  /** The constraints in the URL were read by AI. */
+  ai: boolean;
   /** The saved search (?id=): paging and filters read it, nothing runs again. */
   id: number | null;
   /** The URL carries filters (it was made by the form), not only words. */
   hasFilters: boolean;
 }
 
-const FILTER_KEYS = ["max", "cat", "shops", "match", "sim", "mode"] as const;
+const FILTER_KEYS = ["max", "min", "cat", "shops", "match", "sim", "mode", "inc", "exc", "must"] as const;
 
 export function cleanQuery(text: string): string {
   return text.trim().replace(/\s+/g, " ");
@@ -49,14 +66,29 @@ function positiveInt(value: string | null): number | undefined {
   return value && /^\d+$/.test(value) && Number(value) > 0 ? Number(value) : undefined;
 }
 
+function nonNegative(value: string | null): number | undefined {
+  return value !== null && value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : undefined;
+}
+
+/** A comma list from the URL: trimmed, no empty or repeated words. */
+function listOf(value: string | null, limit: number): string[] {
+  if (!value) return [];
+  const words = value.split(",").map((part) => part.trim().slice(0, 40)).filter(Boolean);
+  return [...new Set(words)].slice(0, limit);
+}
+
+/** A list for the URL: a comma would split a word, so it becomes a space. */
+function joinList(list: string[]): string {
+  return list.map((word) => word.replace(/,/g, " ").trim()).filter(Boolean).join(",");
+}
+
 export function clampSimilarity(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_SIMILARITY;
   return Math.round(Math.min(Math.max(value, MIN_SIMILARITY), MAX_SIMILARITY) * 20) / 20;
 }
 
 export function fromSearchParams(params: URLSearchParams): SearchParamsState {
-  const max = params.get("max");
-  const maxPrice = max !== null && max !== "" && Number.isFinite(Number(max)) && Number(max) >= 0 ? Number(max) : undefined;
+  const maxPrice = nonNegative(params.get("max"));
   const shopsRaw = params.get("shops");
   const shopIds = shopsRaw
     ? shopsRaw.split(",").map((part) => positiveInt(part.trim())).filter((id): id is number => id !== undefined)
@@ -65,6 +97,12 @@ export function fromSearchParams(params: URLSearchParams): SearchParamsState {
   return {
     q: cleanQuery(params.get("q") ?? ""),
     maxPrice,
+    minPrice: nonNegative(params.get("min")),
+    includeBrands: listOf(params.get("inc"), 5),
+    excludeBrands: listOf(params.get("exc"), 5),
+    mustHave: listOf(params.get("must"), 6),
+    label: cleanQuery(params.get("label") ?? "").slice(0, 200) || undefined,
+    ai: params.get("ai") === "1",
     categoryId: positiveInt(params.get("cat")),
     shopIds: shopIds.length > 0 ? [...new Set(shopIds)] : null,
     match: params.get("match") === "exact" ? "exact" : "similar",
@@ -75,7 +113,8 @@ export function fromSearchParams(params: URLSearchParams): SearchParamsState {
   };
 }
 
-type FormLike = Pick<SearchParamsState, "q" | "maxPrice" | "categoryId" | "match" | "minSimilarity" | "mode"> & {
+type FormLike = Pick<SearchParamsState, "q" | "maxPrice" | "categoryId" | "match" | "minSimilarity" | "mode"> &
+  Partial<Pick<SearchParamsState, "minPrice" | "includeBrands" | "excludeBrands" | "mustHave" | "label" | "ai">> & {
   shopIds: number[] | null;
   id?: number | null;
 };
@@ -84,11 +123,19 @@ export function toSearchParams(form: FormLike): URLSearchParams {
   const params = new URLSearchParams();
   params.set("q", cleanQuery(form.q));
   if (form.maxPrice !== undefined) params.set("max", String(form.maxPrice));
+  if (form.minPrice !== undefined) params.set("min", String(form.minPrice));
   if (form.categoryId !== undefined) params.set("cat", String(form.categoryId));
   if (form.shopIds && form.shopIds.length > 0) params.set("shops", [...form.shopIds].sort((a, b) => a - b).join(","));
   params.set("match", form.match);
   if (form.match === "similar") params.set("sim", String(clampSimilarity(form.minSimilarity)));
   params.set("mode", form.mode);
+  for (const [key, list] of [["inc", form.includeBrands], ["exc", form.excludeBrands], ["must", form.mustHave]] as const) {
+    const joined = joinList(list ?? []);
+    if (joined) params.set(key, joined);
+  }
+  const label = cleanQuery(form.label ?? "");
+  if (label) params.set("label", label.slice(0, 200));
+  if (label && form.ai) params.set("ai", "1");
   if (form.id) params.set("id", String(form.id));
   return params;
 }
@@ -103,6 +150,11 @@ export function toRequest(form: FormLike): SearchRequest {
     page_size: PAGE_SIZE,
   };
   if (form.maxPrice !== undefined) request.max_price = String(form.maxPrice);
+  if (form.minPrice !== undefined) request.min_price = String(form.minPrice);
+  if (form.includeBrands && form.includeBrands.length > 0) request.include_brands = form.includeBrands;
+  if (form.excludeBrands && form.excludeBrands.length > 0) request.exclude_brands = form.excludeBrands;
+  if (form.mustHave && form.mustHave.length > 0) request.must_have = form.mustHave;
+  if (form.label) request.label = cleanQuery(form.label).slice(0, 200);
   if (form.categoryId !== undefined) request.category_id = form.categoryId;
   if (form.shopIds && form.shopIds.length > 0) request.shop_ids = [...form.shopIds].sort((a, b) => a - b);
   if (form.match === "similar") request.min_similarity = clampSimilarity(form.minSimilarity);

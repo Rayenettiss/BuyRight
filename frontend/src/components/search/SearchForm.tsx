@@ -10,13 +10,14 @@ import { AddShopLink } from "@/components/shops/AddShopLink";
 import { Button } from "@/components/ui/Button";
 import { CameraIcon, CheckIcon, ChevronDownIcon, SearchIcon } from "@/components/ui/icons";
 import { getCategories, getFinancialSummary, getMyShops } from "@/lib/api/onboarding";
-import { searchQueryKeys } from "@/lib/api/search";
+import { searchQueryKeys, understandSearch } from "@/lib/api/search";
 import { SHOPS_KEY, getSupportedShops, type ShopLinkResult } from "@/lib/api/shops";
 import { formatDt } from "@/lib/budget/format";
 import { SUMMARY_KEY } from "@/lib/onboarding/keys";
 import {
   MAX_SIMILARITY,
   MIN_SIMILARITY,
+  cleanQuery,
   requestKey,
   searchFormSchema,
   toRequest,
@@ -33,7 +34,14 @@ const FIELD =
 
 function toFormValues(initial: SearchParamsState): Partial<SearchFormValues> {
   return {
-    q: initial.q,
+    // The sentence the user typed, when the URL holds only its product words.
+    q: initial.label ?? initial.q,
+    label: initial.label,
+    ai: initial.ai,
+    minPrice: initial.minPrice,
+    includeBrands: initial.includeBrands,
+    excludeBrands: initial.excludeBrands,
+    mustHave: initial.mustHave,
     maxPrice: initial.maxPrice,
     categoryId: initial.categoryId,
     shopIds: initial.shopIds ?? [],
@@ -71,6 +79,7 @@ export function SearchForm({ initial }: { initial: SearchParamsState }) {
   const queryClient = useQueryClient();
   const ids = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [understanding, setUnderstanding] = useState(false);
   const [addedShops, setAddedShops] = useState<{ id: number; name: string }[]>([]);
 
   const categoriesQuery = useQuery({ queryKey: CATEGORIES_KEY, queryFn: getCategories });
@@ -128,11 +137,51 @@ export function SearchForm({ initial }: { initial: SearchParamsState }) {
     void queryClient.invalidateQueries({ queryKey: MY_SHOPS_KEY });
   }
 
-  const submit = handleSubmit((values) => {
+  const submit = handleSubmit(async (values) => {
+    const text = cleanQuery(values.q);
+    // What this sentence says replaces what the last one said.
+    let next: SearchFormValues = {
+      ...values,
+      q: text,
+      minPrice: undefined,
+      includeBrands: [],
+      excludeBrands: [],
+      mustHave: [],
+      label: undefined,
+      ai: undefined,
+    };
+    setUnderstanding(true);
+    try {
+      const read = await understandSearch(text);
+      const categoryName = categoriesQuery.data?.find((category) => category.id === read.category_id)?.name;
+      const hasConstraints =
+        read.category_id !== null ||
+        read.min_price !== null ||
+        read.max_price !== null ||
+        read.include_brands.length + read.exclude_brands.length + read.must_have.length > 0;
+      const words = read.text ?? categoryName ?? text;
+      next = {
+        ...next,
+        // The product words are searched; the sentence stays as the label.
+        q: words,
+        categoryId: read.category_id ?? values.categoryId,
+        maxPrice: read.max_price !== null ? Number(read.max_price) : values.maxPrice,
+        minPrice: read.min_price !== null ? Number(read.min_price) : undefined,
+        includeBrands: read.include_brands,
+        excludeBrands: read.exclude_brands,
+        mustHave: read.must_have,
+        label: hasConstraints || words !== text ? text : undefined,
+        ai: read.source === "ai",
+      };
+    } catch {
+      // Not understood: the raw text is searched and the server's price parser reads it.
+    } finally {
+      setUnderstanding(false);
+    }
     // Submitting always runs a new search (a new row in the history),
     // even with the same words and filters as the one on screen.
-    queryClient.removeQueries({ queryKey: searchQueryKeys.run(requestKey(toRequest(values))) });
-    router.push(`/search?${toSearchParams({ ...values, id: null }).toString()}`);
+    queryClient.removeQueries({ queryKey: searchQueryKeys.run(requestKey(toRequest(next))) });
+    router.push(`/search?${toSearchParams({ ...next, id: null }).toString()}`);
   });
 
   const spendable = summaryQuery.data?.spendable_now;
@@ -173,8 +222,8 @@ export function SearchForm({ initial }: { initial: SearchParamsState }) {
                 {...register("q")}
               />
             </div>
-            <Button type="submit" className="sm:w-36" disabled={!q.trim()}>
-              Search
+            <Button type="submit" className="sm:w-36" disabled={!q.trim() || understanding}>
+              {understanding ? "Understanding…" : "Search"}
             </Button>
           </div>
           <div
