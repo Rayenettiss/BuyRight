@@ -1,7 +1,7 @@
 import calendar
 from datetime import date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import (
@@ -18,16 +18,18 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.deps import get_current_user
 from app.core.errors import AppError
+from app.core.rate_limit import rate_limit
 from app.models.catalog import Shop
 from app.models.enums import UserStatus
 from app.models.profile import Category, Instalment, PastPurchase, user_shops
 from app.models.user import User
 from app.routers.financial import build_financial_summary
+from app.schemas.catalog import ShopRead
 from app.schemas.financial import BudgetIn as FinancialBudgetIn
 from app.schemas.financial import FinancialProfileIn
 from app.schemas.jobs import RescanOut
 from app.schemas.preferences import PreferencesReplace, WantedProductInput
-from app.services import rescan
+from app.services import rescan, shop_link
 from app.services.financial import LimitMode
 from app.services.financial_profile import apply_financial_profile, save_profile_fields
 from app.services.onboarding import sync_setup_flag
@@ -400,6 +402,47 @@ def replace_my_shops(
     started = rescan.rescan_if_changed(db, user, before, background_tasks)
     return MyShopsSaved(
         shop_ids=shop_ids, rescan=RescanOut(status=started.status, job_id=started.job_id)
+    )
+
+
+class ShopLinkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=1, max_length=2048)
+
+
+class ShopLinkOut(BaseModel):
+    status: Literal["added", "existing"]
+    shop: ShopRead
+    products_found: int
+
+
+def get_shop_link_checker() -> shop_link.ShopLinkChecker:
+    """The link checker (replaced in tests: no DNS, no network)."""
+    return shop_link.ShopLinkChecker()
+
+
+@router.post(
+    "/me/shops/link",
+    response_model=ShopLinkOut,
+    dependencies=[Depends(rate_limit("shop-link", 5, 60))],
+)
+def add_shop_by_link(
+    body: ShopLinkIn,
+    background_tasks: BackgroundTasks,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    checker: shop_link.ShopLinkChecker = Depends(get_shop_link_checker),
+) -> ShopLinkOut:
+    """Add a shop from a link: a known shop is added to the user's shops; an unknown
+    one is read for a few product pages first (at most 20 s) and added only if that works."""
+    outcome = shop_link.add_shop_link(db, user, body.url, checker)
+    if outcome.product_ids:
+        background_tasks.add_task(shop_link.index_new_products, outcome.product_ids)
+    return ShopLinkOut(
+        status=outcome.status,  # type: ignore[arg-type]
+        shop=ShopRead.model_validate(outcome.shop),
+        products_found=outcome.products_found,
     )
 
 

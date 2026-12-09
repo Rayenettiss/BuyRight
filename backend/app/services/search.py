@@ -420,11 +420,14 @@ def live_scan_decision(
 
 def scannable_shops(db: Session, shop_ids: list[int]) -> tuple[list[int], list[int]]:
     """(shops to read live, chosen shops left out): a shop needs a live reader
-    (scan_runner.ADAPTERS); at most ``search_live_max_shops`` are read."""
-    from app.services.scan_runner import ADAPTERS
+    (an adapter, or the generic reader of a shop added by link); at most ``search_live_max_shops`` are read."""
+    from app.services.scan_runner import has_live_reader
 
-    slugs = dict(db.execute(select(Shop.id, Shop.slug).where(Shop.id.in_(shop_ids))).all())
-    able = [sid for sid in sorted(shop_ids) if slugs.get(sid) in ADAPTERS]
+    rows = db.execute(select(Shop.id, Shop.slug, Shop.reader).where(Shop.id.in_(shop_ids))).all()
+    readers = {sid: (slug, reader) for sid, slug, reader in rows}
+    able = [
+        sid for sid in sorted(shop_ids) if sid in readers and has_live_reader(*readers[sid])
+    ]
     chosen = able[: settings.search_live_max_shops]
     return chosen, [sid for sid in shop_ids if sid not in chosen]
 

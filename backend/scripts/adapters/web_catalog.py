@@ -7,6 +7,7 @@ policy file cannot be fetched. It does not execute JavaScript or evade blocks.
 from __future__ import annotations
 
 import gzip
+import io
 import json
 import logging
 import os
@@ -36,6 +37,8 @@ MAX_CANDIDATE_URLS = 5000
 MAX_REDIRECTS = 3
 #: Longest wait honoured from a Retry-After header, in seconds.
 MAX_RETRY_AFTER = 60.0
+#: Largest sitemap read once decompressed (the sitemap protocol limit).
+MAX_SITEMAP_BYTES = 50 * 1024 * 1024
 #: Usual sitemap locations, tried (if robots.txt allows) when robots.txt declares none.
 DEFAULT_SITEMAPS = ("/sitemap.xml", "/sitemap_index.xml", "/1_index_sitemap.xml")
 HEADERS = {
@@ -48,6 +51,26 @@ HEADERS = {
 class CollectionError(RuntimeError):
     """A site could not be safely or reliably collected."""
 
+
+class RobotsUnavailable(CollectionError):
+    """robots.txt could not be read, so the site is not read (fail closed)."""
+
+    def __init__(self, message: str, *, refused: bool = False):
+        super().__init__(message)
+        #: True when the site answered 403/429 to the robots.txt request itself.
+        self.refused = refused
+
+
+class RedirectRefused(CollectionError):
+    """A redirect to another site, or too many redirects."""
+
+
+class AccessRefused(CollectionError):
+    """The site refused the reader (HTTP 403, or a 429 that persists)."""
+
+
+class CrawlDelayTooLong(CollectionError):
+    """robots.txt asks for more time between pages than the caller accepts."""
 
 @dataclass(frozen=True)
 class PageCheck:
@@ -448,6 +471,11 @@ class WebCatalogAdapter:
     #: Called as the collection goes: ("plan", n URLs to read), ("product",
     #: (product, offer or None)), ("skipped", (url, reason)), ("stopped", reason).
     on_progress: Callable[[str, object], None] | None = None
+    #: Limits a quick check may lower: sitemaps read, longest Retry-After waited
+    #: for, and the longest robots.txt Crawl-delay accepted (None: any).
+    max_sitemaps: int = MAX_SITEMAPS
+    max_retry_after: float = MAX_RETRY_AFTER
+    max_crawl_delay: float | None = None
 
     def __post_init__(self):
         # On Windows, Schannel trusts roots installed by system software such
@@ -501,7 +529,7 @@ class WebCatalogAdapter:
     def _get(self, url, *, check_robots: bool = True):
         """GET url politely: crawl delay, a few retries, same-site redirects only.
 
-        429/503 honour Retry-After (up to MAX_RETRY_AFTER) and slow the rest of
+        429/503 honour Retry-After (up to max_retry_after) and slow the rest of
         the collection down; a 403, or a 429 that persists, stops the shop.
         Each redirect target is checked against robots.txt before it is fetched.
         """
@@ -524,16 +552,16 @@ class WebCatalogAdapter:
                 target = urljoin(url, response.headers["location"])
                 hops += 1
                 if hops > MAX_REDIRECTS or not self._same_site(target):
-                    raise CollectionError(f"Redirect from {url} to {target} not followed")
+                    raise RedirectRefused(f"Redirect from {url} to {target} not followed")
                 if check_robots and not self._allowed(target):
                     raise CollectionError(f"Redirect target {target} is disallowed by robots.txt")
                 url = target
                 continue
             if status == 403:
-                raise CollectionError(f"HTTP 403 refused collection for {url}; stopped")
+                raise AccessRefused(f"HTTP 403 refused collection for {url}; stopped")
             if status in (429, 503) or status >= 500:
                 wait = self._retry_after(response)
-                if attempt < 2 and (wait is None or wait <= MAX_RETRY_AFTER):
+                if attempt < 2 and (wait is None or wait <= self.max_retry_after):
                     attempt += 1
                     if status == 429:
                         # Asked to slow down: double the pace for the rest of the run.
@@ -541,7 +569,7 @@ class WebCatalogAdapter:
                     time.sleep(wait if wait is not None else min(0.5 * (2 ** attempt), 2))
                     continue
                 if status == 429:
-                    raise CollectionError(f"HTTP 429 refused collection for {url}; stopped")
+                    raise AccessRefused(f"HTTP 429 refused collection for {url}; stopped")
                 raise CollectionError(f"Request failed for {url}: HTTP {status}")
             if status >= 400:
                 raise CollectionError(f"Request failed for {url}: HTTP {status}")
@@ -575,7 +603,20 @@ class WebCatalogAdapter:
             if delay:
                 self._crawl_delay = float(delay.group(1))
         except CollectionError as exc:
-            raise CollectionError(f"Cannot verify robots.txt for {self.shop_slug}; collection stopped: {exc}") from exc
+            self._robots = None
+            raise RobotsUnavailable(
+                f"Cannot verify robots.txt for {self.shop_slug}; collection stopped: {exc}",
+                refused=isinstance(exc, AccessRefused),
+            ) from exc
+        if self.max_crawl_delay is not None and self._crawl_delay > self.max_crawl_delay:
+            self._robots = None
+            raise CrawlDelayTooLong(
+                f"{self.shop_slug} asks for {self._crawl_delay:g} s between pages"
+            )
+
+    def can_read(self, url: str) -> bool:
+        """Whether robots.txt lets this reader fetch url (reads robots.txt if needed)."""
+        return self._allowed(url)
 
     def _allowed(self, url):
         self._load_robots()
@@ -586,7 +627,11 @@ class WebCatalogAdapter:
     def _sitemap_root(self, sitemap_url):
         content = self._get(sitemap_url).content
         if content[:2] == b"\x1f\x8b":  # .xml.gz served as a file
-            content = gzip.decompress(content)
+            # Bounded: a small file must not expand without limit.
+            with gzip.GzipFile(fileobj=io.BytesIO(content)) as packed:
+                content = packed.read(MAX_SITEMAP_BYTES + 1)
+            if len(content) > MAX_SITEMAP_BYTES:
+                raise CollectionError("Sitemap too large")
         return ET.fromstring(content)
 
     def _sitemap_entries(self) -> list[tuple[str, str]]:
@@ -596,7 +641,7 @@ class WebCatalogAdapter:
         if not urls:
             urls = [urljoin(self.base_url, path) for path in DEFAULT_SITEMAPS]
         seen_maps, entries, seen_urls = set(), [], set()
-        while urls and len(seen_maps) < MAX_SITEMAPS:
+        while urls and len(seen_maps) < self.max_sitemaps:
             sitemap_url = urls.pop(0)
             if sitemap_url in seen_maps or not self._allowed(sitemap_url):
                 continue

@@ -27,6 +27,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models.catalog import ProductOffer, Shop
+from app.models.enums import ShopReader
 from app.services.scan_runner import ADAPTERS
 
 logger = logging.getLogger("app.offer_check")
@@ -62,6 +63,19 @@ CheckerFactory = Callable[[Shop], Any]
 
 
 def default_checker_factory(shop: Shop) -> Any:
+    if shop.reader == ShopReader.WEB_CATALOG:
+        # A shop a user added: the generic reader, every request behind the SSRF guard.
+        from app.core.safe_http import GuardedTransport
+        from scripts.adapters.web_catalog import WebCatalogAdapter
+
+        return WebCatalogAdapter(
+            shop_slug=shop.slug,
+            base_url=shop.base_url,
+            transport=GuardedTransport(),
+            max_pages=1,
+            timeout=CHECK_TIMEOUT,
+            delay_seconds=0,
+        )
     if shop.slug not in ADAPTERS:
         return None
     module_name, class_name = ADAPTERS[shop.slug]

@@ -8,6 +8,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
+from app.core import safe_http
 from app.core.config import settings
 from app.core.db import Base, engine, get_db
 from app.core.rate_limit import limiter
@@ -79,6 +80,23 @@ def _scan_never_loads_the_embedding_model(monkeypatch: pytest.MonkeyPatch) -> No
     """A scan indexes what it reads; tests pass their own embedder and Qdrant."""
     monkeypatch.setattr("app.services.scan_runner.get_embedder", lambda: None)
     monkeypatch.setattr("app.main.get_embedder", lambda: None)  # the startup warm-up
+    monkeypatch.setattr("app.services.shop_link.get_embedder", lambda: None)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_dns_or_shop_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Shops added by link: no test resolves a name or opens a connection.
+
+    Tests that need DNS or HTTP inject a ShopLinkChecker or patch these again."""
+
+    def no_dns(host: str) -> list[str]:
+        raise safe_http.HostNotFoundError("no DNS in tests")
+
+    def no_network():
+        raise RuntimeError("no network in tests")
+
+    monkeypatch.setattr("app.core.safe_http.resolve_host", no_dns)
+    monkeypatch.setattr("app.core.safe_http.default_inner_transport", no_network)
 
 
 @pytest.fixture

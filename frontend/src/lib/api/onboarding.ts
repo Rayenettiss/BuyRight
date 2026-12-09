@@ -121,12 +121,8 @@ export async function saveShopping(body: ShoppingIn) {
   return data;
 }
 
-/** Every shop BuyRight supports. */
-export async function getSupportedShops() {
-  const { data, error } = await api.GET("/api/v1/catalog/shops");
-  if (error) throw error;
-  return data;
-}
+/** Every shop BuyRight supports (lives in lib/api/shops, shared with the search page). */
+export { getSupportedShops } from "@/lib/api/shops";
 
 /** The shops this user buys from. */
 export async function getMyShops() {
