@@ -43,16 +43,21 @@ export function HistoryRow({ item, compact = false }: { item: SearchHistoryItem;
   return (
     <Link
       href={historyItemHref(item)}
+      aria-label={`View the results of "${item.label}"`}
       className="flex items-center gap-3 rounded-md px-2 py-3 transition-colors hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       {compact ? null : <SearchTypeIcon type={item.type} />}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-body font-semibold text-ink">{item.label}</span>
-        <span className="text-small text-muted">{formatSearchDate(item.created_at)}</span>
+        <span className="text-small text-muted">
+          {formatSearchDate(item.created_at)}
+          {compact ? <span className="font-semibold text-primary"> · View results</span> : null}
+        </span>
       </span>
       {compact ? null : (
         <span className="hidden shrink-0 text-small text-muted sm:block">
           {item.type === "photo" ? "Photo search" : formatResultCount(item.result_count)}
+          <span className="ml-2 font-semibold text-primary">View results</span>
         </span>
       )}
       <ArrowRightIcon className="size-4 shrink-0 text-muted" />
