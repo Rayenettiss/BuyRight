@@ -980,6 +980,17 @@ export interface components {
             /** Fits */
             fits?: boolean | null;
         };
+        /** AffordabilityRead */
+        AffordabilityRead: {
+            /** Code */
+            code: string;
+            /** Date */
+            date?: string | null;
+            /** Months */
+            months?: number | null;
+            /** Text */
+            text: string;
+        };
         /** AlternativeRead */
         AlternativeRead: {
             /** Kind */
@@ -1332,6 +1343,39 @@ export interface components {
             /** Months Remaining */
             months_remaining: number;
         };
+        /** InstalmentSimulationRead */
+        InstalmentSimulationRead: {
+            /** Months */
+            months: number;
+            /** Monthly Amount */
+            monthly_amount: string;
+            /** Total */
+            total: string;
+            /**
+             * First Payment On
+             * Format: date
+             */
+            first_payment_on: string;
+            /**
+             * Last Payment On
+             * Format: date
+             */
+            last_payment_on: string;
+            /** Within Max Instalment */
+            within_max_instalment: boolean;
+            /** Within Available */
+            within_available: boolean;
+            /** Within Monthly Limit */
+            within_monthly_limit: boolean;
+            /** Within Remainder */
+            within_remainder: boolean;
+            /** Fits */
+            fits: boolean;
+            /** Blocked By */
+            blocked_by?: string | null;
+            /** Text */
+            text: string;
+        };
         /**
          * JobKind
          * @enum {string}
@@ -1653,6 +1697,12 @@ export interface components {
             price_stale: boolean;
             /** Has Budget */
             has_budget: boolean;
+            affordable_from?: components["schemas"]["AffordabilityRead"] | null;
+            /**
+             * Instalment Simulation
+             * @default []
+             */
+            instalment_simulation: components["schemas"]["InstalmentSimulationRead"][];
         };
         /** ProductListItem */
         ProductListItem: {

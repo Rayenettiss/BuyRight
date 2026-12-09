@@ -39,7 +39,7 @@ function priceDifference(alternative: AdviceAlternative): string | null {
 }
 
 function FactList({ facts, explanation }: { facts: AdviceFact[]; explanation: string }) {
-  const plans = facts.filter((fact) => fact.code === "instalment_plan");
+  // Instalment plans are shown once, as the simulation under the verdict.
   // A fact the paragraph already says word for word (template wording) is not repeated.
   const others = facts.filter(
     (fact) =>
@@ -56,26 +56,6 @@ function FactList({ facts, explanation }: { facts: AdviceFact[]; explanation: st
             </li>
           ))}
         </ul>
-      ) : null}
-      {plans.length > 0 ? (
-        <div className="rounded-md bg-page p-3">
-          <h3 className="text-label font-semibold text-ink">Instalments, if the shop offers them</h3>
-          <ul className="mt-2 grid gap-2 sm:grid-cols-3">
-            {plans.map((plan) => (
-              <li
-                key={plan.months}
-                className={`rounded-md border px-3 py-2 text-small ${
-                  plan.fits ? "border-signal-fits bg-signal-fits-tint text-ink" : "border-line text-muted"
-                }`}
-              >
-                <span className="font-semibold">
-                  {plan.months} × {formatPrice(String(plan.amount ?? ""), "TND")}
-                </span>
-                <span className="block">{plan.fits ? "Within your limit" : "Above your limit"}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
       ) : null}
     </div>
   );
